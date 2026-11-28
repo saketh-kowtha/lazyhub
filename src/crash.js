@@ -1,6 +1,7 @@
 /**
  * crash.js — terminal restoration and fatal-crash reporting.
  */
+import { ESU, syncOutputActive } from './theme/sync-output.js'
 
 const REPORT_LINE = 'This is a bug. Run: lazyhub --debug-state and report at https://github.com/saketh-kowtha/lazyhub/issues'
 
@@ -16,7 +17,9 @@ export function restoreTerminal() {
   try { if (process.stdin.isTTY && process.stdin.setRawMode) process.stdin.setRawMode(false) } catch { /* the terminal may already be gone while crashing */ }
   // Nothing to restore when stdout is a pipe or file; escapes there would corrupt machine output.
   if (!process.stdout.isTTY) return
-  try { process.stdout.write('\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?25h\x1b[?1049l') } catch { /* closed stdout: nothing left to restore */ }
+  // End synchronized output first (#618): a terminal left in sync mode would not show the restore.
+  const endSync = syncOutputActive() ? ESU : ''
+  try { process.stdout.write(`${endSync}\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?25h\x1b[?1049l`) } catch { /* closed stdout: nothing left to restore */ }
 }
 
 function formatError(err) {
