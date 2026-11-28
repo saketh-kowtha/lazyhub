@@ -1,3 +1,5 @@
+import { enableCompileCache } from '../src/cli/compile-cache.js'
+
 {
   const { nodeVersionProblem } = await import('../src/cli/node-guard.js')
   const problem = nodeVersionProblem()
@@ -6,6 +8,10 @@
     process.exit(1)
   }
 }
+
+// Node >= 22.1 keeps compiled code for every chunk loaded from here on (#617). A no-op on older
+// Node, with LAZYHUB_NO_COMPILE_CACHE=1, or when the cache dir cannot be written.
+enableCompileCache()
 
 if (process.argv.includes('--version') || process.argv.includes('-v')) {
   const { readFileSync } = await import('fs')
