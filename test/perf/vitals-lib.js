@@ -149,6 +149,7 @@ export class VitalsSession {
 
   stop() {
     try { this.term?.kill() } catch { /* already exited */ }
-    rmSync(this.temp, { recursive: true, force: true })
+    // The killed TUI can still be flushing files (compile cache, logs) into its temp home; retry the removal.
+    rmSync(this.temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 }
