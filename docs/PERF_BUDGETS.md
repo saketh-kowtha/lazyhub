@@ -72,3 +72,18 @@ never appears.
 250 check runs, 600 notifications, search over the 80,000 closed PRs, keypress-to-frame p95, warm
 navigation at 0 gh calls, exact `getGhCallHistory()` counts per action, `it.fails` pins for gaps that
 #480-#482 close, and making the job a required check after a stable week.
+
+## Compile cache (#617), reported only
+
+Node >= 22.1 keeps compiled code for each chunk on disk (`src/cli/compile-cache.js`; opt out with
+`LAZYHUB_NO_COMPILE_CACHE=1`). These are local numbers only, not a budget. macOS, Node 22.20, at
+low load, 20 runs per mode, alternating modes, with the cache warmed first:
+
+| Metric | Opt-out (no cache) | Warm cache |
+|---|---|---|
+| Fresh process imports the TUI app chunk (median) | 88.9 ms | 65.8 ms |
+| Spawn to first frame in an 80x24 PTY (median) | 459 ms | 439 ms |
+| FMF-cold, `g p` to the first PR rows (median, `npm run vitals` metric) | 434 ms | 439 ms |
+
+FMF-cold does not move: by the time the key is pressed every chunk is already compiled, and the
+number is the 300 ms fake `gh` round trip. The saving shows at process start.
