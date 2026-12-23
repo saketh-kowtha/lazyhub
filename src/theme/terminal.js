@@ -12,6 +12,7 @@
  */
 
 import { loadConfig } from '../config/loader.js'
+import { wrapSyncOutput } from './sync-output.js'
 
 /** Every non-ASCII symbol lazyhub renders, mapped to an ASCII string of equal display width. */
 export const GLYPH_MAP = {
@@ -131,11 +132,14 @@ export function wrapStdout(stdout, { ascii, noColor }) {
 }
 
 /**
- * Stdout for the Ink render, downgraded per config + environment.
+ * Stdout for the Ink render, downgraded per config + environment. Each frame is also framed in
+ * synchronized-output sequences on terminals that support them (#618, ./sync-output.js); that wrapper
+ * sits closest to the real stream, so the downgrades never see (or rewrite) its escapes.
  * @param {import('stream').Writable} [stdout]
+ * @param {NodeJS.ProcessEnv} [env]
  */
-export function terminalStdout(stdout = process.stdout) {
+export function terminalStdout(stdout = process.stdout, env = process.env) {
   let ui = {}
   try { ui = loadConfig().ui || {} } catch { /* config errors surface elsewhere; fall back to env detection */ }
-  return wrapStdout(stdout, terminalPrefs(ui))
+  return wrapStdout(wrapSyncOutput(stdout, env), terminalPrefs(ui, env))
 }

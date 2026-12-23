@@ -47,6 +47,20 @@ or in another user-owned section.
   Interactive `gh auth login` is never queued. This is a process-level knob, not
   a TOML key.
 
+- `LAZYHUB_SYNC_OUTPUT` (`0` or `1`, default: automatic) controls synchronized
+  output (DEC mode 2026). Each frame is written as one atomic update, so the
+  screen does not tear. It is on automatically in kitty, WezTerm, Ghostty, foot,
+  Alacritty, iTerm2 and Contour. It is off in every other terminal, inside tmux
+  or screen, and when stdout is not a terminal. `0` turns it off; `1` turns it on
+  in an unlisted terminal. This is a process-level knob, not a TOML key.
+
+- `LAZYHUB_NO_COMPILE_CACHE` (`1` to set) turns off Node's on-disk compile cache.
+  On Node 22.1 or newer, lazyhub stores compiled code under
+  `$XDG_CACHE_HOME/lazyhub/compile`. Without that variable it uses
+  `~/Library/Caches` on macOS, `%LOCALAPPDATA%` on Windows and `~/.cache` on
+  other systems, never `~/.config/lazyhub`. On older Node this does nothing. A
+  cache dir that cannot be written is ignored silently.
+
 - `NO_COLOR` (non-empty) behaves like `[ui].no_color = true`. Color depth (truecolor, 256, 16) follows `COLORTERM`/`TERM`, and `FORCE_COLOR`/`--no-color` are honored.
 
 ## Regeneration
