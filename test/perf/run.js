@@ -304,7 +304,7 @@ try {
 } finally {
   stop()
   try { term?.kill() } catch { /* already exited */ }
-  rmSync(temp, { recursive: true, force: true })
+  rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 }
 
 if (failures.length) {
