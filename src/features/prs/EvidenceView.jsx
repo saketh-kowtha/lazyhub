@@ -26,7 +26,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Text, useStdout } from 'ink'
 import { useInput } from '../../hooks/useSafeInput.js'
 import { useKeyScope } from '../../keyscope.js'
-import { useCovered, useCoveredInterval } from '../../shell/covered.js'
+import { useCovered } from '../../shell/covered.js'
+import { useClock } from '../../ui/clock.js'
 import { useTheme } from '../../theme.js'
 import { matchesAction, hintLine, firstActionKey } from '../../config/actions.js'
 import { classifyGhFailure, loadEvidenceDetail, evidenceRows, createEvidenceCache } from '../../executor.js'
@@ -40,16 +41,17 @@ import { sanitize, sanitizeRaw } from '../../utils.js'
 let cache = null
 const evidenceCache = () => (cache ||= createEvidenceCache())
 
-/** How often the read age on screen is brought up to date. */
-export const AGE_TICK_MS = 5000
+/** How often the read age on screen is brought up to date: the status bar's period, on the shared clock (#620). */
+export const AGE_TICK_MS = 10_000
 
 /**
- * The current time, moved on every `ms` while the view is on screen (paused while covered, like
- * every timer of a kept-alive layer), so the read age and staleness never freeze.
+ * The current time, moved on every `ms` boundary of the shared clock (src/ui/clock.js) while the
+ * view is on screen (it does not subscribe while covered), so the read age and staleness never freeze.
  */
 function useNow(ms) {
+  const tick = useClock(ms)
   const [now, setNow] = useState(() => Date.now())
-  useCoveredInterval(() => setNow(Date.now()), ms)
+  useEffect(() => { setNow(Date.now()) }, [tick])
   return [now, setNow]
 }
 
