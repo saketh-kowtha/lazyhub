@@ -219,7 +219,7 @@ async function runJourney({ cols, rows, label, ascii = false, firstRun = false }
     // Whichever PR the evidence shows (independent of the queue's default group and ranking).
     const shownPR = /Evidence\s+(\S+#\d+)/.exec(s.text())?.[1]
     assert.ok(shownPR, `${label}: the evidence header names its PR`)
-    const evidenceHeader = new RegExp(`Evidence\\s+${shownPR.replace(/[/#]/g, '\\$&')}`)
+    const evidenceHeader = new RegExp(`Evidence\\s+${shownPR.replace(/[.*+?^${}()|[\]\\/#-]/g, '\\$&')}`)
     s.write('d')
     await s.gone(evidenceHeader, `${label}: d opens the diff`)
     s.write('\x1b')
