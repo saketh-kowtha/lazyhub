@@ -160,18 +160,31 @@ describe('review queue in the app (#177)', () => {
     expect(executor.fetchReviewQueueEvidence).toHaveBeenCalledTimes(1)
   })
 
+  // These two tests open whichever row the queue's cursor is on, so they hold whatever the queue's
+  // default group and ranking are: the PR is read back from the evidence call it made.
+  const cursorRow = view => (view.lastFrame().split('\n').find(l => l.includes('▶')) || '').trim()
+  async function openCursorRow(view) {
+    const queueRow = cursorRow(view)
+    expect(queueRow).not.toBe('')
+    await press([ENTER])
+    await waitForExpectation(() => expect(executor.loadEvidenceDetail).toHaveBeenCalled())
+    const [repo, number] = executor.loadEvidenceDetail.mock.calls[0]
+    await waitForExpectation(() => expect(view.lastFrame()).toContain(`${repo}#${number}`))
+    return { queueRow, repo, number }
+  }
+
   it('evidence -> diff -> Esc returns to the evidence view, then Esc to the queue', async () => {
     const view = await openQueue()
-    await press([key('j'), key(']'), ENTER])
+    const { queueRow, repo, number } = await openCursorRow(view)
     await waitForExpectation(() => expect(view.lastFrame()).toContain('Revision'))
     // Move to a row further down: the round trip must come back to it.
     await press([key('j'), key('j')])
     const picked = view.lastFrame().split('\n').find(l => / > /.test(l)) || ''
     expect(picked).toMatch(/>\s+read\s+\d+s ago/)
     await press([key('d')])
-    await waitForExpectation(() => expect(view.lastFrame()).toContain('PR DIFF 409 read-only'))
+    await waitForExpectation(() => expect(view.lastFrame()).toContain(`PR DIFF ${number} read-only`))
     await press([ESC])
-    await waitForExpectation(() => expect(view.lastFrame()).toContain('acme/platform#409'))
+    await waitForExpectation(() => expect(view.lastFrame()).toContain(`${repo}#${number}`))
     expect(view.lastFrame()).not.toContain('PR DIFF')
     // Same row under the cursor, the same reading (fresh, so no second read) and the same inspected head.
     await waitForExpectation(() => expect(view.lastFrame().split('\n').find(l => / > /.test(l)) || '').toMatch(/>\s+read\s+\d+s ago/))
@@ -180,11 +193,11 @@ describe('review queue in the app (#177)', () => {
     expect(view.lastFrame()).toContain('same head as when you opened this')
     await press([ESC])
     await waitForExpectation(() => expect(view.lastFrame()).toContain('Review queue'))
-    expect(rowLine(view, 'Shard the worker queue')).toContain('▶')
+    await waitForExpectation(() => expect(cursorRow(view)).toBe(queueRow))
     // Coming back to the queue ends the inspection: opening the PR again reads it afresh from the top.
     await press([ENTER])
-    await waitForExpectation(() => expect(view.lastFrame()).toContain('Revision'))
-    expect(executor.loadEvidenceDetail).toHaveBeenCalledTimes(2)
+    await waitForExpectation(() => expect(executor.loadEvidenceDetail).toHaveBeenCalledTimes(2))
+    expect(executor.loadEvidenceDetail.mock.calls[1].slice(0, 2)).toEqual([repo, number])
     expect(executor.loadEvidenceDetail.mock.calls[1][2]).toMatchObject({ inspectedHead: null })
   })
 
@@ -195,12 +208,12 @@ describe('review queue in the app (#177)', () => {
       return { ...d, record: { ...d.record, fetched_at: old } }
     })
     const view = await openQueue()
-    await press([key('j'), key(']'), ENTER])
+    const { number } = await openCursorRow(view)
     await waitForExpectation(() => expect(view.lastFrame()).toContain('older than a minute'))
     await press([key('d')])
-    await waitForExpectation(() => expect(view.lastFrame()).toContain('PR DIFF 409 read-only'))
-    executor.loadEvidenceDetail.mockImplementationOnce(async (repo, number) => {
-      const d = evidenceDetail(repo, number, `PR ${number}`)
+    await waitForExpectation(() => expect(view.lastFrame()).toContain(`PR DIFF ${number} read-only`))
+    executor.loadEvidenceDetail.mockImplementationOnce(async (repo, n) => {
+      const d = evidenceDetail(repo, n, `PR ${n}`)
       return { ...d, head: { state: 'stale', inspected: 'head2aaaa', current: 'head3bbbb' } }
     })
     await press([ESC])

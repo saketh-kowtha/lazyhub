@@ -216,10 +216,14 @@ async function runJourney({ cols, rows, label, ascii = false, firstRun = false }
     const selectedRow = () => (s.text().split('\n').find(l => /^\s*>\s/.test(l)) || '').trim()
     const pickedEvidence = selectedRow()
     assert.ok(pickedEvidence, `${label}: a row is selected in the evidence view`)
+    // Whichever PR the evidence shows (independent of the queue's default group and ranking).
+    const shownPR = /Evidence\s+(\S+#\d+)/.exec(s.text())?.[1]
+    assert.ok(shownPR, `${label}: the evidence header names its PR`)
+    const evidenceHeader = new RegExp(`Evidence\\s+${shownPR.replace(/[/#]/g, '\\$&')}`)
     s.write('d')
-    await s.gone(/Evidence\s+acme\/ledger#88/, `${label}: d opens the diff`)
+    await s.gone(evidenceHeader, `${label}: d opens the diff`)
     s.write('\x1b')
-    await s.waitFor(/Evidence\s+acme\/ledger#88/, `${label}: Esc leaves the diff for the evidence view`)
+    await s.waitFor(evidenceHeader, `${label}: Esc leaves the diff for the evidence view`)
     await waitUntil(() => (selectedRow() === pickedEvidence ? true : `${selectedRow()}\n!= ${pickedEvidence}`), `${label}: the same evidence row is selected after the diff`)
 
     s.write('\x1b')
