@@ -21,12 +21,12 @@ describe('dev dependency audit (#388)', () => {
     for (const v of versionsOf('glob')) expect(cmp(v, '9.0.0') < 0 || cmp(v, '14.0.2') >= 0, `glob@${v}`).toBe(true)
   })
 
-  it('no minimatch in 7.0.0 - 11.0.0 (GHSA-g3hv-75wg-m249)', () => {
-    for (const v of versionsOf('minimatch')) expect(cmp(v, '7.0.0') < 0 || cmp(v, '11.0.1') >= 0, `minimatch@${v}`).toBe(true)
+  it('no minimatch in 7.0.0 - 11.0.7 (GHSA-g3hv-75wg-m249 and the 11.0.7/11.0.8 ReDoS advisories)', () => {
+    for (const v of versionsOf('minimatch')) expect(cmp(v, '7.0.0') < 0 || cmp(v, '11.0.8') >= 0, `minimatch@${v}`).toBe(true)
   })
 
   it('the coverage tool chain override is declared, and Vitest and its coverage plugin stay on ^3', () => {
-    expect(manifest.overrides['test-exclude']).toEqual({ glob: '^14.0.2', minimatch: '^11.0.1' })
+    expect(manifest.overrides['test-exclude']).toEqual({ glob: '^14.0.2', minimatch: '^11.0.8' })
     expect(manifest.devDependencies.vitest).toMatch(/^\^3\./)
     expect(manifest.devDependencies['@vitest/coverage-v8']).toMatch(/^\^3\./)
   })
