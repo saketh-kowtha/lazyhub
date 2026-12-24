@@ -165,3 +165,46 @@ describe('daemon read fallback is visible (#491)', () => {
     expect(getDaemonFallback()).toBeNull()
   })
 })
+
+describe('runGh partial GraphQL responses (#175)', () => {
+  const GQL = ['api', 'graphql', '-f', 'query=query { viewer { login } }']
+  // What gh 2.89 really does: exit 1, the whole response on stdout, "gh: <message>" on stderr.
+  const partialBody = { data: { viewer: { login: 'octocat' }, repository: null }, errors: [{ type: 'NOT_FOUND', path: ['repository'], message: 'Could not resolve to a Repository' }] }
+  const failed = (stdout, stderr = 'gh: Could not resolve to a Repository\n') => ({ exitCode: 1, stdout, stderr })
+
+  it('still throws for every caller that did not opt in', async () => {
+    execa.mockResolvedValue(failed(JSON.stringify(partialBody)))
+    await expect(runGh(GQL)).rejects.toThrow('Resource not found')
+  })
+
+  it('returns data plus errors to an opted-in graphql read and records the call', async () => {
+    execa.mockResolvedValue(failed(JSON.stringify(partialBody)))
+    await expect(runGh(GQL, { partialGraphql: true })).resolves.toEqual(partialBody)
+    expect(getGhCallHistory().at(-1)).toMatchObject({ exitCode: 1, error: 'graphql partial data: 1 error(s)' })
+  })
+
+  it('keeps failing when data is null or missing, errors are empty, or stdout is not JSON', async () => {
+    for (const stdout of [
+      JSON.stringify({ data: null, errors: [{ message: 'x' }] }),
+      JSON.stringify({ errors: [{ message: 'x' }] }),
+      JSON.stringify({ data: { viewer: null }, errors: [] }),
+      '',
+      'not json',
+    ]) {
+      execa.mockResolvedValueOnce(failed(stdout, 'gh: boom\n'))
+      await expect(runGh(GQL, { partialGraphql: true })).rejects.toBeInstanceOf(GhError)
+    }
+  })
+
+  it('surfaces rate limits and auth failures as before, even with partial data', async () => {
+    execa.mockResolvedValue(failed(JSON.stringify(partialBody), 'gh: API rate limit exceeded for user\n'))
+    await expect(runGh(GQL, { partialGraphql: true })).rejects.toThrow('GitHub API rate limit exceeded')
+    execa.mockResolvedValue({ exitCode: 4, stdout: '', stderr: 'To get started with GitHub CLI, please run:  gh auth login\n' })
+    await expect(runGh(GQL, { partialGraphql: true })).rejects.toThrow(/gh auth login/)
+  })
+
+  it('never applies to a non-graphql read', async () => {
+    execa.mockResolvedValue(failed(JSON.stringify(partialBody), 'gh: boom\n'))
+    await expect(runGh(['api', 'repos/o/r/pulls'], { partialGraphql: true })).rejects.toBeInstanceOf(GhError)
+  })
+})

@@ -95,6 +95,11 @@ export function getGhCallHistory() {
 	 *                                   exceeding it throws a GhError mentioning maxBuffer
 	 * @param {boolean}  [opts.skipDaemon] bypass the local daemon even when available
 	 * @param {number}   [opts.ttl]      daemon cache TTL override in ms
+	 * @param {boolean}  [opts.partialGraphql] `gh api graphql` only: when gh exits non-zero because the
+	 *                                   response carries `errors` but also a non-null `data` object, return
+	 *                                   the parsed `{data, errors}` instead of throwing, so the caller can
+	 *                                   degrade only the fields the errors name (#175). Rate limits, auth
+	 *                                   failures and responses without `data` still throw as usual.
 	 * @returns {Promise<any>}           parsed JSON or raw string (null if empty)
  * @throws {GhError}                 on non-zero exit, timeout, or spawn failure
  */
@@ -195,11 +200,11 @@ function copyResult(value) {
 
 /**
  * @param {string[]} args
- * @param {{json?: boolean, stdin?: string, interactive?: boolean, combine?: boolean, maxBuffer?: number, priority?: 'low', timeout?: number}} opts
+ * @param {{json?: boolean, stdin?: string, interactive?: boolean, combine?: boolean, maxBuffer?: number, priority?: 'low', timeout?: number, partialGraphql?: boolean}} opts
  */
 function sharedRead(args, opts) {
   if (opts.stdin !== undefined || opts.interactive) return spawnGh(args, opts)
-  const key = JSON.stringify([args, opts.json ?? null, Boolean(opts.combine), opts.maxBuffer ?? null])
+  const key = JSON.stringify([args, opts.json ?? null, Boolean(opts.combine), opts.maxBuffer ?? null, Boolean(opts.partialGraphql)])
   const low = opts.priority === 'low'
   const existing = sharedReads.get(key)
   // A user read never waits behind a queued speculative one; a speculative read may join anything.
@@ -286,7 +291,7 @@ function releaseGhSlot() {
  * login) bypass the queue so they can never starve behind background reads.
  *
  * @param {string[]} args
- * @param {{timeout?: number, json?: boolean, stdin?: string, interactive?: boolean, combine?: boolean, maxBuffer?: number, priority?: 'low'}} [opts]
+ * @param {{timeout?: number, json?: boolean, stdin?: string, interactive?: boolean, combine?: boolean, maxBuffer?: number, priority?: 'low', partialGraphql?: boolean}} [opts]
  */
 async function spawnGh(args, opts = {}) {
   if (opts.interactive) return execGh(args, opts)
@@ -300,9 +305,9 @@ async function spawnGh(args, opts = {}) {
 
 /**
  * @param {string[]} args
- * @param {{timeout?: number, json?: boolean, stdin?: string, interactive?: boolean, combine?: boolean, maxBuffer?: number}} [opts]
+ * @param {{timeout?: number, json?: boolean, stdin?: string, interactive?: boolean, combine?: boolean, maxBuffer?: number, partialGraphql?: boolean}} [opts]
  */
-async function execGh(args, { timeout = GH_TIMEOUT, json, stdin, interactive, combine, maxBuffer } = {}) {
+async function execGh(args, { timeout = GH_TIMEOUT, json, stdin, interactive, combine, maxBuffer, partialGraphql } = {}) {
   const started = Date.now()
   // GH_HOST / GH_TOKEN are inherited by the child process from process.env
   // (we pass no curated env here — see ARCHITECT_DECISIONS invariant 4, which
@@ -361,6 +366,8 @@ async function execGh(args, { timeout = GH_TIMEOUT, json, stdin, interactive, co
 
   if (result.exitCode !== 0) {
     const stderr = (combine ? result.all : result.stderr) || ''
+    const partial = takePartialGraphql(partialGraphql, args, result, stderr, started)
+    if (partial) return partial
     let message = `gh ${args.slice(0, 3).join(' ')} failed`
 
     if (spawnFailed) {
@@ -412,6 +419,49 @@ async function execGh(args, { timeout = GH_TIMEOUT, json, stdin, interactive, co
     // Not JSON — return raw string (e.g. diff output)
     return stdout
   }
+}
+
+/**
+ * `gh api graphql` exits 1 when the response has `errors`, even when `data` came back too, and
+ * still prints the whole response on stdout. Returns that response when it is a usable partial
+ * one (a non-null `data` object and a non-empty `errors` array), else null so the call fails as
+ * before. A rate limit is never partial: it must surface as the rate limit.
+ *
+ * @param {string[]} args
+ * @param {unknown} stdout
+ * @param {string} stderr
+ * @returns {{data: Record<string, any>, errors: any[]}|null}
+ */
+function partialGraphqlResponse(args, stdout, stderr) {
+  if (args[0] !== 'api' || args[1] !== 'graphql') return null
+  if (/rate limit/i.test(stderr)) return null
+  const text = typeof stdout === 'string' ? stdout.trim() : ''
+  if (!text.startsWith('{')) return null
+  let body
+  try { body = JSON.parse(text) } catch { return null }
+  const usable = body && typeof body.data === 'object' && body.data !== null && !Array.isArray(body.data)
+    && Array.isArray(body.errors) && body.errors.length > 0
+  return usable ? body : null
+}
+
+/**
+ * For an opted-in call, the usable partial response of a failed `gh api graphql`, recorded in the
+ * call history and perf log like any finished call; null otherwise (the caller throws as usual).
+ *
+ * @param {boolean|undefined} enabled opts.partialGraphql
+ * @param {string[]} args
+ * @param {any} result execa result (non-zero exit)
+ * @param {string} stderr
+ * @param {number} started
+ */
+function takePartialGraphql(enabled, args, result, stderr, started) {
+  // A spawn failure has no exit code and no response to salvage.
+  if (!enabled || result.exitCode === undefined) return null
+  const partial = partialGraphqlResponse(args, result.stdout, stderr)
+  if (!partial) return null
+  pushGhCall({ args, durationMs: Date.now() - started, exitCode: result.exitCode, error: `graphql partial data: ${partial.errors.length} error(s)` })
+  recordDuration('gh', ghOpName(args), Date.now() - started)
+  return partial
 }
 
 // ─── Helper: get current repo from env ───────────────────────────────────────

@@ -11,7 +11,7 @@
 
 import { runGh } from './core.js'
 import { isOwnerName } from '../config/schema.js'
-import { EVIDENCE_SCHEMA_VERSION, QUEUE_GROUPS, UNKNOWN, normalizePullRequestEvidence } from './evidence.js'
+import { EVIDENCE_FIELD_EFFECTS, EVIDENCE_SCHEMA_VERSION, QUEUE_GROUPS, UNKNOWN, graphqlErrorReason, normalizePullRequestEvidence } from './evidence.js'
 
 const PR_ACTIVITY_QUERY = `
 query($owner: String!, $name: String!, $limit: Int!, $after: String) {
@@ -186,6 +186,92 @@ function evidenceHost() {
   return process.env.GH_HOST || 'github.com'
 }
 
+// ─── Partial GraphQL responses (#175) ─────────────────────────────────────────
+// `gh api graphql` fails when GitHub answers part of a query with an error (SAML enforcement,
+// a repository the token cannot read, a fine-grained token without a permission) even though
+// the rest of `data` came back. The evidence reads ask runGh for that partial response and
+// place every error by its `path`: the fields under it become `unknown` with the reason, the
+// rest of the read stands. An error that cannot be placed (no path, a path outside the PR
+// fields, a rate limit) fails the whole read as before.
+
+/** @param {any} result runGh result */
+const graphqlErrors = (result) => (Array.isArray(result?.errors) ? result.errors : [])
+
+/** @param {any} err */
+const isRateLimit = (err) => err?.type === 'RATE_LIMITED' || /rate limit/i.test(String(err?.message || ''))
+
+/** @param {any} err @returns {unknown[]|null} */
+const errorPath = (err) => (Array.isArray(err?.path) && err.path.length > 0 ? err.path : null)
+
+/**
+ * The top-level PullRequest field a path below a PR node is under: `''` for the node itself,
+ * null when the field is not one the evidence selection reads (so it cannot be placed).
+ * @param {unknown[]} rest
+ * @returns {string|null}
+ */
+function prField(rest) {
+  if (rest.length === 0) return ''
+  const field = rest[0]
+  return typeof field === 'string' && Object.hasOwn(EVIDENCE_FIELD_EFFECTS, field) ? field : null
+}
+
+/** @type {readonly ['reviewRequested', 'authored']} */
+const QUEUE_SEARCHES = ['reviewRequested', 'authored']
+const MEMBERSHIP = Object.freeze({ reviewRequested: 'review_requested', authored: 'authored' })
+
+/**
+ * @typedef {{node: string|null, fields: Record<string, string>}} NodeErrors
+ * @typedef {{search: Record<string, string|null>, nodes: Record<string, Map<number, NodeErrors>>, meta: {where: string, reason: string}[]}} QueueErrors
+ */
+
+/** @returns {QueueErrors} */
+const noQueueErrors = () => ({ search: { reviewRequested: null, authored: null }, nodes: { reviewRequested: new Map(), authored: new Map() }, meta: [] })
+
+/**
+ * Place the errors of a partial queue response. Null when any error cannot be placed.
+ * @param {any[]} errors
+ * @returns {QueueErrors|null}
+ */
+function placeQueueErrors(errors) {
+  const placed = noQueueErrors()
+  for (const err of errors) {
+    const path = errorPath(err)
+    if (!path || isRateLimit(err)) return null
+    const reason = graphqlErrorReason(err)
+    const [root, conn, index] = path
+    if (root === 'viewer' || root === 'rateLimit') { placed.meta.push({ where: root, reason }); continue }
+    if (root !== 'reviewRequested' && root !== 'authored') return null
+    if (conn !== 'nodes' || typeof index !== 'number' || !Number.isInteger(index)) { placed.search[root] ??= reason; continue }
+    const field = prField(path.slice(3))
+    if (field === null) return null
+    const entry = placed.nodes[root].get(index) || { node: null, fields: {} }
+    if (field === '') entry.node ??= reason
+    else entry.fields[field] ??= reason
+    placed.nodes[root].set(index, entry)
+  }
+  return placed
+}
+
+/**
+ * Place the errors of a partial single-PR response: field -> reason. Null when any error cannot be placed.
+ * @param {any[]} errors
+ * @returns {Record<string, string>|null}
+ */
+function placeDetailErrors(errors) {
+  /** @type {Record<string, string>} */
+  const fields = {}
+  for (const err of errors) {
+    const path = errorPath(err)
+    if (!path || isRateLimit(err)) return null
+    if (path[0] === 'viewer' || path[0] === 'rateLimit') continue
+    if (path[0] !== 'repository' || path[1] !== 'pullRequest') return null
+    const field = prField(path.slice(2))
+    if (!field) return null
+    fields[field] ??= graphqlErrorReason(err)
+  }
+  return fields
+}
+
 function normalizeRateLimit(/** @type {any} */ rl) {
   if (!rl) return { remaining: UNKNOWN, cost: UNKNOWN, reset_at: UNKNOWN, low: UNKNOWN }
   return { remaining: rl.remaining, cost: rl.cost, reset_at: rl.resetAt, low: rl.remaining <= rl.cost * 5 }
@@ -229,34 +315,69 @@ export async function fetchReviewQueueEvidence({ limit = QUEUE_DEFAULT_LIMIT, sc
   // Cursors travel as GraphQL variables (-f is a literal string), never inside the search text.
   if (typeof after.reviewRequested === 'string' && after.reviewRequested) args.push('-f', `reviewAfter=${after.reviewRequested}`)
   if (typeof after.authored === 'string' && after.authored) args.push('-f', `authoredAfter=${after.authored}`)
-  const result = await runGh(args)
+  const result = await runGh(args, { partialGraphql: true })
   const data = result?.data
-  if (!data?.reviewRequested || !data?.authored) {
-    throw new Error(`could not read review queue: ${result?.errors?.[0]?.message || 'no data returned'}`)
-  }
+  const errors = graphqlErrors(result)
+  const fail = () => new Error(`could not read review queue: ${errors[0]?.message || 'no data returned'}`)
+  const placed = errors.length > 0 ? placeQueueErrors(errors) : noQueueErrors()
+  if (!data || !placed) throw fail()
+  // A search that came back null is unavailable only when an error names it; both gone is a failed read.
+  for (const k of QUEUE_SEARCHES) if (!data[k] && !placed.search[k]) throw fail()
+  if (!data.reviewRequested && !data.authored) throw fail()
   const fetchedAt = new Date(now()).toISOString()
   const account = data.viewer?.login || null
   const byKey = new Map()
-  const collect = (/** @type {any} */ group, /** @type {any} */ membership, /** @type {any} */ source) => {
-    for (const node of group.nodes || []) {
+  /** @type {{where: string, reason: string}[]} */
+  const partial = [...placed.meta]
+  /** @type {Record<string, number>} */
+  const unreadableItems = { reviewRequested: 0, authored: 0 }
+  const collect = (/** @type {'reviewRequested'|'authored'} */ searchKey, /** @type {string} */ source) => {
+    const membership = MEMBERSHIP[searchKey]
+    const nodes = data[searchKey]?.nodes || []
+    for (let i = 0; i < nodes.length; i += 1) {
+      const node = nodes[i]
+      const hit = placed.nodes[searchKey].get(i)
+      // A PR GitHub would not return at all (SAML, no access) is counted, never silently dropped.
+      if (hit && (!node || hit.node)) {
+        unreadableItems[searchKey] += 1
+        partial.push({ where: `${membership}[${i}]`, reason: hit.node || Object.values(hit.fields)[0] })
+        continue
+      }
       if (node?.__typename !== 'PullRequest') continue
       const key = `${node.repository?.nameWithOwner}#${node.number}`
+      const unreadable = hit?.fields || {}
+      for (const [field, reason] of Object.entries(unreadable)) partial.push({ where: `${key}:${field}`, reason })
       const existing = byKey.get(key)
-      if (existing) { existing.membership.push(membership); continue }
-      const item = normalizePullRequestEvidence(node, { host, account, fetchedAt, reviewRequestedOfMe: membership === 'review_requested', source })
-      byKey.set(key, { ...item, membership: [membership] })
+      // A clean copy from the other search replaces a degraded one; membership is kept.
+      if (existing && !(existing.unreadable && !hit)) { existing.membership.push(membership); continue }
+      const requested = membership === 'review_requested' || Boolean(existing?.membership.includes('review_requested'))
+      const item = normalizePullRequestEvidence(node, { host, account, fetchedAt, reviewRequestedOfMe: requested, source, unreadable })
+      byKey.set(key, { ...item, membership: existing ? [...existing.membership, membership] : [membership] })
     }
   }
-  collect(data.reviewRequested, 'review_requested', 'github.graphql.search(review-requested:@me)')
-  collect(data.authored, 'authored', 'github.graphql.search(author:@me)')
+  collect('reviewRequested', 'github.graphql.search(review-requested:@me)')
+  collect('authored', 'github.graphql.search(author:@me)')
+  for (const k of QUEUE_SEARCHES) {
+    const why = placed.search[k]
+    if (why) partial.push({ where: MEMBERSHIP[k], reason: why })
+  }
   const items = [...byKey.values()]
-  for (const item of items) cache?.set({ host, account: account || UNKNOWN, repo: item.identity.repo, number: item.identity.number }, item, now())
-  const truncation = (/** @type {any} */ group) => ({
-    total: group.issueCount ?? UNKNOWN,
-    returned: (group.nodes || []).length,
-    has_more: Boolean(group.pageInfo?.hasNextPage),
-    next_cursor: group.pageInfo?.hasNextPage ? group.pageInfo.endCursor : null,
-  })
+  // A partly read record is never cached: the next read tries GitHub again.
+  for (const item of items) if (!item.unreadable) cache?.set({ host, account: account || UNKNOWN, repo: item.identity.repo, number: item.identity.number }, item, now())
+  const truncation = (/** @type {'reviewRequested'|'authored'} */ k) => {
+    const group = data[k]
+    // An unreadable search or PR means not everything was loaded: `has_more` says so (D16), with the reason.
+    if (!group) return { total: UNKNOWN, returned: 0, has_more: true, next_cursor: /** @type {string|null} */ (null), unreadable: UNKNOWN, unavailable: placed.search[k] }
+    const base = {
+      total: group.issueCount ?? UNKNOWN,
+      returned: (group.nodes || []).length - unreadableItems[k],
+      has_more: Boolean(group.pageInfo?.hasNextPage),
+      next_cursor: group.pageInfo?.hasNextPage ? group.pageInfo.endCursor : null,
+    }
+    if (unreadableItems[k] === 0 && !placed.search[k]) return base
+    const why = placed.search[k] || [...placed.nodes[k].values()].find(h => h.node)?.node || null
+    return { ...base, has_more: true, unreadable: unreadableItems[k], unavailable: why }
+  }
   return {
     schema_version: EVIDENCE_SCHEMA_VERSION,
     kind: 'review_queue',
@@ -265,8 +386,10 @@ export async function fetchReviewQueueEvidence({ limit = QUEUE_DEFAULT_LIMIT, sc
     fetched_at: fetchedAt,
     items,
     group_counts: Object.fromEntries(QUEUE_GROUPS.map(g => [g, items.filter(i => i.group.group === g).length])),
-    truncation: { review_requested: truncation(data.reviewRequested), authored: truncation(data.authored) },
+    truncation: { review_requested: truncation('reviewRequested'), authored: truncation('authored') },
     rate_limit: normalizeRateLimit(data.rateLimit),
+    // Present only when GitHub answered part of the read with errors: where, and why.
+    ...(partial.length > 0 ? { partial } : {}),
   }
 }
 
@@ -300,15 +423,18 @@ export async function fetchPRReviewEvidence(repo, number, { cache, force = false
     '-f', `owner=${owner}`,
     '-f', `name=${name}`,
     '-F', `number=${n}`,
-  ])
+  ], { partialGraphql: true })
   const node = result?.data?.repository?.pullRequest
-  if (!node) throw new Error(`could not read review evidence for ${repo}#${n}: ${result?.errors?.[0]?.message || 'not found or not readable'}`)
+  const errors = graphqlErrors(result)
+  const unreadable = node && errors.length > 0 ? placeDetailErrors(errors) : {}
+  if (!node || !unreadable) throw new Error(`could not read review evidence for ${repo}#${n}: ${errors[0]?.message || 'not found or not readable'}`)
   const account = result.data.viewer?.login || null
   const fetchedAt = new Date(now()).toISOString()
   const evidence = {
-    ...normalizePullRequestEvidence({ ...node, repository: { nameWithOwner: repo } }, { host, account, fetchedAt, source: 'github.graphql.pullRequest' }),
+    ...normalizePullRequestEvidence({ ...node, repository: { nameWithOwner: repo } }, { host, account, fetchedAt, source: 'github.graphql.pullRequest', unreadable }),
     rate_limit: normalizeRateLimit(result.data.rateLimit),
   }
-  cache?.set({ host, account: account || UNKNOWN, repo, number: n }, evidence, now())
+  // A partly read record is never cached: the next read tries GitHub again.
+  if (!evidence.unreadable) cache?.set({ host, account: account || UNKNOWN, repo, number: n }, evidence, now())
   return evidence
 }

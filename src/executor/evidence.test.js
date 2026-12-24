@@ -161,3 +161,133 @@ describe('fetchPRReviewEvidence', () => {
     await expect(fetchPRReviewEvidence('a/b', 1)).rejects.toThrow(/Could not resolve/)
   })
 })
+
+describe('partial GraphQL responses degrade only what errored (#175)', () => {
+  beforeEach(() => runGh.mockReset())
+
+  const search = (nodes, extra = {}) => ({ issueCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null }, nodes: nodes.map(n => (n ? { __typename: 'PullRequest', ...n } : null)), ...extra })
+  const TOKEN = `ghp_${'A1b2C3d4'.repeat(5)}`
+  const SAML = { type: 'FORBIDDEN', message: 'Resource protected by organization SAML enforcement. You must grant your OAuth token access to this organization.' }
+  const rollupPath = (root, i) => [root, 'nodes', i, 'commits', 'nodes', 0, 'commit', 'statusCheckRollup']
+  // GitHub nulls the errored field: a null rollup must not read as "no checks reported".
+  const noRollup = () => ({ nodes: [{ commit: { oid: 'head2', statusCheckRollup: null } }] })
+
+  it('asks runGh for partial data on both reads', async () => {
+    runGh.mockResolvedValue({ data: { viewer: null, reviewRequested: search([]), authored: search([]) } })
+    await fetchReviewQueueEvidence()
+    expect(runGh.mock.calls[0][1]).toEqual({ partialGraphql: true })
+    runGh.mockResolvedValue({ data: { viewer: null, repository: { pullRequest: node() } } })
+    await fetchPRReviewEvidence('acme/web', 7)
+    expect(runGh.mock.calls[1][1]).toEqual({ partialGraphql: true })
+  })
+
+  it("one PR's statusCheckRollup errored: only that PR's checks are unknown, with the reason", async () => {
+    runGh.mockResolvedValue({
+      data: { viewer: { login: 'octocat' }, reviewRequested: search([node({ commits: noRollup() }), node({ number: 8 })]), authored: search([]) },
+      errors: [{ ...SAML, path: rollupPath('reviewRequested', 0) }],
+    })
+    const q = await fetchReviewQueueEvidence({ now: () => NOW })
+    expect(q.items).toHaveLength(2)
+    const [bad, good] = q.items
+    expect(bad.facts.checks.value.state).toBe(UNKNOWN)
+    expect(bad.facts.checks.reason).toMatch(/^not readable \(FORBIDDEN: Resource protected by organization SAML enforcement/)
+    expect(bad.attention.find(a => a.code === 'checks_unavailable').detail).toBe(bad.facts.checks.reason)
+    expect(bad.unreadable).toEqual([{ part: 'checks', reason: bad.facts.checks.reason }])
+    // The other facts of the degraded PR, and the other PR, are untouched.
+    expect(bad.facts.mergeable.value).toBe('MERGEABLE')
+    expect(bad.facts.mergeable).not.toHaveProperty('reason')
+    expect(good.facts.checks.value.state).toBe('SUCCESS')
+    expect(good).not.toHaveProperty('unreadable')
+    expect(q.partial).toEqual([{ where: 'acme/web#7:commits', reason: bad.facts.checks.reason }])
+    // A field-level error loses no PR, so the search is still complete.
+    expect(q.truncation.review_requested).toEqual({ total: 2, returned: 2, has_more: false, next_cursor: null })
+  })
+
+  it('an errored reviewDecision is unknown, never the NONE a plain null means', async () => {
+    runGh.mockResolvedValue({
+      data: { viewer: { login: 'octocat' }, repository: { pullRequest: node({ reviewDecision: null }) } },
+      errors: [{ type: 'FORBIDDEN', message: 'Resource not accessible by personal access token', path: ['repository', 'pullRequest', 'reviewDecision'] }],
+    })
+    const e = await fetchPRReviewEvidence('acme/web', 7)
+    expect(e.facts.review_decision.value).toBe(UNKNOWN)
+    expect(e.facts.review_decision.reason).toContain('Resource not accessible by personal access token')
+    expect(e.group).toEqual({ group: 'unknown', because: 'review_decision_unknown' })
+  })
+
+  it('does not cache a partly read record, so the next read asks GitHub again', async () => {
+    runGh.mockResolvedValue({
+      data: { viewer: { login: 'octocat' }, repository: { pullRequest: node({ commits: noRollup() }) } },
+      errors: [{ ...SAML, path: ['repository', 'pullRequest', 'commits', 'nodes', 0, 'commit', 'statusCheckRollup'] }],
+    })
+    const cache = createEvidenceCache({ ttlMs: 60_000 })
+    const e = await fetchPRReviewEvidence('acme/web', 7, { cache, now: () => 0 })
+    expect(e.facts.checks.value.state).toBe(UNKNOWN)
+    expect(cache.diagnostics().entries).toBe(0)
+  })
+
+  it('one search errored: the other search stands and the lost one is reported as not loaded', async () => {
+    runGh.mockResolvedValue({
+      data: { viewer: { login: 'octocat' }, reviewRequested: null, authored: search([node()]) },
+      errors: [{ type: 'SERVICE_UNAVAILABLE', message: 'Something went wrong while executing your query.', path: ['reviewRequested'] }],
+    })
+    const q = await fetchReviewQueueEvidence({ now: () => NOW })
+    expect(q.items.map(i => i.membership)).toEqual([['authored']])
+    expect(q.truncation.review_requested).toEqual({
+      total: UNKNOWN, returned: 0, has_more: true, next_cursor: null, unreadable: UNKNOWN,
+      unavailable: 'not readable (SERVICE_UNAVAILABLE: Something went wrong while executing your query.)',
+    })
+    expect(q.truncation.authored.has_more).toBe(false)
+    expect(q.partial).toEqual([{ where: 'review_requested', reason: q.truncation.review_requested.unavailable }])
+  })
+
+  it('a PR GitHub withheld (node null) is counted as not loaded, never silently dropped', async () => {
+    runGh.mockResolvedValue({
+      data: { viewer: { login: 'octocat' }, reviewRequested: search([null, node({ number: 8 })], { issueCount: 2 }), authored: search([]) },
+      errors: [{ ...SAML, path: ['reviewRequested', 'nodes', 0] }],
+    })
+    const q = await fetchReviewQueueEvidence({ now: () => NOW })
+    expect(q.items.map(i => i.identity.number)).toEqual([8])
+    expect(q.truncation.review_requested).toMatchObject({ total: 2, returned: 1, has_more: true, unreadable: 1, unavailable: expect.stringContaining('SAML') })
+  })
+
+  it('keeps failing the whole read for errors with no usable path, unknown fields, rate limits, or no data', async () => {
+    const cases = [
+      { data: { viewer: null, reviewRequested: search([node()]), authored: search([]) }, errors: [{ message: 'Something went wrong' }] },
+      { data: { viewer: null, reviewRequested: search([node()]), authored: search([]) }, errors: [{ message: 'odd', path: ['reviewRequested', 'nodes', 0, 'somethingNew'] }] },
+      { data: { viewer: null, reviewRequested: search([node()]), authored: search([]) }, errors: [{ message: 'odd', path: ['somewhereElse'] }] },
+      { data: { viewer: null, reviewRequested: search([node()]), authored: search([]) }, errors: [{ type: 'RATE_LIMITED', message: 'API rate limit exceeded', path: ['reviewRequested'] }] },
+      { data: null, errors: [{ message: 'Bad credentials', path: ['viewer'] }] },
+      { data: { viewer: null, reviewRequested: null, authored: null }, errors: [{ ...SAML, path: ['reviewRequested'] }, { ...SAML, path: ['authored'] }] },
+      // A search that came back null without an error naming it.
+      { data: { viewer: null, reviewRequested: null, authored: search([]) }, errors: [{ ...SAML, path: ['authored', 'nodes', 0] }] },
+    ]
+    for (const response of cases) {
+      runGh.mockResolvedValueOnce(response)
+      await expect(fetchReviewQueueEvidence()).rejects.toThrow(/could not read review queue/)
+    }
+    for (const errors of [[{ message: 'no path' }], [{ message: 'x', path: ['repository', 'pullRequest'] }], [{ message: 'x', path: ['repository', 'pullRequest', 'newField'] }]]) {
+      runGh.mockResolvedValueOnce({ data: { viewer: null, repository: { pullRequest: node() } }, errors })
+      await expect(fetchPRReviewEvidence('acme/web', 7)).rejects.toThrow(/could not read review evidence/)
+    }
+  })
+
+  it('reasons carry no token text and pass through the shared sanitizers', async () => {
+    runGh.mockResolvedValue({
+      data: { viewer: { login: 'octocat' }, reviewRequested: search([node({ commits: noRollup(), mergeable: null })]), authored: search([]) },
+      errors: [
+        { type: 'FORBIDDEN', message: `token ${TOKEN} lacks access \u001b[31mred\u001b[0m\u0007`, path: rollupPath('reviewRequested', 0) },
+        { type: 'FORBIDDEN', message: `x${'y'.repeat(500)}`, path: ['reviewRequested', 'nodes', 0, 'mergeable'] },
+      ],
+    })
+    const q = await fetchReviewQueueEvidence({ now: () => NOW })
+    expect(JSON.stringify(q)).not.toContain(TOKEN)
+    const [item] = q.items
+    for (const reason of [item.facts.checks.reason, item.facts.mergeable.reason, ...q.partial.map(p => p.reason)]) {
+      expect(reason).not.toMatch(/[\u0000-\u001f\u007f]/)
+      expect(reason).not.toContain(TOKEN)
+    }
+    expect(item.facts.checks.reason).toContain('[REDACTED]')
+    expect(item.facts.mergeable.value).toBe(UNKNOWN)
+    expect(item.facts.mergeable.reason.length).toBeLessThan(230)
+  })
+})
