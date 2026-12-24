@@ -13,11 +13,14 @@
  *   - attention reasons are deterministic and cite the fact they came from;
  *     there are no scores;
  *   - prose written by the PR author, agents or commenters lives only under
- *     `untrusted`, apart from `facts`; actor attribution is `unverified`.
+ *     `untrusted`, apart from `facts`; actor attribution is `unverified`;
+ *   - a field GitHub answered with a GraphQL error (a partial response: SAML,
+ *     permissions, a fine-grained token) is `'unknown'` with a `reason`, even
+ *     when a value came back, and only that field is degraded.
  */
 
 import { createHash } from 'crypto'
-import { sanitize } from '../utils-core.js'
+import { sanitize, sanitizeRaw } from '../utils-core.js'
 import { createLruCache } from '../cache.js'
 
 export const EVIDENCE_SCHEMA_VERSION = 1
@@ -31,6 +34,48 @@ const BODY_MAX = 4000
 const EXCERPT_MAX = 300
 const FAILING_CONCLUSIONS = new Set(['FAILURE', 'TIMED_OUT', 'CANCELLED', 'STARTUP_FAILURE', 'ACTION_REQUIRED'])
 const PASSING_CONCLUSIONS = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED'])
+
+/**
+ * Top-level PullRequest fields the evidence selection reads (EVIDENCE_FIELDS in activity.js),
+ * each with the facts and record parts a GraphQL error under it makes unknown. A field not
+ * listed here cannot be placed, so the read fails as a whole instead of guessing.
+ */
+export const EVIDENCE_FIELD_EFFECTS = Object.freeze(/** @type {Record<string, string[]>} */ ({
+  number: [], url: [], repository: [],
+  title: ['untrusted.title'],
+  body: ['untrusted.body'],
+  author: ['actor'],
+  state: ['state'],
+  isDraft: ['is_draft'],
+  updatedAt: ['updated_at'],
+  headRefOid: ['context.head', 'reviews'],
+  baseRefName: ['context.base'],
+  mergeable: ['mergeable'],
+  reviewDecision: ['review_decision'],
+  additions: ['diff'], deletions: ['diff'], changedFiles: ['diff'],
+  reviewRequests: ['review_requests'],
+  latestOpinionatedReviews: ['reviews'],
+  reviewThreads: ['unresolved_threads', 'untrusted.threads'],
+  commits: ['checks'],
+}))
+
+const REASON_MAX = 200
+// Same rule as runGh's user-facing message: token-length runs never leave the executor.
+const TOKEN_RUN = /[a-zA-Z0-9_-]{40,}/g
+
+/**
+ * The reason recorded on a fact GitHub answered with a GraphQL error: the error type and
+ * message, token-length runs redacted, cleaned with sanitizeRaw() and bounded.
+ *
+ * @param {any} err one entry of a GraphQL `errors` array
+ * @returns {string}
+ */
+export function graphqlErrorReason(err) {
+  const type = typeof err?.type === 'string' ? err.type : ''
+  const message = typeof err?.message === 'string' ? err.message : ''
+  const text = sanitizeRaw(`${type}${type && message ? ': ' : ''}${message || (type ? '' : 'GitHub returned an error')}`.replace(TOKEN_RUN, '[REDACTED]'))
+  return `not readable (${text.length > REASON_MAX ? `${text.slice(0, REASON_MAX)}…` : text})`
+}
 
 /**
  * One computed fact. Missing data is explicit, never defaulted to a safe value.
@@ -127,7 +172,7 @@ export function attentionReasons(facts, reviewRequestedOfMe) {
   const out = []
   const add = (/** @type {any} */ code, /** @type {any} */ factPath, /** @type {any} */ f, /** @type {any} */ detail) => out.push({ code, fact: factPath, value: f.value, source: f.source, ...(detail ? { detail } : {}) })
   if (reviewRequestedOfMe) add('review_requested', 'review_requests', facts.review_requests)
-  if (facts.checks.value.state === UNKNOWN) add('checks_unavailable', 'checks', facts.checks)
+  if (facts.checks.value.state === UNKNOWN) add('checks_unavailable', 'checks', facts.checks, facts.checks.reason)
   else if (facts.checks.value.failed > 0 || ['FAILURE', 'ERROR'].includes(facts.checks.value.state)) add('ci_failing', 'checks', facts.checks)
   else if (facts.checks.value.state === 'PENDING' || facts.checks.value.state === 'EXPECTED') add('ci_pending', 'checks', facts.checks)
   if (facts.review_decision.value === 'CHANGES_REQUESTED') add('changes_requested', 'review_decision', facts.review_decision)
@@ -135,7 +180,7 @@ export function attentionReasons(facts, reviewRequestedOfMe) {
   if (reviews.staleApprovals > 0) add('stale_approval', 'reviews', facts.reviews, 'approval was given on an earlier head commit')
   if (facts.unresolved_threads.value.unresolved > 0) add('unresolved_threads', 'unresolved_threads', facts.unresolved_threads)
   if (facts.mergeable.value === 'CONFLICTING') add('merge_conflict', 'mergeable', facts.mergeable)
-  else if (facts.mergeable.value === UNKNOWN) add('mergeability_unknown', 'mergeable', facts.mergeable)
+  else if (facts.mergeable.value === UNKNOWN) add('mergeability_unknown', 'mergeable', facts.mergeable, facts.mergeable.reason)
   if (facts.is_draft.value === true) add('draft', 'is_draft', facts.is_draft)
   return out
 }
@@ -173,24 +218,29 @@ export function queueGroup(reasons, facts) {
  * @param {string} ctx.fetchedAt     ISO time of the read
  * @param {boolean} [ctx.reviewRequestedOfMe] true when the node came from a review-requested:@me search
  * @param {string} [ctx.source]      provenance label for the read
+ * @param {Record<string, string>} [ctx.unreadable] top-level PullRequest field -> reason, for fields
+ *   a partial GraphQL response answered with an error (see EVIDENCE_FIELD_EFFECTS)
  */
-export function normalizePullRequestEvidence(node, { host, account, fetchedAt, reviewRequestedOfMe = false, source = 'github.graphql' }) {
+export function normalizePullRequestEvidence(node, { host, account, fetchedAt, reviewRequestedOfMe = false, source = 'github.graphql', unreadable = {} }) {
   const s = (/** @type {any} */ path) => `${source}:${path}`
-  const f = (/** @type {any} */ value, /** @type {any} */ path) => fact(value, s(path), fetchedAt)
+  const lost = lostParts(unreadable)
+  const f =(/** @type {any} */ value, /** @type {any} */ path, /** @type {string} */ part = '') => lost[part]
+    ? { ...fact(null, s(path), fetchedAt), reason: lost[part] }
+    : fact(value, s(path), fetchedAt)
   const headCommit = node.commits?.nodes?.[0]?.commit || null
   const requests = summarizeRequests(node, account)
 
   const facts = {
-    state: f(node.state, 'pullRequest.state'),
-    is_draft: f(typeof node.isDraft === 'boolean' ? node.isDraft : null, 'pullRequest.isDraft'),
-    mergeable: f(node.mergeable, 'pullRequest.mergeable'),
-    review_decision: f(node.reviewDecision ?? (node.reviewDecision === null ? 'NONE' : null), 'pullRequest.reviewDecision'),
-    checks: f(headCommit ? summarizeChecks(headCommit) : null, 'pullRequest.commits.last.statusCheckRollup'),
-    reviews: f(node.latestOpinionatedReviews ? summarizeReviews(node, account) : null, 'pullRequest.latestOpinionatedReviews'),
-    review_requests: f(node.reviewRequests ? requests : null, 'pullRequest.reviewRequests'),
-    unresolved_threads: f(node.reviewThreads ? summarizeThreads(node) : null, 'pullRequest.reviewThreads'),
-    diff: f(node.additions == null ? null : { additions: node.additions, deletions: node.deletions ?? UNKNOWN, changed_files: node.changedFiles ?? UNKNOWN }, 'pullRequest.additions/deletions/changedFiles'),
-    updated_at: f(node.updatedAt, 'pullRequest.updatedAt'),
+    state: f(node.state, 'pullRequest.state', 'state'),
+    is_draft: f(typeof node.isDraft === 'boolean' ? node.isDraft : null, 'pullRequest.isDraft', 'is_draft'),
+    mergeable: f(node.mergeable, 'pullRequest.mergeable', 'mergeable'),
+    review_decision: f(node.reviewDecision ?? (node.reviewDecision === null ? 'NONE' : null), 'pullRequest.reviewDecision', 'review_decision'),
+    checks: f(headCommit ? summarizeChecks(headCommit) : null, 'pullRequest.commits.last.statusCheckRollup', 'checks'),
+    reviews: f(node.latestOpinionatedReviews ? summarizeReviews(node, account) : null, 'pullRequest.latestOpinionatedReviews', 'reviews'),
+    review_requests: f(node.reviewRequests ? requests : null, 'pullRequest.reviewRequests', 'review_requests'),
+    unresolved_threads: f(node.reviewThreads ? summarizeThreads(node) : null, 'pullRequest.reviewThreads', 'unresolved_threads'),
+    diff: f(node.additions == null ? null : { additions: node.additions, deletions: node.deletions ?? UNKNOWN, changed_files: node.changedFiles ?? UNKNOWN }, 'pullRequest.additions/deletions/changedFiles', 'diff'),
+    updated_at: f(node.updatedAt, 'pullRequest.updatedAt', 'updated_at'),
     // GitHub's API does not expose branch-protection requirements to this read.
     required_checks: fact(UNKNOWN, s('not_requested'), fetchedAt),
   }
@@ -200,36 +250,74 @@ export function normalizePullRequestEvidence(node, { host, account, fetchedAt, r
   if (facts.unresolved_threads.value === UNKNOWN) facts.unresolved_threads.value = { unresolved: UNKNOWN, total: UNKNOWN, truncated: false }
   if (facts.review_requests.value === UNKNOWN) facts.review_requests.value = { via: UNKNOWN, teams: [], truncated: false }
 
-  const reasons = attentionReasons(facts, reviewRequestedOfMe || requests.via === 'direct')
-  const title = bounded(node.title, TITLE_MAX)
-  const body = bounded(node.body, BODY_MAX)
+  const reasons = attentionReasons(facts, reviewRequestedOfMe || (!lost.review_requests && requests.via === 'direct'))
   const repo = node.repository?.nameWithOwner || UNKNOWN
+  const unreadableParts = Object.entries(lost).map(([part, reason]) => ({ part, reason }))
 
   return {
     schema_version: EVIDENCE_SCHEMA_VERSION,
     identity: { host, repo, number: node.number, url: node.url || null, account: account || UNKNOWN },
     context: {
-      head: f(node.headRefOid, 'pullRequest.headRefOid'),
-      base: f(node.baseRefName, 'pullRequest.baseRefName'),
+      head: f(node.headRefOid, 'pullRequest.headRefOid', 'context.head'),
+      base: f(node.baseRefName, 'pullRequest.baseRefName', 'context.base'),
     },
     facts,
     attention: reasons,
     group: queueGroup(reasons, facts),
     // Attribution is never inferred: a login says who GitHub recorded, not whether an agent wrote the change.
-    actor: { login: node.author?.login || UNKNOWN, github_type: node.author?.__typename || UNKNOWN, source: s('pullRequest.author'), attribution: 'unverified' },
+    actor: actorOf(node, lost, s('pullRequest.author')),
     // Everything below was written by the PR author, agents or commenters. Display only; never feed it to a decision.
-    untrusted: {
-      title: title.text,
-      body: node.body === undefined ? UNKNOWN : body.text,
-      body_truncated: body.truncated,
-      title_truncated: title.truncated,
-      threads: (node.reviewThreads?.nodes || []).filter((/** @type {any} */ t) => !t.isResolved).map((/** @type {any} */ t) => {
-        const c = t.comments?.nodes?.[0]
-        const text = bounded(c?.bodyText, EXCERPT_MAX)
-        return { path: sanitize(t.path || ''), author: sanitize(c?.author?.login || ''), excerpt: text.text, truncated: text.truncated }
-      }),
-    },
+    untrusted: untrustedOf(node, lost),
     fetched_at: fetchedAt,
+    // Present only for a partial read: which parts GitHub answered with an error, and why.
+    ...(unreadableParts.length > 0 ? { unreadable: unreadableParts } : {}),
+  }
+}
+
+/**
+ * Facts and record parts a GraphQL error made unreadable, each with the first reason that hit it.
+ * @param {Record<string, string>} unreadable top-level PullRequest field -> reason
+ * @returns {Record<string, string>} part -> reason
+ */
+function lostParts(unreadable) {
+  /** @type {Record<string, string>} */
+  const lost = {}
+  for (const [field, reason] of Object.entries(unreadable)) {
+    for (const part of EVIDENCE_FIELD_EFFECTS[field] || []) lost[part] ??= reason
+  }
+  return lost
+}
+
+/**
+ * Attribution is never inferred: a login says who GitHub recorded, not whether an agent wrote the change.
+ * @param {Record<string, any>} node
+ * @param {Record<string, string>} lost
+ * @param {string} source
+ */
+function actorOf(node, lost, source) {
+  if (lost.actor) return { login: UNKNOWN, github_type: UNKNOWN, source, attribution: 'unverified', reason: lost.actor }
+  return { login: node.author?.login || UNKNOWN, github_type: node.author?.__typename || UNKNOWN, source, attribution: 'unverified' }
+}
+
+/**
+ * Prose written by the PR author, agents or commenters, bounded and cleaned. Display only.
+ * @param {Record<string, any>} node
+ * @param {Record<string, string>} lost
+ */
+function untrustedOf(node, lost) {
+  const title = bounded(lost['untrusted.title'] ? null : node.title, TITLE_MAX)
+  const body = bounded(node.body, BODY_MAX)
+  const threads = lost['untrusted.threads'] ? [] : node.reviewThreads?.nodes || []
+  return {
+    title: lost['untrusted.title'] ? UNKNOWN : title.text,
+    body: node.body === undefined || lost['untrusted.body'] ? UNKNOWN : body.text,
+    body_truncated: body.truncated,
+    title_truncated: title.truncated,
+    threads: threads.filter((/** @type {any} */ t) => !t.isResolved).map((/** @type {any} */ t) => {
+      const c = t.comments?.nodes?.[0]
+      const text = bounded(c?.bodyText, EXCERPT_MAX)
+      return { path: sanitize(t.path || ''), author: sanitize(c?.author?.login || ''), excerpt: text.text, truncated: text.truncated }
+    }),
   }
 }
 
