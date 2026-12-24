@@ -11,7 +11,8 @@
 //   hostile      GitHub text full of OSC 52 / OSC 8 / CSI / BEL / ESC reaches the terminal as none of them
 //
 // Waits are on screen text. The only fixed pause is the short gap between the keys of a chord or burst, which
-// the app must receive as separate key events. A negative assertion ("nothing happened") is ordered behind a
+// the app must receive as separate key events; a busy app can still read a burst as one chunk, so a key that must
+// arrive on its own after a burst waits for a probe key's effect first (s.settle). A negative assertion ("nothing happened") is ordered behind a
 // positive probe key whose effect proves the earlier keys were handled.
 import assert from 'assert/strict'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs'
@@ -90,9 +91,16 @@ function start({ cols = 100, rows = 30, env = {}, saved = true } = {}) {
       s.write('?')
       try { await waitUntil(s.showing(/Keyboard Reference/), 'help overlay', 2500); break } catch (error) { if (attempt >= 5) throw error }
     }
-    s.write('\x1b')
-    await s.gone(/Keyboard Reference/, 'help overlay closed')
-    await s.waitFor(/Enter open|j\/k nav/, 'the pane footer is back')
+    // A `?` re-sent above can still be queued: read together with the Esc it swallows it, read after it it
+    // reopens help. Esc on Focus does nothing, so close help until it stays closed.
+    for (let attempt = 0; ; attempt += 1) {
+      if (/Keyboard Reference/.test(screen.text())) s.write('\x1b')
+      try {
+        await waitUntil(s.showing(/Keyboard Reference/, false), 'help overlay closed', 2500)
+        await s.waitFor(/Enter open|j\/k nav/, 'the pane footer is back')
+        if (!/Keyboard Reference/.test(screen.text())) break
+      } catch (error) { if (attempt >= 5) throw error }
+    }
   }
   /** Re-send an idempotent key until the screen reacts: a freshly mounted pane may not have its handler yet. */
   s.sendUntil = async (keys, re, label) => {
@@ -101,9 +109,28 @@ function start({ cols = 100, rows = 30, env = {}, saved = true } = {}) {
       try { await waitUntil(s.showing(re), label, 2500); return } catch (error) { if (attempt >= 4) throw error }
     }
   }
-  /** Scroll a long view with j until a row is on screen (a short terminal shows only the top of the evidence). */
+  /**
+   * A busy app (a slow CI runner) can read several written keys as ONE chunk, and Ink 4 parses a chunk as one
+   * key: "v<Esc>" is neither v nor Esc, so both are lost. Before a key that must arrive on its own (an Esc after
+   * a burst), re-send a harmless probe until `read()` shows its effect: the app has then read every byte
+   * written before the probe, so nothing is left for the next key to merge with.
+   */
+  s.settle = async (probe, read, label) => {
+    const before = read()
+    for (let attempt = 0; ; attempt += 1) {
+      s.write(probe)
+      try { await waitUntil(() => (read() !== before ? true : `${label}: still ${before}\n${screen.text()}`), label, 2500); return } catch (error) { if (attempt >= 4) throw error }
+    }
+  }
+  /** Where the cursor of a row view (the evidence) is: the marked line's position and its label (values may tick). */
+  s.selection = () => {
+    const lines = screen.text().split('\n')
+    const at = lines.findIndex(l => /^\s*>\s/.test(l))
+    return at < 0 ? '' : `${at}:${lines[at].trim().slice(0, 24)}`
+  }
+  /** Scroll a long view with j until a row is on screen (a short terminal shows only the top of the evidence). Each j is seen to land, so none is still queued when this returns. */
   s.scrollTo = async (re, label) => {
-    for (let step = 0; step < 40 && !re.test(screen.text()); step += 1) { s.write('j'); await sleep(60) }
+    for (let step = 0; step < 40 && !re.test(screen.text()); step += 1) await s.settle('j', s.selection, `${label}: j moves the cursor`)
     await s.waitFor(re, label)
   }
   /** g q. A chord swallowed whole (a pane still mounting) leaves Focus on screen, so it is sent again; a half-delivered one would quit the app, which fails loudly. */
@@ -275,6 +302,8 @@ async function runBoundary() {
     // approve, merge, request changes, close, merged filter, auto-merge, comment, labels, edit: none may act.
     const KEYS = 'amxXMAcle'
     await s.keys(KEYS)
+    // r (a refetch) seen in the gh log: the keys above were all read, so ] below arrives on its own.
+    await s.settle('r', () => queueReads(s).length, 'the queue read the keys before r')
     // Probe: ] is handled by the queue only when no dialog took the keyboard, and its effect proves the keys above were consumed first.
     s.write(']')
     await s.waitFor(REVIEW_GROUP, 'the queue handled ] after the write keys (no dialog took the keyboard)')
@@ -282,16 +311,23 @@ async function runBoundary() {
     s.write('[')
     await s.waitFor(START_GROUP, 'back to the first group')
 
-    // Evidence view: the same keys, then d (a read) proves they were consumed.
+    // Evidence view: the same keys, then j (the cursor moves) proves they were consumed, and d opens the diff.
     s.write('\r')
     await s.waitFor(/acme\/platform#412/, 'the evidence view')
     await s.waitFor(/Revision/, 'evidence rows')
     await s.keys(KEYS)
+    await s.settle('j', s.selection, 'the evidence view read the keys before j')
     s.write('d')
-    await s.gone(/Evidence\s+acme\/platform#412/, 'd opens the read-only diff, which proves the earlier keys were consumed')
+    await s.gone(/Evidence\s+acme\/platform#412/, 'd opens the read-only diff')
     // Inside that diff the write, comment and AI keys do nothing (#127). Esc then reaching the evidence view
     // proves no dialog or composer took the keyboard (it would have consumed the Esc).
+    // The diff cursor row starts with ▶ (its text, not its line: a status message can push the rows down).
+    const diffCursor = () => (s.text().split('\n').find(l => l.startsWith('▶')) || '').trim()
+    await s.waitFor(/q \/ Esc back/, 'the read-only diff footer')
+    await s.waitFor(/^▶/m, 'the diff rows with the cursor')
     await s.keys('amxcAv')
+    // j moving the diff cursor shows the app read the keys above before it, so the Esc arrives alone.
+    await s.settle('j', diffCursor, 'the diff read the keys before j')
     assert.doesNotMatch(s.text(), DIALOG, 'no confirm or review dialog in the read-only diff')
     s.write('\x1b')
     await s.waitFor(/Evidence\s+acme\/platform#412/, 'Esc leaves the diff for the evidence view')
