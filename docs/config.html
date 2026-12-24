@@ -85,7 +85,7 @@ work = ["acme/api", "acme/web"]   # up to 20 owner/name entries per set</code></
         <tr><th scope="row"><code>GH_HOST</code></th><td>The GitHub host, for Enterprise Server. Read by <code>gh</code> and lazyhub.</td></tr>
         <tr><th scope="row"><code>GH_TOKEN</code></th><td>A token for <code>gh</code>, for scripts and CI.</td></tr>
         <tr><th scope="row"><code>NO_COLOR</code></th><td>Same as <code>[ui].no_color = true</code> when non-empty.</td></tr>
-        <tr><th scope="row"><code>LAZYHUB_GH_CONCURRENCY</code></th><td>Positive integer, default 4: how many <code>gh</code> processes run at once. Extra calls queue in order. Not a TOML key.</td></tr>
+        <tr><th scope="row"><code>LAZYHUB_GH_CONCURRENCY</code></th><td>Positive integer, default the CPU count clamped to 2–8: how many <code>gh</code> processes run at once. Extra calls queue in order. Not a TOML key.</td></tr>
         <tr><th scope="row"><code>LAZYHUB_PERF</code></th><td>Set to <code>1</code> to record timings to a local file for <code>lazyhub perf report</code>. Nothing is sent anywhere.</td></tr>
       </tbody>
     </table>

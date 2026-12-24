@@ -42,8 +42,8 @@ or in another user-owned section.
 
 ## Environment variables
 
-- `LAZYHUB_GH_CONCURRENCY` (positive integer, default `4`) caps how many `gh`
-  child processes lazyhub runs at once; extra calls queue first-in-first-out.
+- `LAZYHUB_GH_CONCURRENCY` (positive integer; default is the machine's CPU count,
+  clamped to 2–8) caps how many `gh` child processes lazyhub runs at once; extra calls queue first-in-first-out.
   Interactive `gh auth login` is never queued. This is a process-level knob, not
   a TOML key.
 

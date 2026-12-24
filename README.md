@@ -1,5 +1,7 @@
 # lazyhub
 
+> This is `saketh-kowtha/lazyhub`, installed with `npm i -g lazyhub`. It is not the unrelated Go project `ryo-ma/lazyhub`.
+
 **Review pull requests, evidence and CI from your terminal.** A keyboard-driven GitHub workspace for maintainers who now review more agent-written PRs than they can read line by line. It uses the `gh` session you already have.
 
 ![lazyhub demo: review queue, evidence, why CI is red, and back to the queue](docs/demo/out/tour.gif)

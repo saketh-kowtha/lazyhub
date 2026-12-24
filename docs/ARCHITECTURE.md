@@ -66,7 +66,7 @@ Reads: a pane calls `useGh(fetchFn, deps)`. The hook seeds synchronously from me
 
 1. `classifyGh(args)` labels the argv `read`, `write` or `unknown`; `unknown` is refused (fail closed).
 2. A typed read may be served by the daemon when one is reachable (`toTypedRead`); on any daemon failure it falls back to a direct `gh` and the status bar says so.
-3. Otherwise `gh` runs with an array argv, a timeout (30 s by default) and a bounded number of concurrent children (4). Output is parsed; a failure is a typed `GhError` with redacted stderr.
+3. Otherwise `gh` runs with an array argv, a timeout (30 s by default) and a bounded number of concurrent children (the CPU count clamped to 2–8, `LAZYHUB_GH_CONCURRENCY` overrides). Output is parsed; a failure is a typed `GhError` with redacted stderr.
 4. `useGh` stores the result in both caches and reports success or failure to `useGhHealth`; a failure is also turned into a plain-language `Failure` by `executor/classify.js`.
 
 Detail views are seeded from the list: opening a PR puts the list row under the detail's key (marked `partial` and stale), so the detail renders at once while `getPR`, checks and branch protection load in parallel.
