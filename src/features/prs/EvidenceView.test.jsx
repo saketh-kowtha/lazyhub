@@ -68,6 +68,21 @@ describe('EvidenceView', () => {
     expect(loadEvidenceDetail.mock.calls[0][1]).toBe(5)
   })
 
+  it('keeps the first row selected when j is pressed while the evidence is still being read', async () => {
+    let resolve
+    loadEvidenceDetail.mockReturnValue(new Promise(r => { resolve = r }))
+    const view = renderWithProviders(<EvidenceView pr={pr} repo="o/r" onClose={() => {}} />)
+    await waitForExpectation(() => expect(frame(view)).toContain('Reading the review evidence'))
+    sendInput('j')
+    await flush(5)
+    resolve(detail())
+    await waitForExpectation(() => expect(frame(view)).toContain('Revision'))
+    await flush(20)
+    // No rows yet must not push the cursor before the first row (no row selected, no source line).
+    expect(frame(view)).toMatch(/>\s+head\s/)
+    expect(frame(view)).toContain('source github.graphql')
+  })
+
   it('shows the source and read time of the selected row', async () => {
     loadEvidenceDetail.mockResolvedValue(detail())
     const view = renderWithProviders(<EvidenceView pr={pr} repo="o/r" onClose={() => {}} />)

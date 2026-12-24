@@ -137,7 +137,8 @@ export function EvidenceView({ pr, repo, onClose, onOpenDiff, onOpenDetail, retu
 
   useInput((input, k) => {
     if (matchesAction('dialog.cancel', input, k)) { goBack(); return }
-    if (matchesAction('cursor.down', input, k)) { setCursor(c => Math.min(rows.length - 1, c + 1)); return }
+    // Never below 0: with no rows yet (still reading) the cursor stays on the first row.
+    if (matchesAction('cursor.down', input, k)) { setCursor(c => Math.max(0, Math.min(rows.length - 1, c + 1))); return }
     if (matchesAction('cursor.up', input, k)) { setCursor(c => Math.max(0, c - 1)); return }
     if (matchesAction('list.refresh', input, k)) { force.current = true; setReload(n => n + 1); return }
     if (matchesAction('pr.open-selected', input, k) && onOpenDetail) { onOpenDetail(); return }
