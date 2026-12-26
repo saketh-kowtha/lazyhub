@@ -3,12 +3,14 @@ import { runDoctor } from './index.js'
 import { checkGh } from './gh.js'
 import { checkCoverage, formatCoverageReport } from './coverage.js'
 import { resolveCurrentRepo } from '../../executor/activity.js'
+import { formatAiReport } from './ai.js'
 
 // gh, the coverage queries and repo resolution are stubbed: no gh process or network. The config
 // check is real and reads the hermetic temp HOME (setup-hermetic.js), never ~/.config/lazyhub.
 vi.mock('./gh.js', () => ({ checkGh: vi.fn() }))
 vi.mock('./coverage.js', () => ({ checkCoverage: vi.fn(), formatCoverageReport: vi.fn() }))
 vi.mock('../../executor/activity.js', () => ({ resolveCurrentRepo: vi.fn() }))
+vi.mock('./ai.js', () => ({ formatAiReport: vi.fn() }))
 
 afterEach(() => vi.resetAllMocks())
 
@@ -40,10 +42,52 @@ describe('runDoctor', () => {
     for (const flag of ['--help', '-h']) {
       const out = sink()
       expect(await runDoctor([flag], out, sink())).toBe(0)
-      for (const word of ['--config', '--coverage', '--repo', '--json', 'exactly one report', 'Exit codes']) expect(out.text()).toContain(word)
-      expect(out.text()).not.toContain('--ai')
+      for (const word of ['--config', '--coverage', '--ai', '--repo', '--json', 'exactly one report', 'Exit codes']) expect(out.text()).toContain(word)
     }
     expect(checkGh).not.toHaveBeenCalled()
+  })
+})
+
+describe('runDoctor arguments', () => {
+  it('rejects a bare --repo, a repeated --repo and unknown flags with exit 2 instead of ignoring them', async () => {
+    const cases = [
+      [['--coverage', '--repo'], '--repo needs owner/name'],
+      [['--coverage', '--repo', '--json'], '--repo needs owner/name'],
+      [['--coverage', '--repo='], '--repo needs owner/name'],
+      [['--coverage', '--repo', 'a/b', '--repo', 'c/d'], '--repo may be given only once'],
+      [['--repo', 'octo/cat'], '--repo applies only to --coverage'],
+      [['--covrage'], 'unknown argument: --covrage'],
+      [['--ai', '--json'], '--ai has no --json form'],
+    ]
+    for (const [argv, message] of cases) {
+      const out = sink()
+      const err = sink()
+      expect(await runDoctor(argv, out, err), argv.join(' ')).toBe(2)
+      expect(out.text()).toBe('')
+      expect(err.text()).toContain(message)
+    }
+    expect(checkGh).not.toHaveBeenCalled()
+    expect(checkCoverage).not.toHaveBeenCalled()
+    expect(resolveCurrentRepo).not.toHaveBeenCalled()
+  })
+})
+
+describe('runDoctor AI report', () => {
+  it('--ai prints the AI provider report and skips the config check', async () => {
+    formatAiReport.mockResolvedValue('AI providers\n  codex: ready\n')
+    const out = sink()
+    expect(await runDoctor(['--ai'], out, sink())).toBe(0)
+    expect(out.text()).toBe('AI providers\n  codex: ready\n')
+    expect(checkGh).not.toHaveBeenCalled()
+  })
+
+  it('--config --ai prints both reports', async () => {
+    checkGh.mockResolvedValue(ghOk)
+    formatAiReport.mockResolvedValue('AI providers\n')
+    const out = sink()
+    expect(await runDoctor(['--config', '--ai'], out, sink())).toBe(0)
+    expect(out.text()).toContain('✓ Logged in to github.com')
+    expect(out.text()).toMatch(/\nAI providers\n$/)
   })
 })
 

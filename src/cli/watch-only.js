@@ -25,7 +25,10 @@ export function parseWatchOnlyArgs(args) {
     const [flag, inline] = args[i].split(/=(.*)/s)
     const value = () => inline ?? args[++i]
     if (flag === '--json') out.json = true
-    else if (flag === '--repo') out.repo = value() || null
+    else if (flag === '--repo') {
+      out.repo = value() ?? ''
+      if (!out.repo || out.repo.startsWith('-')) return { ...out, repo: null, error: '--repo needs owner/name' }
+    }
     else if (flag === '--limit') { out.limit = intFlag(value()); if (!out.limit) return { ...out, error: '--limit must be an integer 1-100' } }
     else if (flag === '--max-pages') { out.maxPages = intFlag(value()); if (!out.maxPages) return { ...out, error: '--max-pages must be an integer 1-100' } }
     else return { ...out, error: `unknown argument: ${args[i]}` }

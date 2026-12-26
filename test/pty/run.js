@@ -693,6 +693,34 @@ async function runKeyOwnershipFlow() {
   }
 }
 
+// #314: the issue list state filter is remembered per repository across launches ([state] issueFilters).
+async function runRememberedFilterFlow() {
+  const temp = mkdtempSync(join(tmpdir(), 'lazyhub-pty-remember-'))
+  const stubBin = installGhStub(temp)
+  let term
+  try {
+    for (const [launch, want] of [[1, /filter: open/], [2, /filter: closed/]]) {
+      const screen = new TerminalScreen(100, 30)
+      term = spawnTerminal(childEnv(stubBin, temp), [], { cols: 100, rows: 30 })
+      term.onData(data => screen.feed(data))
+      const showing = (re) => () => (re.test(screen.text()) ? true : screen.text())
+      await waitUntil(showing(/Focus/), `remembered-filter launch ${launch}`)
+      await settle()
+      await sendUntil(() => writeChord(term, 'gi'), () => screen.text(), want, `launch ${launch}: issue list opens on ${want}`)
+      if (launch === 1) {
+        await sendUntil(() => term.write('C'), () => screen.text(), /filter: closed/, 'C shows closed issues')
+      }
+      term.write('q')
+      await waitForExit(term)
+      await stopTerminal(term)
+      term = null
+    }
+  } finally {
+    await stopTerminal(term)
+    removeTempDir(temp)
+  }
+}
+
 // The same flow inside a real terminal emulator (tmux), which crops and reflows like a user's terminal.
 async function runTmuxResizeFlow() {
   const temp = mkdtempSync(join(tmpdir(), 'lazyhub-pty-tmuxresize-'))
@@ -802,6 +830,7 @@ await runResizeFlow()
 await runColdStartFlow()
 await runFailedLogFlow()
 await runKeyOwnershipFlow()
+await runRememberedFilterFlow()
 await runFocusReturnFlow({ cols: 100, rows: 40 })
 await runFocusReturnFlow({ cols: 80, rows: 24 })
 await runFocusReturnFlow({ cols: 60, rows: 16, single: true })

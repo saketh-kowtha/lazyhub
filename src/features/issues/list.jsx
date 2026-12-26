@@ -23,6 +23,7 @@ import { useTheme } from '../../theme.js'
 import { IssueListDialogs } from './list-dialogs.jsx'
 import { IssueListView } from './list-view.jsx'
 import { paneWidth } from '../../ui/row-layout.js'
+import { rememberedIssueFilter, rememberIssueFilter } from './remembered-filter.js'
 
 const _appConfig = loadConfig()
 const _cfg = _appConfig.issues
@@ -37,7 +38,9 @@ export function IssueList({ repo, listHeight = 10, innerWidth, onSelectIssue, on
   const visibleHeight = listHeight || Math.max(5, (stdout?.rows || 24) - 8)
 
   const FK = _cfg.keys
-  const [filterState, setFilterState] = useState(_cfg.defaultFilter)
+  // The state filter is remembered per repository (#314); read once per mount.
+  const [filterState, setFilterStateRaw] = useState(() => rememberedIssueFilter(repo) || _cfg.defaultFilter)
+  const setFilterState = (next) => { setFilterStateRaw(next); rememberIssueFilter(repo, next) }
   const [sortMode, setSortMode] = useState('default') // 'default' | 'oldest'
   const { data: firstPage, loading, error, refetch: refetchFirst, isStale } = useGh(listIssuesPage, [repo, { state: filterState, limit: _cfg.pageSize, sort: sortMode }])
 
@@ -188,11 +191,9 @@ export function IssueList({ repo, listHeight = 10, innerWidth, onSelectIssue, on
     if (FK.filterClosed && input === FK.filterClosed && filterState !== 'closed') { setFilterState('closed'); showStatus('▸ closed'); list.jumpTop(); return }
     // f still cycles as fallback
     if (matchesAction('issue.filter-cycle', input, key, _actions)) {
-      setFilterState(prev => {
-        const next = STATE_CYCLE[(STATE_CYCLE.indexOf(prev) + 1) % STATE_CYCLE.length]
-        showStatus(`▸ ${next}`)
-        return next
-      })
+      const next = STATE_CYCLE[(STATE_CYCLE.indexOf(filterState) + 1) % STATE_CYCLE.length]
+      setFilterState(next)
+      showStatus(`▸ ${next}`)
       list.jumpTop()
       return
     }
