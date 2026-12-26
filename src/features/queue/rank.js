@@ -19,6 +19,10 @@
  *
  * A review request of you is never moved to Stale: someone is waiting on you however old it is.
  *
+ * Two badges come from the review facts the queue read already: "blocking" (your request for changes
+ * is still your latest review, or your review is requested of you by name) and "changed since your
+ * review" (your latest approve or request-changes review is on an older commit than the head).
+ *
  * Badges are facts that are already in the evidence record, or results another feature already
  * computed and cached; the queue never fetches for a badge. A badge whose source does not exist or
  * has no data for the row is hidden, never guessed. Review Story (#362) produces no risk rating and
@@ -239,6 +243,43 @@ export function rankOrderText(staleDays = STALE_DAYS_DEFAULT) {
   return `order: needs you, waiting, stale (>${staleDays}d) > review of you, via team, yours ready, yours blocked, yours waiting > clear first > oldest first > smallest first`
 }
 
+/** @param {any} v @returns {string|null} a 7-character commit, or null when not known */
+const shortSha = v => (known(v) && typeof v === 'string' && v.length >= 7 ? v.slice(0, 7) : null)
+
+/**
+ * "A PR you reviewed changed since your review" (#177): your latest approve or request-changes review
+ * was given on a commit other than the head the queue read. Both commits are named. Null (hidden)
+ * when you have no such review or either commit is not known; never guessed.
+ * @param {any} item evidence record
+ * @returns {{reviewed: string, head: string, verdict: string}|null}
+ */
+export function changedSinceReview(item) {
+  const reviews = item?.facts?.reviews?.value
+  const verdict = { APPROVED: 'approved', CHANGES_REQUESTED: 'requested changes on' }[String(reviews?.mine)]
+  const reviewed = shortSha(reviews?.mine_commit)
+  const head = shortSha(item?.context?.head?.value)
+  if (!verdict || !reviewed || !head || reviews.mine_commit === item.context.head.value) return null
+  return { reviewed, head, verdict }
+}
+
+/**
+ * "You are blocking someone" (#177): your request-changes review is still your latest on this open
+ * PR, or GitHub lists you (not a team) as a requested reviewer. Null (hidden) when the facts are
+ * not known, when only a team was asked (GitHub does not say it was you), or on your own PR.
+ * @param {any} item evidence record
+ * @returns {{who: string, because: 'changes'|'request'}|null}
+ */
+export function blockingSignal(item) {
+  const account = item?.identity?.account
+  const login = item?.actor?.login
+  if (!known(account) || item?.facts?.state?.value !== 'OPEN') return null
+  if (known(login) && login === account) return null
+  const who = known(login) ? `@${sanitizePath(String(login))}` : 'the author'
+  if (item?.facts?.reviews?.value?.mine === 'CHANGES_REQUESTED') return { who, because: 'changes' }
+  if (item?.facts?.review_requests?.value?.via === 'direct') return { who, because: 'request' }
+  return null
+}
+
 /**
  * Signal badges for one row, most important first. Each has a short `text` for the row and
  * `words` for the strip; `tone` names a theme token family (the view resolves it).
@@ -256,6 +297,13 @@ export function badgesFor(item, { collisions = null } = {}) {
     out.push({ id: 'ci', text: '✗CI', words: `CI red (${failed})`, tone: 'fail' })
   }
   if (has.has('merge_conflict')) out.push({ id: 'conflict', text: '⚠conf', words: 'merge conflict (GitHub)', tone: 'error' })
+  const blocking = blockingSignal(item)
+  if (blocking) {
+    const why = blocking.because === 'changes' ? 'your request for changes is still your latest review' : 'GitHub lists you as a requested reviewer'
+    out.push({ id: 'blocking', text: 'blk', words: `blocking ${blocking.who}: ${why}`, tone: 'error' })
+  }
+  const changed = changedSinceReview(item)
+  if (changed) out.push({ id: 'changed', text: '↻rev', words: `changed since your review: you ${changed.verdict} ${changed.reviewed}, head is now ${changed.head}`, tone: 'warning' })
   if (Array.isArray(collisions) && collisions.length > 0) {
     const first = collisions[0]
     out.push({ id: 'collision', text: `⑂#${first}`, words: `collides with ${collisions.map(n => `#${n}`).join(', ')} (collision radar)`, tone: 'warning' })

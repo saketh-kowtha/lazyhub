@@ -264,15 +264,16 @@ export const DEFAULT_CONFIG = {
     'go.queue':              { keys: ['g q'], hint: 'g q', label: 'queue', description: 'Open the review queue: PRs that need your attention, each with why', scope: 'global', group: 'go' },
     'queue.open':            { keys: ['Enter'], hint: 'Enter', label: 'open', description: 'Open the selected pull request', scope: 'queue-list', group: 'action' },
     'queue.browser':         { keys: ['o'], hint: 'o', label: 'browser', description: 'Open the selected pull request in the browser', scope: 'queue-list', group: 'action' },
+    'queue.story':           { keys: ['S'], hint: 'S', label: 'story', description: 'Review story of the selected pull request: a guided walkthrough of the diff', scope: 'queue-list', group: 'action' },
     'queue.next-group':      { keys: [']'], hint: ']/[', label: 'group', description: 'Next status group', scope: 'queue-list', group: 'nav' },
     'queue.prev-group':      { keys: ['['], hint: ']/[', label: 'group', description: 'Previous status group', scope: 'queue-list', group: 'nav' },
     'queue.scope':           { keys: ['s'], hint: 's', label: 'scope', description: 'Cycle the queue scope: this repo, account, an org, a repository set', scope: 'queue-list', group: 'nav' },
     'queue.more':            { keys: ['+'], hint: '+', label: 'more', description: 'Load the next page of review requests and your PRs', scope: 'queue-list', group: 'action' },
     'pr.checks':             { keys: ['c'], hint: 'c', label: 'checks', description: 'Enter checks navigation mode', scope: 'pr-detail', group: 'action' },
-    'pr.why-red':            { keys: ['f'], hint: 'f', label: 'why red', description: 'Why is CI red? Failing check, log excerpt and the PR lines that likely caused it', scope: 'pr-detail,pr-checks', group: 'action' },
+    'pr.why-red':            { keys: ['f'], hint: 'f', label: 'why red', description: 'Why is CI red? Failing check, log excerpt and the PR lines that likely caused it', scope: 'pr-detail,pr-checks,queue-list', group: 'action' },
     'pr.conflicts':          { keys: ['C'], hint: 'C', label: 'conflicts / CI', description: 'Resolve conflicts, or open Actions for this branch', scope: 'pr-detail', group: 'action' },
     'pr.draft':              { keys: ['D'], hint: 'D', label: 'draft', description: 'Toggle draft / ready for review', scope: 'pr-detail', group: 'action' },
-    'pr.collisions':         { keys: ['K'], hint: 'K', label: 'collisions', description: 'Show open PRs that overlap this one and a suggested merge order', scope: 'pr-detail', group: 'action' },
+    'pr.collisions':         { keys: ['K'], hint: 'K', label: 'collisions', description: 'Show open PRs that overlap this one and a suggested merge order', scope: 'pr-detail,queue-list', group: 'action' },
     'pr.base':               { keys: ['B'], hint: 'B', label: 'base', description: 'Change the base branch', scope: 'pr-detail', group: 'action' },
     'pr.comments':           { keys: ['v'], hint: 'v', label: 'comments', description: 'Open the comments view', scope: 'pr-detail,diff', group: 'action' },
     'pr.claims':             { keys: ['V'], hint: 'V', label: 'claims', description: 'Check the claims in the PR description against the diff', scope: 'pr-detail', group: 'action' },
@@ -464,7 +465,8 @@ const DEFAULTS_SPEC = {
 
 const APP_SPEC = {
   active_panes:      { type: 'array' },
-  default_pane:      { type: 'string' },
+  // A pane id (built-in, a [[tabs]] id or a custom pane), or "queue": start on the review queue (#177).
+  default_pane:      { type: 'string', validate: (/** @type {any} */ v) => (v.trim() !== '' ? null : 'must be a pane id or "queue"') },
   mouse:             { type: 'boolean' },
   ai_review_enabled: { type: 'boolean' },
 }

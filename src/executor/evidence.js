@@ -125,14 +125,20 @@ function summarizeReviews(/** @type {any} */ node, /** @type {any} */ viewer) {
   if (!latest) return { approvals: UNKNOWN, staleApprovals: UNKNOWN, changesRequested: UNKNOWN, truncated: false }
   const rows = latest.nodes || []
   const approved = rows.filter((/** @type {any} */ r) => r.state === 'APPROVED')
+  const truncated = Boolean(latest.pageInfo?.hasNextPage)
+  const mineRow = viewer ? rows.find((/** @type {any} */ r) => r.author?.login === viewer) : undefined
   return {
     approvals: approved.length,
     // Stale means the approval was given on a commit other than the current head.
     // A review with no commit oid cannot be judged, so it counts as stale-unknown.
     staleApprovals: approved.filter((/** @type {any} */ r) => !r.commit?.oid || r.commit.oid !== node.headRefOid).length,
     changesRequested: rows.filter((/** @type {any} */ r) => r.state === 'CHANGES_REQUESTED').length,
-    mine: viewer ? rows.find((/** @type {any} */ r) => r.author?.login === viewer)?.state ?? 'NONE' : UNKNOWN,
-    truncated: Boolean(latest.pageInfo?.hasNextPage),
+    mine: viewer ? mineRow?.state ?? 'NONE' : UNKNOWN,
+    // The commit the viewer's latest approve/request-changes review was given on (#177 "changed since
+    // your review"): null when the viewer has none, unknown when the list was cut before it or GitHub
+    // returned no commit for it.
+    mine_commit: !viewer ? UNKNOWN : mineRow ? mineRow.commit?.oid || UNKNOWN : truncated ? UNKNOWN : null,
+    truncated,
   }
 }
 

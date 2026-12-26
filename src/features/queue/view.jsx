@@ -18,6 +18,10 @@
  * EVIDENCE SEAM (#127): `onOpen(item)` receives the full evidence record of the focused row and
  * today the app routes it to the existing PR detail. The read-only evidence view replaces that one
  * callback (app-views.jsx, `onOpenPR` of the queue view) and gets the record without refetching.
+ *
+ * ROW VIEWS (#177, mockup docs/mockups/review-queue-row-keys-and-signals.md): `onOpenRow(item, view)`
+ * opens Review Story (`S`), Why is CI red? (`f`) or Collisions (`K`) for the focused row, each a
+ * read-only view; Esc there comes back here with group, row and find filter kept.
  */
 import React, { useEffect, useMemo, useState } from 'react'
 import { Box, Text, useStdout } from 'ink'
@@ -266,7 +270,17 @@ function groupLines(group, ranked, staleDays) {
   return lines
 }
 
-function QueueScreen({ onOpen, innerWidth, listHeight, queueOptions, scope, scopes, staleDays = STALE_DAYS_DEFAULT, onCycleScope }) {
+/**
+ * CI is red, or not known, on a row: the why-red view can explain it. Known green (or no CI) is not.
+ * @param {any} item evidence record
+ * @returns {boolean}
+ */
+export function mayBeRed(item) {
+  const { tone, text } = ciCell(item)
+  return tone === 'fail' || text === '? n/a'
+}
+
+function QueueScreen({ onOpen, onOpenRow, onPaneState, innerWidth, listHeight, queueOptions, scope, scopes, staleDays = STALE_DAYS_DEFAULT, onCycleScope }) {
   const { t } = useTheme()
   const { stdout } = useStdout()
   useKeyScope('pane')
@@ -322,6 +336,18 @@ function QueueScreen({ onOpen, innerWidth, listHeight, queueOptions, scope, scop
     if (focusedKey && selection.key !== focusedKey && found < 0) remember({ group: group.id, key: focusedKey })
   }, [focusedKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The footer and ? help offer `f` only when the focused row may be red (WHEN in ui/actions.js).
+  const redRow = focused ? mayBeRed(focused) : false
+  useEffect(() => { onPaneState?.({ actionCtx: { hasFailingChecks: redRow } }) }, [redRow, onPaneState])
+  const [rowNote, setRowNote] = useState('')
+  useEffect(() => { setRowNote('') }, [focusedKey])
+  const openRow = view => {
+    if (!focused || !onOpenRow) return
+    if (view === 'why-red' && !redRow) { setRowNote(`CI is not red on ${sanitizePath(focused.identity.repo)}#${focused.identity.number}: nothing for why-red to explain`); return }
+    remember({ group: group.id, key: keyOf(focused) })
+    onOpenRow(focused, view)
+  }
+
   const move = delta => {
     if (items.length === 0) return
     const next = Math.max(0, Math.min(items.length - 1, idx + delta))
@@ -367,6 +393,9 @@ function QueueScreen({ onOpen, innerWidth, listHeight, queueOptions, scope, scop
       case 'queue.more': queue.loadMore(); return
       case 'queue.open': if (focused && onOpen) { remember({ group: group.id, key: keyOf(focused) }); onOpen(focused) } return
       case 'queue.browser': if (focused?.identity?.url) openUrl(focused.identity.url); return
+      case 'queue.story': openRow('story'); return
+      case 'pr.why-red': openRow('why-red'); return
+      case 'pr.collisions': openRow('collisions'); return
       default:
     }
   })
@@ -396,7 +425,9 @@ function QueueScreen({ onOpen, innerWidth, listHeight, queueOptions, scope, scop
   // rate-limit warning, the position. Each problem names its next step.
   let note = ''
   let warn = false
-  if (failure && hasRows) {
+  if (rowNote) {
+    note = rowNote
+  } else if (failure && hasRows) {
     note = `⚠ refresh failed: ${failure.cause} ${failureNextStep(failure)}`
     warn = true
   } else if (query) {

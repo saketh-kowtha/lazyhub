@@ -68,6 +68,7 @@ orgs = ["acme"]
 [queue.sets]
 work = ["acme/api", "acme/web"]   # up to 20 owner/name entries per set</code></pre>
     <p>Set names are 1 to 32 letters, digits, spaces, <code>.</code>, <code>_</code> or <code>-</code>. Invalid entries are dropped with a warning that <code>lazyhub doctor</code> shows. Queries only ever run against the host <code>gh</code> uses for this launch.</p>
+    <p>To start on the review queue, set <code>default_pane = "queue"</code> under <code>[app]</code>. Plain <code>lazyhub</code> then opens the queue, and <kbd>q</kbd> or <kbd>Esc</kbd> goes to Focus (or the first active pane). A reference such as <code>owner/repo#123</code>, <code>--repo</code> or switching repository inside lazyhub still opens that repository's pane. The default stays <code>"focus"</code>. The queue is read from GitHub at startup: it has no disk cache, so the first screen shows a loading line until the read returns.</p>
 
     <h2 id="themes">Themes and terminals</h2>
     <p>The default theme uses only your terminal's 16 ANSI colours, so it follows your terminal scheme. Set <code>[theme].name</code> to one of: <code>terminal</code>, <code>lazyhub-dark</code>, <code>lazyhub-light</code>, <code>github-dark</code>, <code>github-light</code>, <code>catppuccin-mocha</code>, <code>catppuccin-latte</code>, <code>tokyo-night</code>, <code>ansi-16</code>, <code>aurora-dark</code>, <code>aurora-light</code>. Individual tokens go in <code>[theme.overrides]</code>, for example <code>"accent.primary" = "#ff7eb6"</code>.</p>
@@ -141,7 +142,7 @@ work = ["acme/api", "acme/web"]   # up to 20 owner/name entries per set</code></
         <thead><tr><th scope="col">Key</th><th scope="col">Default</th><th scope="col">Notes</th></tr></thead>
         <tbody>
           <tr><th scope="row"><code>active_panes</code></th><td><code>[&quot;focus&quot;, &quot;prs&quot;, &quot;issues&quot;, &quot;branches&quot;, &quot;actions&quot;, &quot;notifications&quot;]</code></td><td>Panes shown, in Tab order.</td></tr>
-          <tr><th scope="row"><code>default_pane</code></th><td><code>&quot;focus&quot;</code></td><td>Pane opened at startup.</td></tr>
+          <tr><th scope="row"><code>default_pane</code></th><td><code>&quot;focus&quot;</code></td><td>Pane opened at startup, or &quot;queue&quot; for the review queue (not with a reference or --repo).</td></tr>
           <tr><th scope="row"><code>mouse</code></th><td><code>false</code></td><td>Mouse scrolling (also --mouse).</td></tr>
           <tr><th scope="row"><code>ai_review_enabled</code></th><td><code>true</code></td><td>Allow the AI review actions.</td></tr>
         </tbody>
