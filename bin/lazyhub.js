@@ -1,4 +1,7 @@
 import { enableCompileCache } from '../src/cli/compile-cache.js'
+// Headless exits wait for stdout/stderr to flush: a pipe is asynchronous on macOS and a bare
+// process.exit() cut large MCP replies and --json documents short.
+import { exitWhenFlushed } from '../src/cli/exit.js'
 
 {
   const { nodeVersionProblem } = await import('../src/cli/node-guard.js')
@@ -17,7 +20,7 @@ if (process.argv.includes('--version') || process.argv.includes('-v')) {
   const { readFileSync } = await import('fs')
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   process.stdout.write(`${pkg.version}\n`)
-  process.exit(0)
+  await exitWhenFlushed(0)
 }
 
 if (process.argv.includes('--mouse')) {
@@ -28,7 +31,7 @@ if (process.argv.includes('--debug-state')) {
   const { printDebugState } = await import('../src/debug-state.js')
   const dump = printDebugState()
   process.stdout.write(`${JSON.stringify(dump, null, 2)}\n`)
-  process.exit(0)
+  await exitWhenFlushed(0)
 }
 
 if (process.argv[2] === 'perf' && process.argv[3] === 'report') {
@@ -36,52 +39,52 @@ if (process.argv[2] === 'perf' && process.argv[3] === 'report') {
   const rows = readPerfReport()
   if (rows.length === 0) {
     process.stdout.write('No perf data found. Run with LAZYHUB_PERF=1 first.\n')
-    process.exit(0)
+    await exitWhenFlushed(0)
   }
   process.stdout.write('op\tcount\tp50\tp95\tmax\n')
   for (const row of rows) {
     process.stdout.write(`${row.op}\t${row.count}\t${row.p50.toFixed(1)}\t${row.p95.toFixed(1)}\t${row.max.toFixed(1)}\n`)
   }
-  process.exit(0)
+  await exitWhenFlushed(0)
 }
 
 // MCP server mode: lazyhub --mcp
 // Speaks Model Context Protocol over stdio so AI assistants can query/act on GitHub data.
 if (process.argv.includes('--mcp')) {
   const { runMcpServer } = await import('../src/cli/mcp-server.js')
-  process.exit(await runMcpServer())
+  await exitWhenFlushed(await runMcpServer())
 }
 
 if (process.argv[2] === 'doctor') {
   const { runDoctor } = await import('../src/cli/doctor/index.js')
-  process.exit(await runDoctor(process.argv.slice(3)))
+  await exitWhenFlushed(await runDoctor(process.argv.slice(3)))
 }
 
 if (process.argv[2] === 'ai') {
   const { runAi } = await import('../src/cli/ai-login.js')
-  process.exit(await runAi(process.argv.slice(3)))
+  await exitWhenFlushed(await runAi(process.argv.slice(3)))
 }
 
 if (process.argv[2] === 'feedback') {
   const { runFeedback } = await import('../src/cli/feedback.js')
   const { loadConfig: loadTomlConfig } = await import('../src/config/loader.js')
   const hosts = [loadTomlConfig().defaults?.repo_host].filter(Boolean)
-  process.exit(await runFeedback(process.argv.slice(3), { hosts }))
+  await exitWhenFlushed(await runFeedback(process.argv.slice(3), { hosts }))
 }
 
 if (process.argv[2] === 'watch-only') {
   const { runWatchOnly } = await import('../src/cli/watch-only.js')
-  process.exit(await runWatchOnly(process.argv.slice(3)))
+  await exitWhenFlushed(await runWatchOnly(process.argv.slice(3)))
 }
 
 if (process.argv[2] === 'serve') {
   const { runServe } = await import('../src/cli/serve.js')
-  process.exit(await runServe(process.argv.slice(3)))
+  await exitWhenFlushed(await runServe(process.argv.slice(3)))
 }
 
 if (process.argv[2] === 'status') {
   const { runStatus } = await import('../src/cli/status.js')
-  process.exit(await runStatus(process.argv.slice(3)))
+  await exitWhenFlushed(await runStatus(process.argv.slice(3)))
 }
 
 // Read-only review commands for shell agents (#627): `lazyhub evidence 123 --json`, ...
@@ -89,12 +92,12 @@ if (['queue', 'evidence', 'why-red', 'claims', 'collisions', 'story'].includes(p
   const { runReviewCli } = await import('../src/cli/review.js')
   const { loadConfig: loadTomlConfig } = await import('../src/config/loader.js')
   const hosts = [loadTomlConfig().defaults?.repo_host].filter(Boolean)
-  process.exit(await runReviewCli(process.argv[2], process.argv.slice(3), { hosts }))
+  await exitWhenFlushed(await runReviewCli(process.argv[2], process.argv.slice(3), { hosts }))
 }
 
 if (process.argv[2] === 'mcp-server') {
   const { runMcpServer } = await import('../src/cli/mcp-server.js')
-  process.exit(await runMcpServer())
+  await exitWhenFlushed(await runMcpServer())
 }
 
 // TUI mode: --help, unknown flags and an optional PR/issue reference (#315).
@@ -106,18 +109,18 @@ const parsedArgs = parseCliArgs(process.argv.slice(2), {
 })
 if (parsedArgs.help) {
   process.stdout.write(USAGE)
-  process.exit(0)
+  await exitWhenFlushed(0)
 }
 if (parsedArgs.error) {
   process.stderr.write(`lazyhub: ${parsedArgs.error}\n\n${USAGE}`)
-  process.exit(2)
+  await exitWhenFlushed(2)
 }
 
 // No terminal on stdin or stdout (pipe, redirect, CI, cron): never start the TUI.
 const noTerminal = nonInteractiveMessage()
 if (noTerminal) {
   process.stderr.write(noTerminal)
-  process.exit(1)
+  await exitWhenFlushed(1)
 }
 
 // Ink reads CI once, when it is first imported, and under CI it draws only the final frame, which
