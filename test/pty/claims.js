@@ -81,13 +81,14 @@ async function runCheck() {
     await s.waitFor(/Adds tests/, 'the full PR body (not the list seed)')
     await s.sendUntil('V', /Claims check\s+PR #186/, 'V opens the claims check')
     await s.waitFor(/2 of 4 claims verified, 1 contradicted, 1 unverifiable/, 'the summary line')
-    const text = s.screen.text()
-    assert.match(text, /✓ verified\s+fixes #42\s+"Fixes #42"/)
-    assert.match(text, /✓ verified\s+tests/)
-    assert.match(text, /✗ contradicted\s+no breaking changes/)
-    assert.match(text, /\? unverifiable\s+performance/)
+    // The summary can be painted before the rows under it: wait for each row, not one snapshot.
+    await s.waitFor(/✓ verified\s+fixes #42\s+"Fixes #42"/, 'the fixes #42 claim row')
+    await s.waitFor(/✓ verified\s+tests/, 'the tests claim row')
+    await s.waitFor(/✗ contradicted\s+no breaking changes/, 'the no-breaking-changes claim row')
+    await s.waitFor(/\? unverifiable\s+performance/, 'the performance claim row')
     // The first claim is selected and expanded with its evidence.
-    assert.match(text, /src\/parser\.js\s+named in issue #42/)
+    await s.waitFor(/src\/parser\.js\s+named in issue #42/, 'the first claim evidence')
+    const text = s.screen.text()
     // A claim in an HTML comment or a code fence is not a claim.
     assert.doesNotMatch(text, /docs|version bump/)
     assert.match(text, /No AI was used/)
