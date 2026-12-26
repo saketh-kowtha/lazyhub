@@ -45,7 +45,9 @@ Exact assertions (no tolerance):
   requested, none twice; the 70 missing replies of the 120-reply thread are fetched exactly once.
 
 The memory container job (150 MB on a 1,200-PR / 1,000-file fixture, `test/pty/memory.js`) is
-unchanged and still required.
+unchanged and still required. Since #177 the same run first opens the review queue and, at scale,
+pages it to the end: 1,000 open PRs (500 review requests, 500 authored) across 500 repositories,
+17 cursor pages per search. The script fails if the queue's last page was never read.
 
 ## TUI vitals (#597, #620)
 

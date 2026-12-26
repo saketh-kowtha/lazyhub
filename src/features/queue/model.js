@@ -232,7 +232,98 @@ export function truncationSummary(truncation) {
   /** @type {[string, any][]} */
   const searches = [['review requests', truncation?.review_requested], ['your PRs', truncation?.authored]]
   for (const [name, t] of searches) {
-    if (t?.has_more) parts.push(known(t.total) ? `${name} (${t.total} in all)` : name)
+    if (!t?.has_more) continue
+    /** @type {string[]} */
+    const bits = []
+    if (known(t.total)) bits.push(`${t.total} in all`)
+    // A PR GitHub would not return (SAML, no access) is counted by the executor, never dropped.
+    if (Number(t.unreadable) > 0) bits.push(`${t.unreadable} not readable`)
+    else if (t.unavailable && !known(t.total)) bits.push('search unavailable')
+    parts.push(bits.length > 0 ? `${name} (${bits.join(', ')})` : name)
   }
   return parts.length > 0 ? `not all loaded: ${parts.join(', ')}` : null
+}
+
+/**
+ * True when a search has more than is loaded, so every group count is a lower bound (shown with "+").
+ * @param {{review_requested?: any, authored?: any}|undefined|null} truncation
+ * @returns {boolean}
+ */
+export function countsAreLowerBounds(truncation) {
+  return Boolean(truncation?.review_requested?.has_more || truncation?.authored?.has_more)
+}
+
+/**
+ * Find in the loaded queue (`/`). A row matches when every word of the query is in its
+ * `repo#number`, title, author login or the reason on the row, ignoring case. Pure: no fetch.
+ * @param {any} item evidence record
+ * @param {string} query what the user typed
+ * @returns {boolean}
+ */
+export function matchesFind(item, query) {
+  const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return true
+  const id = item?.identity || {}
+  const author = item?.actor?.login
+  const hay = [
+    `${sanitizePath(String(id.repo || ''))}#${id.number}`,
+    sanitize(String(item?.untrusted?.title || '')),
+    known(author) ? `@${sanitizePath(String(author))}` : '',
+    rowWhy(item),
+  ].join(' ').toLowerCase()
+  return words.every(w => hay.includes(w))
+}
+
+const FAILURE_MARK = Object.freeze(/** @type {Record<string, string>} */ ({
+  offline: '⊘ offline', rate_limit: '◷ rate limited', secondary_limit: '◷ rate limited',
+}))
+
+/**
+ * The header's freshness cell: how old the rows are and whether they could be refreshed.
+ * Precedence: reading, failed refresh with rows kept (offline, rate limited, other), partial
+ * read, older than the freshness window, fresh. Empty before the first read.
+ * @param {object} s
+ * @param {boolean} s.loading a read is in flight
+ * @param {{kind: string}|null} s.failure classified error of the last read
+ * @param {boolean} s.hasRows rows are on screen
+ * @param {number} s.fetchedAtMs when the rows were read (0: never)
+ * @param {number} s.now epoch ms
+ * @param {number} s.ttlMs freshness window
+ * @param {boolean} [s.partial] GitHub answered part of the last read with errors
+ * @returns {string}
+ */
+export function freshnessMark({ loading, failure, hasRows, fetchedAtMs, now, ttlMs, partial = false }) {
+  if (loading) return '⟳ updating'
+  const age = fetchedAtMs ? ageWords(now - fetchedAtMs) : null
+  if (failure && hasRows) {
+    const label = FAILURE_MARK[failure.kind] || '⚠ not refreshed'
+    return age ? `${label} · cached ${age}` : label
+  }
+  if (!age) return ''
+  if (partial) return `⚠ partial · ${age}`
+  if (now - fetchedAtMs >= ttlMs) return `◐ stale · updated ${age}`
+  return `⟳ updated ${age}`
+}
+
+/**
+ * The exact next step after a failed read: the fix command, else GitHub's own hint (a reset
+ * time), else a retry.
+ * @param {{fix?: string|null, notes?: string[]}|null} failure classified error
+ * @returns {string}
+ */
+export function failureNextStep(failure) {
+  if (failure?.fix) return `Fix: ${failure.fix}`
+  return failure?.notes?.[0] || 'r retries.'
+}
+
+/**
+ * What a partial read lost, in words: how many parts of GitHub's answer failed and the first reason.
+ * @param {{where: string, reason: string}[]|null|undefined} partial `partial` of a fetchReviewQueueEvidence result
+ * @returns {string|null} null when the read was whole
+ */
+export function partialSummary(partial) {
+  const list = Array.isArray(partial) ? partial : []
+  if (list.length === 0) return null
+  const first = sanitize(String(list[0]?.reason || 'GitHub returned an error'))
+  return `partial: ${list.length} part${list.length === 1 ? '' : 's'} of the read failed (${first})`
 }

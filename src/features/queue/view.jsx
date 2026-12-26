@@ -28,8 +28,13 @@ import { classifyGhFailure } from '../../executor.js'
 import { openUrl } from '../../services/platform.js'
 import { displayWidth, truncateEllipsis, sanitize, sanitizePath, shortAge } from '../../utils.js'
 import { fitCell } from '../../ui/row-layout.js'
-import { ageWords, ciCell, groupQueue, rowWhy, truncationSummary, whyLine } from './model.js'
-import { useReviewQueue } from './useReviewQueue.js'
+import { matchesAction } from '../../config/actions.js'
+import { useCoveredInterval } from '../../shell/covered.js'
+import {
+  ciCell, countsAreLowerBounds, failureNextStep, freshnessMark, groupQueue, matchesFind, partialSummary, rowWhy,
+  truncationSummary, whyLine,
+} from './model.js'
+import { QUEUE_TTL_MS, useReviewQueue } from './useReviewQueue.js'
 import { chooseScope, currentScope, loadScopes, nextScope, resetQueueScope } from './scope.js'
 import { STALE_DAYS_DEFAULT, SECTIONS, badgesFor, fitBadges, rankLine, rankOrderText, rankQueue, sizeOf } from './rank.js'
 import { cachedCollisions } from './signals.js'
@@ -59,9 +64,17 @@ function configuredStaleDays() {
 // cursor intact). The row is remembered by PR identity so a refresh that reorders keeps it.
 /** @type {{group: string|null, key: string|null}} */
 let selectionMemory = { group: null, key: null }
+// The kept find query (`/`) survives the same round trip as the cursor (#177: filter intact).
+let findMemory = ''
 
-/** Forget the remembered group and row (tests). */
-export function resetQueueSelection() { selectionMemory = { group: null, key: null }; resetQueueScope() }
+/** Forget the remembered group, row and find query (tests). */
+export function resetQueueSelection() { selectionMemory = { group: null, key: null }; findMemory = ''; resetQueueScope() }
+
+/** Longest find query kept; a query is a few words, never a paste of a body. */
+const FIND_MAX = 80
+
+/** Group count, with "+" when a search has more pages than are loaded (a lower bound, D16). */
+const countText = (n, lowerBound) => `${n}${lowerBound ? '+' : ''}`
 
 const keyOf = item => `${item.identity.repo}#${item.identity.number}`
 
@@ -73,7 +86,7 @@ function useTones() {
   }
 }
 
-function Chips({ groups, current }) {
+function Chips({ groups, current, lowerBound }) {
   const { t } = useTheme()
   const tones = useTones()
   return (
@@ -81,7 +94,7 @@ function Chips({ groups, current }) {
       <Text wrap="truncate">
         {groups.map(g => (
           <Text key={g.id} color={g.id === current ? t.ui.selected : tones[g.tone]} bold={g.id === current}>
-            {g.id === current ? '[' : ' '}{g.glyph} {g.chip} {g.items.length}{g.id === current ? ']' : ' '}{' '}
+            {g.id === current ? '[' : ' '}{g.glyph} {g.chip} {countText(g.items.length, lowerBound)}{g.id === current ? ']' : ' '}{' '}
           </Text>
         ))}
       </Text>
@@ -89,15 +102,17 @@ function Chips({ groups, current }) {
   )
 }
 
-function StatusSidebar({ groups, current, height }) {
+function StatusSidebar({ groups, current, height, lowerBound, loaded, filtered }) {
   const { t } = useTheme()
   const tones = useTones()
+  const count = g => countText(g.items.length, lowerBound).padStart(lowerBound ? 4 : 3)
+  const shown = groups.filter(g => g.id !== START_GROUP.id).reduce((n, g) => n + g.items.length, 0)
   return (
     <Box flexDirection="column" width={SIDEBAR_WIDTH} flexShrink={0} height={height} overflow="hidden">
       {groups.filter(g => g.id === START_GROUP.id).map(g => (
         <Box key={g.id} height={1}>
           <Text color={g.id === current ? t.ui.selected : t.ui.muted} bold={g.id === current} wrap="truncate">
-            {g.id === current ? '▶' : ' '} {g.glyph} {fitCell(g.label, 19)}{String(g.items.length).padStart(3)}
+            {g.id === current ? '▶' : ' '} {g.glyph} {fitCell(g.label, 19)}{count(g)}
           </Text>
         </Box>
       ))}
@@ -105,12 +120,12 @@ function StatusSidebar({ groups, current, height }) {
       {groups.filter(g => g.id !== START_GROUP.id).map(g => (
         <Box key={g.id} height={1}>
           <Text color={g.id === current ? t.ui.selected : tones[g.tone]} bold={g.id === current} wrap="truncate">
-            {g.id === current ? '▶' : ' '} {g.glyph} {fitCell(g.label, 19)}{String(g.items.length).padStart(3)}
+            {g.id === current ? '▶' : ' '} {g.glyph} {fitCell(g.label, 19)}{count(g)}
           </Text>
         </Box>
       ))}
       <Text color={t.ui.dim}>{' '}</Text>
-      <Text color={t.ui.dim} wrap="truncate">{`  total ${groups.filter(g => g.id !== START_GROUP.id).reduce((n, g) => n + g.items.length, 0)} loaded`}</Text>
+      <Text color={t.ui.dim} wrap="truncate">{filtered ? `  ${shown} of ${loaded} loaded match` : `  total ${shown} loaded${lowerBound ? ', more exist' : ''}`}</Text>
     </Box>
   )
 }
@@ -260,11 +275,33 @@ function QueueScreen({ onOpen, innerWidth, listHeight, queueOptions, scope, scop
   const queue = useReviewQueue({ ...queueOptions, scope })
   const resolve = useActionResolver('queue-list')
 
+  // Find (`/`): `finding` while the box is open (live filter on `draft`); `query` is the kept filter.
+  // The box owns the keyboard (input scope); a kept filter claims the view scope so Esc/q clears it
+  // before they leave the queue.
+  const [query, setQuery] = useState(() => findMemory)
+  const [finding, setFinding] = useState(false)
+  const [draft, setDraft] = useState('')
+  const keepQuery = q => { findMemory = q; setQuery(q) }
+  useKeyScope('input', finding)
+  useKeyScope('view', !finding && query !== '')
+  const active = (finding ? draft : query).trim()
+
+  // The age in the header ticks while the queue is on screen (paused when covered or idle).
+  const [, setTick] = useState(0)
+  useCoveredInterval(() => setTick(n => n + 1), 15_000, 'queue.age')
+
   // Ages are counted from when the rows were read, so the order holds still between refreshes.
   const rankedAt = queue.fetchedAtMs || 0
   const ranked = useMemo(() => rankQueue(queue.items, { now: rankedAt || Date.now(), staleDays }), [queue.items, rankedAt, staleDays])
   const rankByKey = useMemo(() => new Map(ranked.map(r => [keyOf(r.item), r])), [ranked])
-  const groups = useMemo(() => [{ ...START_GROUP, items: ranked.map(r => r.item) }, ...groupQueue(queue.items)], [ranked, queue.items])
+  // A filter only hides rows: the rank line keeps each row's place in the whole queue.
+  const shownItems = useMemo(() => (active ? queue.items.filter(i => matchesFind(i, active)) : queue.items), [queue.items, active])
+  const shownRanked = useMemo(() => {
+    if (!active) return ranked
+    const shown = new Set(shownItems)
+    return ranked.filter(r => shown.has(r.item))
+  }, [ranked, shownItems, active])
+  const groups = useMemo(() => [{ ...START_GROUP, items: shownRanked.map(r => r.item) }, ...groupQueue(shownItems)], [shownRanked, shownItems])
   const [selection, setSelection] = useState(() => selectionMemory)
   const remember = next => { selectionMemory = next; setSelection(next) }
 
@@ -275,7 +312,7 @@ function QueueScreen({ onOpen, innerWidth, listHeight, queueOptions, scope, scop
   const found = selection.key ? items.findIndex(i => keyOf(i) === selection.key) : -1
   const idx = items.length === 0 ? 0 : Math.max(0, found)
   const focused = items[idx] || null
-  const lines = useMemo(() => groupLines(group, ranked, staleDays), [group, ranked, staleDays])
+  const lines = useMemo(() => groupLines(group, shownRanked, staleDays), [group, shownRanked, staleDays])
   const cursor = focused ? lines.findIndex(l => l.kind === 'item' && l.item === focused) : 0
 
   // Pin the row under the cursor by identity once it is drawn, so a page or refresh that ranks rows
@@ -296,9 +333,29 @@ function QueueScreen({ onOpen, innerWidth, listHeight, queueOptions, scope, scop
     remember({ group: next.id, key: next.items[0] ? keyOf(next.items[0]) : null })
   }
 
+  // Enter in the find box keeps the filter. When the current group has no match, the cursor goes to
+  // the first match in Start here (every loaded row), so the found PR is the cursor row.
+  const acceptFind = () => {
+    const q = draft.trim()
+    setFinding(false)
+    keepQuery(q)
+    if (q && items.length === 0 && groups[0].items.length > 0) remember({ group: START_GROUP.id, key: keyOf(groups[0].items[0]) })
+  }
+
   useKeymapInput((input, key) => {
+    if (finding) {
+      // The box owns every key while open: text edits the query, Enter keeps it, Esc clears it.
+      if (key.return) acceptFind()
+      else if (key.escape) { setFinding(false); setDraft(''); keepQuery('') }
+      else if (key.backspace || key.delete) setDraft(d => d.slice(0, -1))
+      else if (input && !key.ctrl && !key.meta) setDraft(d => (d + input).slice(0, FIND_MAX))
+      return
+    }
+    // A kept filter is one level: Esc / q clear it before they leave the queue.
+    if (query && matchesAction('app.back', input, key)) { keepQuery(''); return }
     const action = resolve(input, key)
     switch (action) {
+      case 'list.search': setDraft(query); setFinding(true); return
       case 'cursor.down': move(1); return
       case 'cursor.up': move(-1); return
       case 'cursor.top': if (items.length) remember({ group: group.id, key: keyOf(items[0]) }); return
@@ -318,12 +375,43 @@ function QueueScreen({ onOpen, innerWidth, listHeight, queueOptions, scope, scop
   const chrome = 8 + (wide ? 0 : 1)
   const rows = Math.max(3, (listHeight || 20) - chrome)
   const offset = Math.max(0, Math.min(cursor - Math.floor(rows / 2), lines.length - rows))
-  const failure = queue.error ? classifyGhFailure(queue.error, { cached: queue.items.length > 0 }) : null
-  const now = Date.now()
-  const updated = queue.fetchedAtMs ? ageWords(now - queue.fetchedAtMs) : null
-  const notes = truncationSummary(queue.truncation)
   const meta = queue.meta
   const rate = meta?.rate_limit
+  // The queue's own rate-limit reading gives the classifier GitHub's reset time; nothing is fetched for it.
+  const resetSec = typeof rate?.reset_at === 'string' ? Date.parse(rate.reset_at) / 1000 : NaN
+  const failure = queue.error
+    ? classifyGhFailure(queue.error, { cached: queue.items.length > 0, ...(Number.isFinite(resetSec) ? { rateLimit: { graphql: { reset: resetSec } } } : {}) })
+    : null
+  const now = Date.now()
+  const notes = truncationSummary(queue.truncation)
+  const partial = partialSummary(meta?.partial)
+  const lowerBound = countsAreLowerBounds(queue.truncation)
+  const hasRows = queue.items.length > 0
+  const fresh = freshnessMark({ loading: queue.loading || queue.loadingMore, failure, hasRows, fetchedAtMs: queue.fetchedAtMs, now, ttlMs: QUEUE_TTL_MS, partial: Boolean(partial) })
+  const shownQuery = sanitize(active)
+  // Next step when the read is incomplete: + only when there is a next page to load.
+  const incomplete = partial || notes ? (queue.hasMore ? '+ loads more' : 'r retries') : null
+
+  // The notes line: find box, a failed refresh, a partial or incomplete read, the find result, the
+  // rate-limit warning, the position. Each problem names its next step.
+  let note = ''
+  let warn = false
+  if (failure && hasRows) {
+    note = `⚠ refresh failed: ${failure.cause} ${failureNextStep(failure)}`
+    warn = true
+  } else if (query) {
+    const tail = partial ? [`⚠ ${partial}`, incomplete] : notes ? [`not all loaded, ${incomplete}`] : []
+    note = [`find "${shownQuery}": ${shownItems.length} of ${queue.items.length} loaded match`, ...tail, 'Esc clears'].join(' · ')
+    warn = Boolean(partial || notes)
+  } else if (partial || notes) {
+    note = `⚠ ${partial || notes} · ${incomplete}`
+    warn = true
+  } else if (rate?.low === true) {
+    note = '⚠ GitHub rate limit is nearly used up; refresh is slower to recover.'
+    warn = true
+  } else if (items.length > 0) {
+    note = `${idx + 1} of ${items.length} in ${group.label}`
+  }
 
   let body
   if (queue.loading && queue.items.length === 0) {
@@ -338,8 +426,12 @@ function QueueScreen({ onOpen, innerWidth, listHeight, queueOptions, scope, scop
         <Text color={t.ui.muted}>{scopes.length > 1 ? `s changes the scope (next: ${sanitize(nextScope(scopes, scope.id).label)}); r checks again.` : 'Review requests from other repositories appear here as GitHub reports them; press r to check again.'}</Text>
       </Box>
     )
+  } else if (active && shownItems.length === 0) {
+    body = <Text color={t.ui.muted}>{`No loaded pull request matches "${shownQuery}". ${queue.hasMore ? '+ loads more to look further; ' : ''}Esc clears.`}</Text>
   } else if (items.length === 0) {
-    body = <Text color={t.ui.muted}>{`Nothing in "${group.label}" among the ${queue.items.length} loaded. ] and [ switch group.`}</Text>
+    body = <Text color={t.ui.muted}>{active
+      ? `No match for "${shownQuery}" in "${group.label}". ] and [ switch group.`
+      : `Nothing in "${group.label}" among the ${queue.items.length} loaded. ] and [ switch group.`}</Text>
   } else {
     body = <Rows lines={lines} cursor={cursor} offset={offset} rows={rows} width={wide ? cols - SIDEBAR_WIDTH - 1 : cols} wide={wide} />
   }
@@ -351,26 +443,26 @@ function QueueScreen({ onOpen, innerWidth, listHeight, queueOptions, scope, scop
           <Text color={t.ui.selected} bold>Review queue</Text>
           <Text color={t.ui.dim}>{`  ${meta ? `${scope.kind === 'account' ? `account @${sanitizePath(String(meta.account))}` : sanitize(scope.label)} · ${sanitize(meta.host)}` : 'loading'}`}</Text>
         </Text>
-        <Text color={t.ui.dim} wrap="truncate">{queue.loading || queue.loadingMore ? '⟳ updating' : updated ? `⟳ updated ${updated}` : ''}</Text>
+        <Text color={failure && hasRows ? t.ci.pending : t.ui.dim} wrap="truncate">{fresh}</Text>
       </Box>
       <Box height={1} overflow="hidden">
         <Text color={t.ui.dim} wrap="truncate">{sanitize(scopeLine(scope, scopes, cols - 2))}</Text>
       </Box>
-      {!wide && <Chips groups={groups} current={group.id} />}
+      {!wide && <Chips groups={groups} current={group.id} lowerBound={lowerBound} />}
       <Box flexDirection="row" flexGrow={1} height={rows} overflow="hidden">
-        {wide && <StatusSidebar groups={groups} current={group.id} height={rows} />}
+        {wide && <StatusSidebar groups={groups} current={group.id} height={rows} lowerBound={lowerBound} loaded={queue.items.length} filtered={Boolean(active)} />}
         <Box flexDirection="column" flexGrow={1} overflow="hidden">{body}</Box>
       </Box>
       <Box height={1} overflow="hidden">
-        <Text wrap="truncate" color={failure || notes || rate?.low === true ? t.ci.pending : t.ui.dim}>
-          {failure && queue.items.length > 0
-            ? `⚠ refresh failed: ${failure.cause} Showing rows read ${updated || 'earlier'}.`
-            : notes
-              ? `⚠ ${notes} · + loads more`
-              : rate?.low === true
-                ? '⚠ GitHub rate limit is nearly used up; refresh is slower to recover.'
-                : items.length > 0 ? `${idx + 1} of ${items.length} in ${group.label}` : ''}
-        </Text>
+        {finding
+          ? (
+            <Text wrap="truncate">
+              <Text color={t.ui.selected} bold>/ </Text>
+              <Text>{`${sanitize(draft)}_`}</Text>
+              <Text color={t.ui.dim}>{`  ${shownItems.length} of ${queue.items.length} loaded match · Enter keeps · Esc clears`}</Text>
+            </Text>
+          )
+          : <Text wrap="truncate" color={warn ? t.ci.pending : t.ui.dim}>{note}</Text>}
       </Box>
       <Box height={5} flexDirection="column" overflow="hidden" borderStyle="single" borderColor={t.ui.border} borderLeft={false} borderRight={false} borderBottom={false}>
         <Box height={1} overflow="hidden">

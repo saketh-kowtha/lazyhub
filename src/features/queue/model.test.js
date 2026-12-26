@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { ageWords, ciCell, groupQueue, mergeItems, reasonText, rowWhy, truncationSummary, whyLine } from './model.js'
+import {
+  ageWords, ciCell, countsAreLowerBounds, failureNextStep, freshnessMark, groupQueue, matchesFind, mergeItems, partialSummary,
+  reasonText, rowWhy, truncationSummary, whyLine,
+} from './model.js'
 import { evidence, node, requestedTeam, requestedUser, sampleItems, FETCHED_AT, checkRollup, FAIL, PASS } from './queue.fixtures.js'
 
 const byNumber = (items, n) => items.find(i => i.identity.number === n)
@@ -111,5 +114,63 @@ describe('review queue model: CI cell, ages, paging', () => {
     const waiting = groupQueue([a, c, b]).find(g => g.id === 'waiting')
     expect(waiting.items.map(i => i.identity.number)).toEqual([2, 1, 3])
     expect(node().number).toBe(1)
+  })
+})
+
+describe('review queue model: find, freshness and partial reads', () => {
+  const items = sampleItems()
+
+  it('find matches every word, ignoring case, in repo#number, title, author and the row reason', () => {
+    const hit = q => items.filter(i => matchesFind(i, q)).map(i => i.identity.number)
+    expect(hit('')).toHaveLength(items.length)
+    expect(hit('LEDGER')).toEqual([88])
+    expect(hit('platform#409')).toEqual([409])
+    expect(hit('webhook retry')).toEqual([412])
+    expect(hit('retry ledger')).toEqual([])
+    expect(hit('@alice')).toHaveLength(items.length)
+    expect(hit('changes requested')).toEqual([57])
+  })
+
+  it('find compares cleaned text, so control characters in a title cannot match or hide a row', () => {
+    const hostile = evidence({ number: 7, title: 'Fix\u001b[2Jbug' })
+    expect(matchesFind(hostile, '[2j')).toBe(false)
+    expect(matchesFind(hostile, 'fix')).toBe(true)
+  })
+
+  it('the freshness cell: reading, failed with rows kept, partial, stale, fresh', () => {
+    const at = Date.parse(FETCHED_AT)
+    const base = { loading: false, failure: null, hasRows: true, fetchedAtMs: at, now: at + 30_000, ttlMs: 60_000 }
+    expect(freshnessMark({ ...base, loading: true })).toBe('⟳ updating')
+    expect(freshnessMark(base)).toBe('⟳ updated just now')
+    expect(freshnessMark({ ...base, now: at + 5 * 60_000 })).toBe('◐ stale · updated 5m ago')
+    expect(freshnessMark({ ...base, partial: true })).toBe('⚠ partial · just now')
+    expect(freshnessMark({ ...base, now: at + 14 * 60_000, failure: { kind: 'offline' } })).toBe('⊘ offline · cached 14m ago')
+    expect(freshnessMark({ ...base, now: at + 4 * 60_000, failure: { kind: 'rate_limit' } })).toBe('◷ rate limited · cached 4m ago')
+    expect(freshnessMark({ ...base, failure: { kind: 'sso' } })).toBe('⚠ not refreshed · cached just now')
+    expect(freshnessMark({ ...base, fetchedAtMs: 0, hasRows: false })).toBe('')
+  })
+
+  it('a failure names its next step: the fix command, else GitHub\'s hint, else r', () => {
+    expect(failureNextStep({ fix: 'gh auth login', notes: ['x'] })).toBe('Fix: gh auth login')
+    expect(failureNextStep({ fix: null, notes: ['Resets at 14:32 your time (in 6m).'] })).toBe('Resets at 14:32 your time (in 6m).')
+    expect(failureNextStep({ fix: null, notes: [] })).toBe('r retries.')
+  })
+
+  it('a partial read is counted with its first reason, cleaned; a whole read says nothing', () => {
+    expect(partialSummary(undefined)).toBeNull()
+    expect(partialSummary([])).toBeNull()
+    expect(partialSummary([{ where: 'a', reason: 'not readable (FORBIDDEN)' }, { where: 'b', reason: 'x' }]))
+      .toBe('partial: 2 parts of the read failed (not readable (FORBIDDEN))')
+    expect(partialSummary([{ where: 'a', reason: 'bad\u001b]52;c;x\u0007' }])).not.toMatch(/\u001b|\u0007/)
+  })
+
+  it('what is not loaded names unreadable PRs and an unavailable search; counts are lower bounds then', () => {
+    expect(truncationSummary({ review_requested: { total: 12, has_more: true, unreadable: 2 } }))
+      .toBe('not all loaded: review requests (12 in all, 2 not readable)')
+    expect(truncationSummary({ authored: { total: 'unknown', has_more: true, unavailable: 'not readable (x)' } }))
+      .toBe('not all loaded: your PRs (search unavailable)')
+    expect(countsAreLowerBounds({ review_requested: { has_more: false }, authored: { has_more: true } })).toBe(true)
+    expect(countsAreLowerBounds({ review_requested: { has_more: false } })).toBe(false)
+    expect(countsAreLowerBounds(null)).toBe(false)
   })
 })

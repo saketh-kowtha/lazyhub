@@ -57,7 +57,8 @@ function fold(prev, result, { reset, advance }) {
     items: reset ? mergeItems([], result.items) : mergeItems(base.items, result.items),
     cursors,
     truncation,
-    meta: { host: result.host, account: result.account, rate_limit: result.rate_limit },
+    // What GitHub could not answer in this read (where, why); a page adds to the pages before it.
+    meta: { host: result.host, account: result.account, rate_limit: result.rate_limit, partial: [...(reset ? [] : base.meta?.partial || []), ...(result.partial || [])] },
     fetchedAtMs: Date.parse(result.fetched_at) || Date.now(),
   }
 }

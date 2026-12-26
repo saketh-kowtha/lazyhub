@@ -10,6 +10,9 @@ import { dirname, join } from 'path'
 
 export const SCALE_PRS = 1200
 export const SCALE_FILES = 1000
+// Review queue at scale (#177 amendment): 1,000 open PRs (500 review requests, 500 authored) across 500 repositories.
+export const QUEUE_SCALE_PRS = 1000
+export const QUEUE_SCALE_REPOS = 500
 
 const PR = {
   number: 186, title: 'PTY harness fixture PR', state: 'OPEN', author: { login: 'octocat' }, labels: [],
@@ -63,6 +66,37 @@ if (args[0] === 'api' && /\\/pulls\\/\\d+\\/files/.test(args[1] || '')) {
   const hit = /filename == "([^"]+)"/.exec(args.join(' '))
   if (!hit) out('')
   out(JSON.stringify({ filename: hit[1], status: 'modified', additions: 1, deletions: 1, patch: patchFor() }) + '\\n')
+}
+// Review queue (#177): the two aliased searches of fetchReviewQueueEvidence, paged by cursor like GitHub.
+// Scale: ${QUEUE_SCALE_PRS / 2} review requests and ${QUEUE_SCALE_PRS / 2} authored PRs over ${QUEUE_SCALE_REPOS} repositories.
+// Each read is logged to <trace>.queue as "<reviewAfter> <authoredAfter>" so the caller can prove every page was read.
+if (args[0] === 'api' && args[1] === 'graphql' && args.some(a => a.includes('reviewRequested: search'))) {
+  const half = SCALE ? ${QUEUE_SCALE_PRS / 2} : 1
+  const first = Number(arg('limit') || 30)
+  const PASSED = { state: 'SUCCESS', contexts: { totalCount: 1, nodes: [{ __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'SUCCESS' }] } }
+  const none = { pageInfo: { hasNextPage: false }, nodes: [] }
+  const queueNode = (n, requested) => ({
+    __typename: 'PullRequest', number: n + 1, title: 'Queue PR #' + (n + 1) + ' fixture', url: 'https://github.com/o/r/pull/' + (n + 1),
+    state: 'OPEN', isDraft: false, updatedAt: '2026-06-13T00:00:00Z', headRefOid: 'a'.repeat(40), baseRefName: 'main',
+    mergeable: 'MERGEABLE', reviewDecision: 'REVIEW_REQUIRED', additions: 3, deletions: 1, changedFiles: 2,
+    repository: { nameWithOwner: 'scale' + (n % 50) + '/repo' + (n % ${QUEUE_SCALE_REPOS}) },
+    author: { login: requested ? 'alice' : 'octocat', __typename: 'User' },
+    reviewRequests: requested ? { pageInfo: { hasNextPage: false }, nodes: [{ requestedReviewer: { __typename: 'User', login: 'octocat' } }] } : none,
+    latestOpinionatedReviews: none, reviewThreads: { totalCount: 0, pageInfo: { hasNextPage: false }, nodes: [] },
+    commits: { nodes: [{ commit: { oid: 'a'.repeat(40), statusCheckRollup: PASSED } }] },
+  })
+  const page = (requested, after) => {
+    const start = Number(after || 0)
+    const end = Math.min(half, start + first)
+    const nodes = []
+    for (let i = start; i < end; i++) nodes.push(queueNode(requested ? i : half + i, requested))
+    return { issueCount: half, pageInfo: { hasNextPage: end < half, endCursor: String(end) }, nodes }
+  }
+  fs.appendFileSync(trace + '.queue', (arg('reviewAfter') || '0') + ' ' + (arg('authoredAfter') || '0') + '\\n')
+  out({ data: {
+    viewer: { login: 'octocat' }, rateLimit: { remaining: 4999, cost: 1, resetAt: '2026-06-13T01:00:00Z' },
+    reviewRequested: page(true, arg('reviewAfter')), authored: page(false, arg('authoredAfter')),
+  } })
 }
 if (args.includes('--version')) out('gh version 2.0.0\\n')
 if (args[0] === 'auth' && args[1] === 'token') out('stub-auth\\n')
