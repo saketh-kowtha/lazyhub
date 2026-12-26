@@ -258,9 +258,11 @@ jobs:
           cache: npm
 
       - name: Install dependencies (lockfile-free)
+        # npm 11, the version the lockfile is written with: npm 10's arborist crashes resolving
+        # Vitest 4's peer set without a lockfile ("Cannot read properties of null (reading 'edgesOut')").
         run: |
           rm -f package-lock.json
-          npm install --no-audit --no-fund
+          npx -y npm@11 install --no-audit --no-fund
 
       - name: Build
         run: npm run build
