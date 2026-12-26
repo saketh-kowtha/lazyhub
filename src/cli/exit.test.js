@@ -76,6 +76,13 @@ describe('exitWhenFlushed', () => {
     await expect(flushed).resolves.toBeUndefined()
   })
 
+  it('gives up on a reader that stays connected but never reads', async () => {
+    const stalled = fakeStream(5)
+    const started = Date.now()
+    await flushOutput([stalled], { timeoutMs: 50 })
+    expect(Date.now() - started).toBeLessThan(2000)
+  })
+
   it('skips destroyed or non-writable streams', async () => {
     const gone = Object.assign(fakeStream(5), { destroyed: true })
     const closed = Object.assign(fakeStream(5), { writable: false })

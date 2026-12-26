@@ -10,6 +10,9 @@
 
 const ignore = () => {}
 
+// Longest wait for a stalled reader before exiting anyway.
+export const FLUSH_TIMEOUT_MS = 5000
+
 /**
  * Resolve once the stream's queued writes are flushed (or the stream failed or closed).
  * @param {FlushableStream | undefined | null} stream
@@ -30,10 +33,16 @@ function flushStream(stream) {
 /**
  * Wait for stdout and stderr to flush.
  * @param {Array<FlushableStream | undefined | null>} [streams]
+ * @param {{timeoutMs?: number}} [opts]
  * @returns {Promise<void>}
  */
-export async function flushOutput(streams = [process.stdout, process.stderr]) {
-  await Promise.all(streams.map(flushStream))
+export async function flushOutput(streams = [process.stdout, process.stderr], { timeoutMs = FLUSH_TIMEOUT_MS } = {}) {
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer
+  // A reader that stays connected but never reads must not keep the process alive forever.
+  const giveUp = new Promise(resolve => { timer = setTimeout(resolve, timeoutMs); timer.unref?.() })
+  await Promise.race([Promise.all(streams.map(flushStream)), giveUp])
+  clearTimeout(timer)
 }
 
 /**
