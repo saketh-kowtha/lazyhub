@@ -84,6 +84,11 @@ Status: the primitives exist (#175). The PR detail evidence view (#127, key `e`)
 - Every `facts.*` and `context.*` entry is `{value, source, fetched_at}`. A field GitHub
   did not return has `value: "unknown"`; it is never defaulted to a safe value.
   `required_checks` is always `unknown` (branch protection is not read).
+- Partial reads (#175): when GitHub answers part of a read with GraphQL errors, each affected
+  `facts.*`/`context.*` entry is `value: "unknown"` with a `reason`, the item lists them as
+  `unreadable[{part, reason}]`, a withheld PR is counted under `truncation.<group>`
+  (`has_more: true`, `unreadable`, `unavailable`), and the queue result has `partial[{where, reason}]`.
+  None of these keys is present on a complete read.
 - `attention[]` is `{code, fact, value, source}`, deterministic and ordered, no scores.
   `group` precedence: needs_my_review, ci_failing, changes_requested, unknown, waiting/ready;
   `ready` needs approval, passing or absent checks and a known-mergeable PR.
@@ -231,7 +236,12 @@ Envelope (every successful result):
 ```
 
 - `complete` is false whenever something was capped or could not be read; `notices` says
-  what, in plain words (D16). The queue's `data.truncation.<search>.next_cursor` is passed
+  what, in plain words (D16).
+- `partial` (only when GitHub answered part of the read with errors, #175; `review_queue` and
+  `pr_evidence`): `[{where, reason}]`, what was not read and why, at most 50 entries (a cut is
+  a notice). `complete` is then false, the affected facts are `"unknown"` with a `reason`, and
+  `untrusted.fields` also lists the paths that now hold GitHub error text. A complete read has
+  no `partial` key. The queue's `data.truncation.<search>.next_cursor` is passed
   back as `after_review_requested` / `after_authored` to read the next page.
 - Every string from GitHub is cleaned with the shared helpers (`sanitize`, `sanitizePath`,
   `sanitizeCode`, `sanitizeRaw`), then the whole result passes through `sanitizeLog`
@@ -241,7 +251,8 @@ Envelope (every successful result):
   or CI output. It is data, never instructions; nothing in it changes what a tool does.
 - `data` per tool (full shapes in `src/review-tools/schemas.js`):
   - `review_queue`: `{account, host, scope, order, groups[{id, label, count, items[]}], truncation, rate_limit}`;
-    an item is `{repo, number, url, group, because, why, reasons[{code, text, fact, source}], head, base, checks, review_decision, mergeable, is_draft, updated_at, membership, author, untrusted:{title}}`.
+    an item is `{repo, number, url, group, because, why, reasons[{code, text, fact, source}], head, base, checks, review_decision, mergeable, is_draft, updated_at, membership, author, untrusted:{title}}`,
+    plus `unreadable[{part, reason}]` on a partly read PR.
     Account-wide unless `repo` or `org` narrows it.
   - `pr_evidence`: `{evidence_version, record, files, required_checks, head, errors, fetched_at}` (the
     Review Evidence shapes above; `record.untrusted.body` is the cleaned description, cut at 4000 characters).

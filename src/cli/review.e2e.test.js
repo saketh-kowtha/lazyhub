@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { classifyGh } from '../daemon/protocol.js'
-import { FORBIDDEN, MISSING, REPO } from '../test/review-gh-fixture.js'
+import { FORBIDDEN, MISSING, PARTIAL, REPO } from '../test/review-gh-fixture.js'
 
 const root = new URL('../../', import.meta.url).pathname
 const entry = join(root, 'dist', 'lazyhub.js')
@@ -34,8 +34,9 @@ if (args[0] === 'auth') {
 }
 const { ghFixture } = await import(${JSON.stringify(fixtureUrl)})
 const r = ghFixture(args)
-if (r.err) { process.stderr.write(r.err.stderr + '\\n'); process.exit(r.err.code) }
-process.stdout.write(r.out)
+// A partial GraphQL answer prints the response on stdout and still exits non-zero, as gh does.
+if (r.err) { if (r.err.stdout) process.stdout.write(r.err.stdout); process.stderr.write(r.err.stderr + '\\n'); process.exitCode = r.err.code }
+else process.stdout.write(r.out)
 `)
   chmodSync(join(bin, 'gh'), 0o755)
 })
@@ -103,6 +104,16 @@ describe('`lazyhub <command> --json` (#627)', () => {
     expect(body).toMatchObject({ schema_version: 1, tool: 'pr_evidence', repo: REPO })
     expect(r.stdout).not.toMatch(FORBIDDEN)
     for (const call of toolCalls()) expect(classifyGh(call)).toBe('read')
+  })
+
+  it('evidence on a partial GitHub answer (#175): exit 0, incomplete, the partial list and the reason', () => {
+    const r = lazyhub(['evidence', String(PARTIAL), '--repo', REPO, '--json'])
+    expect(r.status).toBe(0)
+    expect(r.stdout).not.toMatch(FORBIDDEN)
+    const body = JSON.parse(r.stdout)
+    expect(body.complete).toBe(false)
+    expect(body.partial).toEqual([{ where: 'data.record.facts.checks', reason: expect.stringMatching(/^not readable \(FORBIDDEN/) }])
+    expect(body.data.record.facts.checks.reason).toBe(body.partial[0].reason)
   })
 
   it('exit codes: 1 GitHub failure, 2 usage, 3 not signed in; errors are JSON on stdout', () => {

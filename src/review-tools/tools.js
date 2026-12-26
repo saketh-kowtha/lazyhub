@@ -9,7 +9,10 @@
  * produces is classified as a read.
  *
  * Each runner returns `{ data, complete, notices }`. `complete` is false whenever something
- * was capped or could not be read, and `notices` says what (D16: never silently cut).
+ * was capped or could not be read, and `notices` says what (D16: never silently cut). A runner
+ * whose GitHub read came back partial (#175: a GraphQL answer with errors for some fields or PRs)
+ * also returns `partial` (`[{where, reason}]`, what was not read and why) and `untrusted` (extra
+ * envelope paths that now hold GitHub error text); a complete read returns neither.
  */
 
 import {
@@ -64,8 +67,18 @@ const known = (/** @type {any} */ v) => v !== undefined && v !== null && v !== U
 
 /**
  * @typedef {{ repo: string|null, args: Record<string, any>, reads: Reads, now: () => number }} ToolCtx
- * @typedef {{ data: any, complete: boolean, notices: string[] }} ToolResult
+ * @typedef {{ where: string, reason: string }} PartialEntry
+ * @typedef {{ data: any, complete: boolean, notices: string[], partial?: PartialEntry[], untrusted?: string[] }} ToolResult
  */
+
+/**
+ * The parts of an evidence record a partial read left unknown, as `[{part, reason}]`.
+ * @param {any} record
+ * @returns {{part: string, reason: string}[]}
+ */
+const unreadableOf = record => (Array.isArray(record?.unreadable) ? record.unreadable : [])
+  .filter((/** @type {any} */ u) => u && typeof u.part === 'string')
+  .map((/** @type {any} */ u) => ({ part: u.part, reason: sanitizeRaw(String(u.reason ?? 'not readable')) }))
 
 // ---------------------------------------------------------------------------------------------
 // review_queue
@@ -77,6 +90,7 @@ const known = (/** @type {any} */ v) => v !== undefined && v !== null && v !== U
  */
 function queueItem(item, now) {
   const f = item.facts || {}
+  const unreadable = unreadableOf(item)
   return {
     repo: item.identity?.repo ?? UNKNOWN,
     number: item.identity?.number ?? null,
@@ -95,6 +109,8 @@ function queueItem(item, now) {
     membership: item.membership || [],
     author: { login: item.actor?.login ?? UNKNOWN, attribution: 'unverified' },
     untrusted: { title: item.untrusted?.title ?? '', title_truncated: Boolean(item.untrusted?.title_truncated) },
+    // Only for a partly read PR: the facts GitHub answered with an error (now "unknown"), and why.
+    ...(unreadable.length > 0 ? { unreadable } : {}),
   }
 }
 
@@ -116,8 +132,19 @@ export async function reviewQueue({ args, reads, now }) {
   const t = res.truncation || {}
   const notices = []
   const summary = truncationSummary(t)
-  if (summary) notices.push(`${summary}; pass after_review_requested / after_authored with the next_cursor values to read the next page`)
+  // A search can be "not all loaded" only because GitHub withheld PRs (no next page): no cursor hint then.
+  const cursorHint = t.review_requested?.next_cursor || t.authored?.next_cursor ? '; pass after_review_requested / after_authored with the next_cursor values to read the next page' : ''
+  if (summary) notices.push(`${summary}${cursorHint}`)
   if (res.rate_limit?.low === true) notices.push(`GitHub API quota is low (${res.rate_limit.remaining} left, resets ${res.rate_limit.reset_at})`)
+  /** @type {PartialEntry[]} */
+  const partial = (Array.isArray(res.partial) ? res.partial : []).map((/** @type {any} */ p) => ({ where: String(p?.where ?? UNKNOWN), reason: sanitizeRaw(String(p?.reason ?? 'not readable')) }))
+  /** @type {string[]} */
+  const untrusted = []
+  if (partial.length > 0) {
+    notices.push(`GitHub answered part of the queue read with errors (for example SAML enforcement, a repository the token cannot read or a missing token permission): ${partial.length} part(s) not read. Affected facts are "unknown", never assumed fine; each PR lists them under unreadable, withheld PRs are counted under truncation, and partial says what and why`)
+    untrusted.push('partial[].reason', 'data.groups[].items[].unreadable[].reason')
+    for (const k of ['review_requested', 'authored']) if (typeof t[k]?.unavailable === 'string') untrusted.push(`data.truncation.${k}.unavailable`)
+  }
   return {
     data: {
       account: res.account ?? UNKNOWN,
@@ -128,8 +155,9 @@ export async function reviewQueue({ args, reads, now }) {
       truncation: t,
       rate_limit: res.rate_limit ?? UNKNOWN,
     },
-    complete: !t.review_requested?.has_more && !t.authored?.has_more,
+    complete: !t.review_requested?.has_more && !t.authored?.has_more && partial.length === 0,
     notices,
+    ...(partial.length > 0 ? { partial, untrusted } : {}),
   }
 }
 
@@ -151,6 +179,18 @@ export async function prEvidence({ repo, args, reads, now }) {
   if (req && req !== UNKNOWN && req.truncated) notices.push('required-check list capped by GitHub; counts are lower bounds')
   const un = detail.record?.untrusted || {}
   if (un.body_truncated) notices.push('PR description cut to its first 4000 characters')
+  const record = detail.record || {}
+  const unreadable = unreadableOf(record)
+  // Where each unread part sits in the result: a fact, or a record part (context.head, actor, untrusted.title).
+  const where = (/** @type {string} */ part) => (record.facts && Object.hasOwn(record.facts, part) ? `data.record.facts.${part}` : `data.record.${part}`)
+  const partial = unreadable.map(u => ({ where: where(u.part), reason: u.reason }))
+  /** @type {string[]} */
+  const untrusted = []
+  if (partial.length > 0) {
+    notices.push(`GitHub answered part of this read with errors (for example SAML enforcement or a missing token permission): ${unreadable.map(u => u.part).join(', ')} not read. Those are "unknown" with a reason, never assumed fine; partial says what and why`)
+    untrusted.push('partial[].reason', 'data.record.unreadable[].reason', 'data.record.attention[].detail')
+    for (const p of partial) if (!p.where.startsWith('data.record.untrusted')) untrusted.push(`${p.where}.reason`)
+  }
   return {
     data: {
       evidence_version: detail.schema_version,
@@ -163,6 +203,7 @@ export async function prEvidence({ repo, args, reads, now }) {
     },
     complete: notices.length === 0,
     notices,
+    ...(partial.length > 0 ? { partial, untrusted } : {}),
   }
 }
 

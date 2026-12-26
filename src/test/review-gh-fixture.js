@@ -15,6 +15,12 @@ export const REVIEWED = 'b'.repeat(40)
 export const BASE_SHAS = ['c'.repeat(40), 'd'.repeat(40)]
 /** PR number that GitHub reports as missing. */
 export const MISSING = 999
+/** A PR whose evidence read comes back partial (#175): GitHub errors on its check rollup. */
+export const PARTIAL = 42
+/** An org whose queue read comes back partial: one PR withheld, one PR's commits errored. */
+export const SAML_ORG = 'saml-org'
+/** GitHub's error text, with a terminal escape that must not survive. */
+export const SAML_MESSAGE = 'Resource protected by organization SAML enforcement \u001b[31mnow\u001b[0m'
 
 export const HOSTILE_TITLE = 'feat: add thing \u001b[2J\u001b[31mred\u001b[0m'
 export const HOSTILE_BODY = [
@@ -89,6 +95,13 @@ const LOG = [
 const json = v => `${JSON.stringify(v)}\n`
 /** @param {string} stderr */
 const fail = stderr => ({ err: { stderr, code: 1 } })
+/**
+ * What `gh api graphql` does when GitHub answers part of a query with errors: exit 1, the whole
+ * response (data and errors) on stdout (checked against gh 2.89).
+ * @param {any} data
+ * @param {any[]} errors
+ */
+const partialAnswer = (data, errors) => ({ err: { stderr: `GraphQL: ${errors[0].message}`, code: 1, stdout: json({ data, errors }) } })
 
 /** @param {number} n */
 const prMissing = n => fail(`GraphQL: Could not resolve to a PullRequest with the number of ${n}. (repository.pullRequest)`)
@@ -110,6 +123,26 @@ function graphql(args) {
   const query = flag(args, 'query') || ''
   const number = Number(flag(args, 'number'))
   if (Number.isInteger(number) && number === MISSING) return prMissing(number)
+  if (query.includes('reviewRequested: search') && String(flag(args, 'reviewQuery')).includes(`org:${SAML_ORG}`)) {
+    const rateLimit = { cost: 1, remaining: 4999, resetAt: '2026-11-20T11:00:00Z' }
+    return partialAnswer({
+      viewer: { login: 'me' },
+      rateLimit,
+      reviewRequested: { issueCount: 2, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ ...prNode(7), commits: null }, null] },
+      authored: { issueCount: 0, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] },
+    }, [
+      { type: 'FORBIDDEN', path: ['reviewRequested', 'nodes', 0, 'commits'], message: SAML_MESSAGE },
+      { type: 'FORBIDDEN', path: ['reviewRequested', 'nodes', 1], message: SAML_MESSAGE },
+    ])
+  }
+  if (query.includes('...EvidenceFields body') && number === PARTIAL) {
+    const node = prNode(number)
+    return partialAnswer({
+      viewer: { login: 'me' },
+      rateLimit: { cost: 1, remaining: 4999, resetAt: '2026-11-20T11:00:00Z' },
+      repository: { pullRequest: { ...node, body: 'plain body', commits: { nodes: [{ commit: { oid: HEAD, statusCheckRollup: null } }] } } },
+    }, [{ type: 'FORBIDDEN', path: ['repository', 'pullRequest', 'commits', 'nodes', 0, 'commit', 'statusCheckRollup'], message: SAML_MESSAGE }])
+  }
   if (query.includes('reviewRequested: search')) {
     return { out: json({ data: {
       viewer: { login: 'me' },
@@ -186,7 +219,7 @@ function rest(args) {
 /**
  * What `gh <args>` prints.
  * @param {string[]} args
- * @returns {{out: string} | {err: {stderr: string, code: number}}}
+ * @returns {{out: string} | {err: {stderr: string, code: number, stdout?: string}}}
  */
 export function ghFixture(args) {
   const [cmd, sub] = args

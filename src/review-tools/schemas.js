@@ -23,6 +23,11 @@ const obj = (properties, required = Object.keys(properties)) => ({ type: 'object
  */
 const orUnknown = (/** @type {any} */ s) => ({ anyOf: [s, { const: 'unknown' }] })
 
+/** One part of a read GitHub answered with an error (#175): where it is, and why it is unknown. */
+const PARTIAL_ENTRY = obj({ where: str, reason: str })
+/** A part of an evidence record a partial read left unknown, with the reason. */
+const UNREADABLE = arr(obj({ part: str, reason: str }))
+
 export const ENVELOPE_SCHEMA = obj({
   schema_version: { const: 1 },
   tool: str,
@@ -30,9 +35,11 @@ export const ENVELOPE_SCHEMA = obj({
   generated_at: str,
   complete: bool,
   notices: arr(str),
+  // Present only for a partial read (then `complete` is false); at most 50 entries, a cut is a notice.
+  partial: arr(PARTIAL_ENTRY),
   untrusted: obj({ note: str, fields: arr(str) }),
   data: { type: 'object' },
-})
+}, ['schema_version', 'tool', 'repo', 'generated_at', 'complete', 'notices', 'untrusted', 'data'])
 
 export const ERROR_SCHEMA = obj({
   schema_version: { const: 1 },
@@ -58,9 +65,15 @@ const QUEUE_ITEM = obj({
   membership: arr(str),
   author: obj({ login: str, attribution: { const: 'unverified' } }),
   untrusted: obj({ title: str, title_truncated: bool }),
-})
+  // Present only for a partly read PR.
+  unreadable: UNREADABLE,
+}, ['repo', 'number', 'url', 'group', 'because', 'why', 'reasons', 'head', 'base', 'checks', 'review_decision', 'mergeable', 'is_draft', 'updated_at', 'membership', 'author', 'untrusted'])
 
-const TRUNCATION = obj({ total: orUnknown(int), returned: int, has_more: bool, next_cursor: nullable(str) })
+// `unreadable` (PRs GitHub withheld) and `unavailable` (the reason) are present only for a partial read.
+const TRUNCATION = obj(
+  { total: orUnknown(int), returned: int, has_more: bool, next_cursor: nullable(str), unreadable: orUnknown(int), unavailable: nullable(str) },
+  ['total', 'returned', 'has_more', 'next_cursor'],
+)
 
 const PAIR = obj({
   a: int,
@@ -91,10 +104,12 @@ export const DATA_SCHEMAS = {
       identity: obj({ host: str, repo: str, number: int, url: nullable(str), account: str }),
       context: { type: 'object' },
       facts: { type: 'object' },
-      attention: arr(obj({ code: str, fact: str, source: str }, ['code', 'fact', 'source'])),
+      attention: arr(obj({ code: str, fact: str, source: str, detail: str }, ['code', 'fact', 'source'])),
       group: obj({ group: str, because: str }),
-      actor: obj({ login: str, attribution: { const: 'unverified' } }, ['login', 'attribution']),
+      actor: obj({ login: str, attribution: { const: 'unverified' }, reason: str }, ['login', 'attribution']),
       untrusted: obj({ title: str, body: str, body_truncated: bool, title_truncated: bool, threads: arr({ type: 'object' }) }),
+      // Present only for a partial read; each affected fact also carries `reason`.
+      unreadable: UNREADABLE,
     }, ['identity', 'context', 'facts', 'attention', 'group', 'actor', 'untrusted']),
     files: obj({ value: orUnknown({ type: 'object' }), source: str, fetched_at: str }),
     required_checks: obj({ value: orUnknown({ type: 'object' }), source: str, fetched_at: str }),

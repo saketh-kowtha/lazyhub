@@ -9,7 +9,7 @@ vi.mock('execa', async () => {
     execa: vi.fn((_cmd, args = []) => {
       gh.calls.push([...args])
       const r = ghFixture(args)
-      const result = 'err' in r ? { stdout: '', stderr: r.err.stderr, exitCode: r.err.code } : { stdout: r.out, stderr: '', exitCode: 0 }
+      const result = 'err' in r ? { stdout: r.err.stdout || '', stderr: r.err.stderr, exitCode: r.err.code } : { stdout: r.out, stderr: '', exitCode: 0 }
       return Object.assign(Promise.resolve(result), { stdin: { write() {}, end() {} } })
     }),
   }

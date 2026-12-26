@@ -11,16 +11,16 @@ vi.mock('execa', async () => {
     execa: vi.fn((_cmd, args = []) => {
       gh.calls.push([...args])
       const r = ghFixture(args)
-      const result = 'err' in r ? { stdout: '', stderr: r.err.stderr, exitCode: r.err.code } : { stdout: r.out, stderr: '', exitCode: 0 }
+      const result = 'err' in r ? { stdout: r.err.stdout || '', stderr: r.err.stderr, exitCode: r.err.code } : { stdout: r.out, stderr: '', exitCode: 0 }
       return Object.assign(Promise.resolve(result), { stdin: { write() {}, end() {} } })
     }),
   }
 })
 
 import { classifyGh } from '../daemon/protocol.js'
-import { FORBIDDEN, HOSTILE_BODY, MISSING, REPO } from '../test/review-gh-fixture.js'
+import { FORBIDDEN, HOSTILE_BODY, MISSING, PARTIAL, REPO, SAML_ORG } from '../test/review-gh-fixture.js'
 import { validateSchema } from '../test/json-schema-lite.js'
-import { ERROR_CODES, REVIEW_TOOLS, ReviewToolError, errorEnvelope, inputSchema, runReviewTool } from './index.js'
+import { ERROR_CODES, PARTIAL_MAX, REVIEW_TOOLS, ReviewToolError, errorEnvelope, inputSchema, runReviewTool } from './index.js'
 import { DATA_SCHEMAS, ENVELOPE_SCHEMA, ERROR_SCHEMA } from './schemas.js'
 import { defaultReads } from './tools.js'
 import { cleanDeep } from './clean.js'
@@ -65,6 +65,9 @@ describe('review tools: output schema v1 (#603, #627)', () => {
     expect(out.tool).toBe(name)
     expect(out.generated_at).toBe('2026-11-20T10:05:00.000Z')
     for (const s of strings(out)) expect(s, JSON.stringify(s)).not.toMatch(FORBIDDEN)
+    // A complete read carries no partial-read markers (#175).
+    expect(out).not.toHaveProperty('partial')
+    expect(JSON.stringify(out.data)).not.toContain('"unreadable"')
     // Same input, same output (deterministic, no hidden state).
     expect(await run(name, args)).toEqual(out)
   })
@@ -143,6 +146,68 @@ describe('review tools: content', () => {
     const files = out.data.steps.flatMap((/** @type {any} */ s) => s.files)
     expect(files.find((/** @type {any} */ f) => f.path === 'src/app.js').since_review).toBe(true)
     expect(out.complete).toBe(true)
+  })
+})
+
+describe('review tools: partial GitHub reads (#175)', () => {
+  const SAML_REASON = /^not readable \(FORBIDDEN: Resource protected by organization SAML enforcement/
+
+  it('review_queue: a withheld PR and an errored field make the result incomplete, listed and explained', async () => {
+    const out = await run('review_queue', { org: SAML_ORG })
+    expect(validateSchema(out, ENVELOPE_SCHEMA)).toEqual([])
+    expect(validateSchema(out.data, DATA_SCHEMAS.review_queue, '$.data')).toEqual([])
+    for (const s of strings(out)) expect(s, JSON.stringify(s)).not.toMatch(FORBIDDEN)
+    expect(out.complete).toBe(false)
+    expect(out.partial.map((/** @type {any} */ p) => p.where).sort()).toEqual([`${REPO}#7:commits`, 'review_requested[1]'])
+    for (const p of out.partial) expect(p.reason).toMatch(SAML_REASON)
+    // The degraded PR is still shown; its CI is unknown with the reason, never "no checks".
+    const [item] = out.data.groups.flatMap((/** @type {any} */ g) => g.items)
+    expect(item).toMatchObject({ number: 7, checks: { state: 'unknown' } })
+    expect(item.unreadable).toEqual([{ part: 'checks', reason: expect.stringMatching(SAML_REASON) }])
+    // The withheld PR is counted, never silently dropped.
+    expect(out.data.truncation.review_requested).toMatchObject({ has_more: true, unreadable: 1, unavailable: expect.stringMatching(SAML_REASON) })
+    expect(out.notices.join(' ')).toMatch(/part of the queue read with errors .*: 2 part\(s\) not read/)
+    // Nothing to page to here: the "not all loaded" notice does not send the agent after a cursor.
+    expect(out.notices.join(' ')).not.toMatch(/next_cursor/)
+    expect(out.untrusted.fields).toEqual(expect.arrayContaining(['data.groups[].items[].untrusted', 'partial[].reason', 'data.groups[].items[].unreadable[].reason', 'data.truncation.review_requested.unavailable']))
+  })
+
+  it('pr_evidence: the errored fact is unknown with its reason, and the envelope says the read was partial', async () => {
+    const out = await run('pr_evidence', { number: PARTIAL })
+    expect(validateSchema(out, ENVELOPE_SCHEMA)).toEqual([])
+    expect(validateSchema(out.data, DATA_SCHEMAS.pr_evidence, '$.data')).toEqual([])
+    for (const s of strings(out)) expect(s, JSON.stringify(s)).not.toMatch(FORBIDDEN)
+    expect(out.complete).toBe(false)
+    expect(out.partial).toEqual([{ where: 'data.record.facts.checks', reason: expect.stringMatching(SAML_REASON) }])
+    const { record } = out.data
+    expect(record.facts.checks).toMatchObject({ value: { state: 'unknown' }, reason: expect.stringMatching(SAML_REASON) })
+    expect(record.unreadable).toEqual([{ part: 'checks', reason: out.partial[0].reason }])
+    expect(record.attention.find((/** @type {any} */ r) => r.code === 'checks_unavailable')?.detail).toBe(out.partial[0].reason)
+    // Facts GitHub did answer stay as they were.
+    expect(record.facts.mergeable.value).toBe('MERGEABLE')
+    expect(record.facts.mergeable).not.toHaveProperty('reason')
+    expect(out.notices.join(' ')).toMatch(/checks not read/)
+    expect(out.untrusted.fields).toEqual(['data.record.untrusted', 'partial[].reason', 'data.record.unreadable[].reason', 'data.record.attention[].detail', 'data.record.facts.checks.reason'])
+  })
+
+  it(`bounds the partial list at ${PARTIAL_MAX} entries and says how many were left out`, async () => {
+    const reads = {
+      ...defaultReads(),
+      fetchReviewQueueEvidence: async () => ({
+        account: 'me',
+        host: 'github.com',
+        items: [],
+        truncation: {},
+        rate_limit: 'unknown',
+        partial: Array.from({ length: 120 }, (_, i) => ({ where: `review_requested[${i}]`, reason: `not readable (FORBIDDEN: ${'x'.repeat(500)}\u001b[31m)` })),
+      }),
+    }
+    const out = await runReviewTool('review_queue', {}, { reads, now: () => NOW })
+    expect(out.complete).toBe(false)
+    expect(out.partial).toHaveLength(PARTIAL_MAX)
+    for (const p of out.partial) expect(p.reason.length).toBeLessThanOrEqual(301)
+    for (const s of strings(out)) expect(s).not.toMatch(FORBIDDEN)
+    expect(out.notices).toContain(`partial lists the first ${PARTIAL_MAX} of 120 parts not read`)
   })
 })
 
@@ -244,6 +309,14 @@ describe('review tools over the MCP handler (#603)', () => {
     const body = JSON.parse(text)
     expect(validateSchema(body, ENVELOPE_SCHEMA)).toEqual([])
     expect(body.tool).toBe(name)
+  })
+
+  it('tools/call passes a partial read through with its partial list', async () => {
+    const [res] = await rpc([{ id: 6, method: 'tools/call', params: { name: 'pr_evidence', arguments: { repo: REPO, number: PARTIAL } } }])
+    const body = JSON.parse(res.result.content[0].text)
+    expect(res.result.isError).toBeUndefined()
+    expect(body.complete).toBe(false)
+    expect(body.partial).toEqual([{ where: 'data.record.facts.checks', reason: expect.stringMatching(/^not readable \(FORBIDDEN/) }])
   })
 
   it('errors carry MCP_-prefixed stable codes', async () => {
