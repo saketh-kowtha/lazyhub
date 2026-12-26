@@ -67,6 +67,30 @@ Warm-cache output shape:
 
 Cold-cache behavior: with `--format json` prints `{"schema_version":1,"counts":null,"cache_age_seconds":null,"reason":"no_cache"}` and exits 0; other formats print `lazyhub: no data - open the app once` and exit 0. `counts: null` means no cached data, distinct from zero counts.
 
+### `lazyhub watch-only --json`
+
+Inputs: `--repo owner/name` (default: the current clone), `--limit N`, `--max-pages N`.
+
+Side effects: none. Read-only GraphQL queries through the user's `gh` session; nothing is written.
+
+Output (`schema_version` 1, owner `src/watch-only/report.js`, see `buildReport()`):
+`{schema_version, mode:"watch_only", repo, generated_at, observed_at, staleness, observation:{complete, truncated, pages_fetched, pull_requests_examined, rate_limit, gaps[]}, operations[], pull_requests[], actors[], events[], notes[]}`.
+Each operation has `coverage`, one of `github_enforced | managed_gateway | advisory | ungoverned`
+(watch-only only ever reports the last two), `observation:{complete, stale, gap_codes[]}` and
+`downgrade_reasons[]`. Each gap is `{code, scope, pr?, operations[], detail?}`.
+
+Partial answers (#175, additive): when GitHub answers part of the read with GraphQL errors (SAML
+enforcement, a permission the token lacks), what errored is a gap, never an absence:
+`<part>_unreadable` (`reviews`, `timeline`, `commits`, `check_runs`, `merge`) downgrades the
+operations that data feeds to `ungoverned`; `pull_request_unreadable` (a PR GitHub withheld, or an
+error under a field the observer does not map) downgrades every observed operation and the PR is not
+listed or counted as examined; `pr_author_unreadable` marks the observation incomplete but changes
+no coverage, since attribution is metadata only. A PR answered in part carries
+`unreadable:[{part, reason}]`; the key is absent on a complete read. `reason` and `detail` hold
+GitHub error text, redacted, cleaned and bounded. An error that cannot be placed fails the command
+on the first page and ends the read with a `fetch_failed` gap on a later one; a rate limit ends it
+with a `rate_limited` gap and nothing from that page is used.
+
 ## Review Evidence (internal executor API, `schema_version` 1)
 
 Exposed by the `src/executor.js` barrel for the review-queue (#177) and PR detail

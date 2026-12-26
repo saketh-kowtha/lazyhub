@@ -12,8 +12,8 @@ import { execa } from 'execa'
 import { generateWatchOnlyReport } from './index.js'
 import { observeRepo } from './observe.js'
 import { classifyObservation } from './classify.js'
-import { buildReport, explainReason } from './report.js'
-import { parseWatchOnlyArgs, formatWatchOnlyReport } from '../cli/watch-only.js'
+import { buildReport, explainReason, COVERAGE_STATES } from './report.js'
+import { parseWatchOnlyArgs, formatWatchOnlyReport, runWatchOnly } from '../cli/watch-only.js'
 
 const fixture = () => JSON.parse(readFileSync(new URL('./fixtures/pr-activity.json', import.meta.url), 'utf8'))
 const reply = body => ({ exitCode: 0, stdout: JSON.stringify(body), stderr: '' })
@@ -233,5 +233,142 @@ describe('report wording keeps attribution, observation and enforcement distinct
     expect(report.schema_version).toBe(1)
     expect(report.operations.map(o => o.coverage).every(c => ['advisory', 'ungoverned'].includes(c))).toBe(true)
     expect(report.notes.join(' ')).toContain('unattributed activity neither grants authority nor changes coverage')
+  })
+})
+
+// gh 2.89 answers a partly failed GraphQL query with exit 1 and the whole response on stdout.
+const partialReply = (mutate, errors) => {
+  const body = fixture()
+  mutate(body.data.repository.pullRequests.nodes, body.data)
+  return { exitCode: 1, stdout: JSON.stringify({ ...body, errors }), stderr: `gh: ${errors[0].message}` }
+}
+const prPath = (i, ...rest) => ['repository', 'pullRequests', 'nodes', i, ...rest]
+const SAML = { type: 'FORBIDDEN', message: 'Resource protected by organization SAML enforcement.' }
+const OBSERVED = ['pr_merge', 'pr_review', 'commit_push', 'force_push', 'check_run']
+
+describe('partial GitHub answers (#175): not observed is never "none"', () => {
+  it('a PR whose reviews GitHub refused: pr_review is ungoverned with the reason, never "no reviews"', async () => {
+    execa.mockResolvedValue(partialReply(nodes => { nodes[0].reviews = null }, [{ ...SAML, path: prPath(0, 'reviews') }]))
+    const report = await run()
+    expect(op(report, 'pr_review')).toMatchObject({ coverage: 'ungoverned', observation: { complete: false } })
+    expect(op(report, 'pr_review').downgrade_reasons).toContain('observation_gap:reviews_unreadable')
+    expect(report.observation.gaps).toContainEqual(expect.objectContaining({ code: 'reviews_unreadable', pr: 101, operations: ['pr_review'] }))
+    expect(report.observation.gaps.find(g => g.code === 'reviews_unreadable').detail).toMatch(/^reviews: not readable \(FORBIDDEN: Resource protected by organization SAML/)
+    // Only what errored is downgraded: the rest of PR 101 and the other PRs stand.
+    for (const name of ['commit_push', 'force_push', 'check_run', 'pr_merge']) expect(op(report, name).coverage, name).toBe('advisory')
+    expect(report.pull_requests.find(p => p.number === 101).unreadable).toEqual([{ part: 'reviews', reason: expect.stringMatching(/^not readable \(FORBIDDEN/) }])
+    expect(report.pull_requests.find(p => p.number === 102).unreadable).toBeUndefined()
+    expect(report.observation).toMatchObject({ complete: false, truncated: true })
+  })
+
+  it('a check suite read that errored makes check_run ungoverned instead of "no checks"', async () => {
+    execa.mockResolvedValue(partialReply(nodes => { nodes[0].headCommit.nodes[0].commit.checkSuites = null }, [{ ...SAML, path: prPath(0, 'headCommit', 'nodes', 0, 'commit', 'checkSuites') }]))
+    const report = await run()
+    expect(op(report, 'check_run')).toMatchObject({ coverage: 'ungoverned', observation: { gap_codes: ['check_runs_unreadable'] } })
+    expect(op(report, 'pr_review').coverage).toBe('advisory')
+  })
+
+  it('a PR GitHub withheld entirely downgrades every observed operation and is not counted as examined', async () => {
+    execa.mockResolvedValue(partialReply(nodes => { nodes[1] = null }, [{ ...SAML, path: prPath(1) }]))
+    const report = await run()
+    for (const name of OBSERVED) {
+      expect(op(report, name).coverage, name).toBe('ungoverned')
+      expect(op(report, name).observation.gap_codes, name).toContain('pull_request_unreadable')
+    }
+    // PR 102 held the only merge: its absence must not read as "nothing was merged" with full coverage.
+    expect(events(report, 'pr_merge')).toEqual([])
+    expect(report.observation.pull_requests_examined).toBe(2)
+    expect(report.observation.gaps.find(g => g.code === 'pull_request_unreadable')).toMatchObject({ scope: 'pull_request', detail: expect.stringMatching(/^page 1, position 2: not readable \(FORBIDDEN/) })
+  })
+
+  it('an error under a field the observer does not map hides the whole PR rather than part of it', async () => {
+    execa.mockResolvedValue(partialReply(nodes => { nodes[0].updatedAt = null }, [{ type: 'INTERNAL', message: 'boom', path: prPath(0, 'updatedAt') }]))
+    const report = await run()
+    expect(report.pull_requests.map(p => p.number)).toEqual([102, 103])
+    expect(report.observation.gaps).toContainEqual(expect.objectContaining({ code: 'pull_request_unreadable', pr: 101 }))
+    expect(events(report, 'pr_review', e => e.pr === 101)).toEqual([])
+    expect(op(report, 'pr_review').coverage).toBe('ungoverned')
+  })
+
+  it('a null PR node with no error is still a gap, never silently skipped', async () => {
+    const body = fixture()
+    body.data.repository.pullRequests.nodes[2] = null
+    execa.mockResolvedValue(reply(body))
+    const report = await run()
+    expect(report.observation.gaps).toContainEqual(expect.objectContaining({ code: 'pull_request_unreadable', detail: expect.stringContaining('GitHub returned no data') }))
+    expect(op(report, 'commit_push').coverage).toBe('ungoverned')
+  })
+
+  it('an unreadable PR author is an observation gap but changes no coverage (attribution is metadata)', async () => {
+    execa.mockResolvedValue(partialReply(nodes => { nodes[0].author = null }, [{ ...SAML, path: prPath(0, 'author') }]))
+    const report = await run()
+    for (const name of OBSERVED) expect(op(report, name).coverage, name).toBe('advisory')
+    expect(report.observation.complete).toBe(false)
+    expect(report.observation.gaps).toContainEqual(expect.objectContaining({ code: 'pr_author_unreadable', pr: 101, operations: [] }))
+    expect(report.pull_requests.find(p => p.number === 101)).toMatchObject({ author: { login: null }, unreadable: [{ part: 'pr_author' }] })
+  })
+
+  it('a rateLimit read error only loses the budget numbers', async () => {
+    execa.mockResolvedValue(partialReply((_nodes, data) => { data.rateLimit = null }, [{ type: 'INTERNAL', message: 'x', path: ['rateLimit'] }]))
+    const report = await run()
+    expect(report.observation).toMatchObject({ complete: true, rate_limit: null })
+  })
+
+  it('errors that cannot be placed still fail the read as before', async () => {
+    const cases = [
+      partialReply(() => {}, [{ type: 'INTERNAL', message: 'no path' }]),
+      partialReply((_nodes, data) => { data.repository = null }, [{ type: 'NOT_FOUND', message: 'Could not resolve to a Repository', path: ['repository'] }]),
+      partialReply((_nodes, data) => { data.repository.pullRequests = null }, [{ ...SAML, path: ['repository', 'pullRequests'] }]),
+    ]
+    for (const c of cases) {
+      execa.mockResolvedValue(c)
+      await expect(run()).rejects.toThrow(/could not read pull request activity/)
+    }
+  })
+
+  it('a rate-limit error inside a partial answer stays a rate limit: nothing from that page is used', async () => {
+    execa.mockResolvedValue(partialReply(nodes => { nodes[0].reviews = null }, [{ type: 'RATE_LIMITED', message: 'API rate limit exceeded', path: prPath(0, 'reviews') }]))
+    const report = await run()
+    expect(report.observation.gaps.map(g => g.code)).toEqual(['rate_limited'])
+    expect(report.pull_requests).toEqual([])
+    for (const name of OBSERVED) expect(op(report, name).coverage, name).toBe('ungoverned')
+  })
+
+  it('a second page that cannot be placed is a fetch_failed gap, the first page stands', async () => {
+    const first = fixture()
+    first.data.repository.pullRequests.pageInfo = { hasNextPage: true, endCursor: 'next' }
+    execa.mockResolvedValueOnce(reply(first)).mockResolvedValueOnce(partialReply((_n, data) => { data.repository = null }, [{ type: 'NOT_FOUND', message: 'gone', path: ['repository'] }]))
+    const report = await run()
+    expect(report.observation.gaps.map(g => g.code)).toEqual(['fetch_failed'])
+    expect(report.pull_requests).toHaveLength(3)
+  })
+
+  it('the --json output carries the gap, the downgrade and the per-PR reason, with no control characters', async () => {
+    const hostile = { type: 'FORBIDDEN', message: `SAML \u001b[31mred‮ ${'a'.repeat(45)}`, path: prPath(0, 'reviews') }
+    execa.mockResolvedValue(partialReply(nodes => { nodes[0].reviews = null }, [hostile]))
+    const chunks = []
+    const code = await runWatchOnly(['--repo', 'acme/widgets', '--json'], { out: { write: s => chunks.push(s) }, err: { write: () => {} } })
+    expect(code).toBe(0)
+    const text = chunks.join('')
+    // eslint-disable-next-line no-control-regex
+    expect(text).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f‮]|\\u001b|\\u202e/)
+    expect(text).not.toContain('a'.repeat(45))
+    const json = JSON.parse(text)
+    expect(json.schema_version).toBe(1)
+    expect(json.operations.find(o => o.operation === 'pr_review')).toMatchObject({ coverage: 'ungoverned', observation: { complete: false, gap_codes: ['reviews_unreadable'] }, downgrade_reasons: ['observation_gap:reviews_unreadable'] })
+    expect(json.observation.gaps[0]).toMatchObject({ code: 'reviews_unreadable', scope: 'reviews', pr: 101, operations: ['pr_review'] })
+    expect(json.pull_requests.find(p => p.number === 101).unreadable[0]).toMatchObject({ part: 'reviews', reason: expect.stringContaining('[REDACTED]') })
+    expect(json.operations.map(o => o.coverage).every(c => COVERAGE_STATES.includes(c))).toBe(true)
+  })
+
+  it('the text report says the activity was not observed and is not counted as none', async () => {
+    execa.mockResolvedValue(partialReply(nodes => { nodes[0].reviews = null }, [{ ...SAML, path: prPath(0, 'reviews') }]))
+    const text = formatWatchOnlyReport(await run())
+    const block = text.split(/\n {2}(?! )/).find(b => b.startsWith('pr_review'))
+    expect(block).toContain('coverage: ungoverned')
+    expect(block).toContain('INCOMPLETE')
+    expect(block.replace(/\n\s*/g, ' ')).toContain('not observed; it is not counted as none')
+    expect(text.replace(/\n\s*/g, ' ')).toMatch(/reviews_unreadable \(PR #101\): reviews: not readable/)
+    expect(text.split('\n').filter(l => l.length > 80)).toEqual([])
   })
 })
