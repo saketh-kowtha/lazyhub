@@ -83,4 +83,34 @@ echo "[]"`)
     expect(lines.map(l => l.id)).toEqual([1, 2])
     expect(lines[0].result.serverInfo.name).toBe('lazyhub')
   })
+
+  // A reply far larger than a pipe buffer (64 KB) must arrive whole: stdout to a pipe is
+  // asynchronous on macOS, and exiting on stdin EOF used to drop the unflushed tail.
+  it('authenticated: a reply larger than the pipe buffer arrives whole before exit', () => {
+    const rows = Array.from({ length: 40 }, (_, i) => ({
+      id: String(i), unread: true, reason: 'mention', updated_at: '2026-01-01T00:00:00Z',
+      subject: { title: `t${i} ${'x'.repeat(5000)}`, type: 'PullRequest', url: `https://api.github.com/repos/o/r/pulls/${i}` },
+      repository: { full_name: 'o/r', name: 'r' },
+    }))
+    const page = join(work, 'notifications.json')
+    writeFileSync(page, JSON.stringify(rows))
+    const bin = fakeGh('authed-large', `
+[ "$1" = "--version" ] && { echo "gh version 2.0.0"; exit 0; }
+[ "$1 $2" = "auth token" ] && { echo fake; exit 0; }
+case "$2" in notifications*) /bin/cat '${page}'; exit 0;; esac
+echo "[]"`)
+    const input = [
+      { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} },
+      { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list_notifications', arguments: {} } },
+    ].map(m => JSON.stringify(m)).join('\n') + '\n'
+    const r = runMcp(bin, input)
+    expect(r.status).toBe(0)
+    expect(r.stdout.length).toBeGreaterThan(200_000)
+    const lines = r.stdout.trim().split('\n').map(l => JSON.parse(l))
+    expect(lines.map(l => l.id)).toEqual([1, 2])
+    expect(lines[1].result.isError).toBeUndefined()
+    const listed = JSON.parse(lines[1].result.content[0].text)
+    expect(listed).toHaveLength(40)
+    expect(listed[39].subject.title).toBe(`t39 ${'x'.repeat(5000)}`)
+  })
 })
