@@ -11,7 +11,7 @@ import { appendFileSync, mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, delimiter } from 'path'
 import pty from 'node-pty'
-import { installGhStub, nodePtyProblem, skipOrFail, TerminalScreen as Screen } from './fixtures.js'
+import { installGhStub, nodePtyProblem, skipOrFail, TerminalScreen as Screen, waitForRawMode } from './fixtures.js'
 
 const ROOT = new URL('../..', import.meta.url).pathname
 const BIN = join(ROOT, 'dist', 'lazyhub.js')
@@ -36,6 +36,8 @@ try {
     },
   })
   term.onData(data => { raw += data })
+  // A key written while the terminal is still cooked is echoed into the frame and breaks the wrap check.
+  await waitForRawMode(term)
 
   const screens = {}
   const steps = [['focus', null], ['prs', 'gp'], ['detail', '\r'], ['diff', 'd'], ['back', '\x1b'], ['list', '\x1b'], ['issues', 'gi']]

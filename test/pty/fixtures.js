@@ -3,7 +3,8 @@
 // Default dataset: one PR, a 3-file diff. `scale: true` serves SCALE_PRS pull
 // requests through cursor-paginated GraphQL search and a SCALE_FILES-file diff,
 // so large-organization behavior can be measured without network access.
-import { chmodSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'fs'
+import { spawnSync } from 'child_process'
+import { chmodSync, closeSync, constants, existsSync, mkdirSync, openSync, readdirSync, writeFileSync } from 'fs'
 import { createRequire } from 'module'
 import { dirname, join } from 'path'
 
@@ -116,6 +117,33 @@ export function nodePtyProblem(pty, cwd) {
     return null
   } catch (error) {
     return error instanceof Error ? error.message : String(error)
+  }
+}
+
+/** Whether the terminal behind a node-pty slave still echoes input (cooked mode): `stty -a` on that device. */
+export function terminalEchoes(ptsName) {
+  const fd = openSync(ptsName, constants.O_RDONLY | constants.O_NOCTTY)
+  try {
+    const result = spawnSync('stty', ['-a'], { stdio: [fd, 'pipe', 'pipe'], encoding: 'utf8' })
+    if (result.status !== 0) throw new Error(`stty -a on ${ptsName} failed: ${result.stderr || result.error}`)
+    return /(?:^|\s)echo(?:\s|$)/.test(result.stdout)
+  } finally {
+    closeSync(fd)
+  }
+}
+
+/**
+ * Wait until the app has put its terminal in raw mode (Ink does that when it attaches its key handler, after
+ * the first paint). Before that the terminal is in cooked mode and the kernel echoes every key the test writes
+ * straight into the app's output, between any two bytes of a frame still being written: a `?` echoed inside a
+ * box-drawing character (3 bytes) decodes as U+FFFD ? U+FFFD, two columns wider than the app drew.
+ * Write the first key only after this resolves.
+ */
+export async function waitForRawMode(term, label = 'the app puts the terminal in raw mode', timeoutMs = 10000) {
+  const startedAt = Date.now()
+  while (terminalEchoes(term.ptsName)) {
+    if (Date.now() - startedAt > timeoutMs) throw new Error(`timed out waiting for ${label}: the terminal still echoes input`)
+    await new Promise(resolve => setTimeout(resolve, 40))
   }
 }
 

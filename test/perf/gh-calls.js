@@ -62,7 +62,7 @@ try {
   await journey('issues list', async () => { await session.press('gi'); await session.waitFor(issueData, 'the issue list rows') })
   await journey('reopen PR list', async () => { await session.press('gp'); await session.waitFor(listData, 'the PR list again') })
 } finally {
-  session.stop()
+  await session.stop()
 }
 
 let failures = 0
