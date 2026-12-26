@@ -13,11 +13,17 @@ Sleep 1s
 Screenshot docs/demo/out/tour-focus.png
 
 # 1. Identify the work: the review queue says why each PR needs attention.
+# Pick the PR by number with find (/), not by its place in the ranked queue: the ranking changes.
 Type "gq"
 Wait+Screen@30s /#141/
 Sleep 1500ms
-Type "j"
-Sleep 2500ms
+Type "/"
+Sleep 500ms
+Type "141"
+Sleep 800ms
+Enter
+Wait+Screen@30s /loaded match/
+Sleep 2000ms
 Screenshot docs/demo/out/tour-queue.png
 Sleep 1s
 
