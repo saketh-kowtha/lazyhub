@@ -566,6 +566,14 @@ description = "Copy PR URL to clipboard"
 scope = "pr-list"
 group = "action"
 
+[actions."pr.mark"]
+keys = ["v"]
+hint = "v"
+label = "mark"
+description = "Mark or unmark the selected PR; y then copies the links of every marked PR"
+scope = "pr-list"
+group = "action"
+
 [actions."pr.open-browser"]
 keys = ["o"]
 hint = "o"
@@ -683,6 +691,14 @@ keys = ["y"]
 hint = "y"
 label = "copy URL"
 description = "Copy issue URL"
+scope = "issue-list"
+group = "action"
+
+[actions."issue.mark"]
+keys = ["v"]
+hint = "v"
+label = "mark"
+description = "Mark or unmark the selected issue; y then copies the links of every marked issue"
 scope = "issue-list"
 group = "action"
 

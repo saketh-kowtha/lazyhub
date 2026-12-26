@@ -2,7 +2,7 @@
 import React, { memo } from 'react'
 import { Box, Text } from 'ink'
 import { effectiveHintKey, getActionConfig } from '../../config/actions.js'
-import { ListRow } from '../../ui/ListRow.jsx'
+import { ListRow, MARK_GLYPH } from '../../ui/ListRow.jsx'
 import { sanitize, shortAge, truncateToWidth, formatLogin, padEndWidth, padStartWidth } from '../../utils.js'
 
 // ─── Badges ───────────────────────────────────────────────────────────────────
@@ -128,7 +128,7 @@ function PRExpandedDetail({ pr, t }) {
 
 // `maskTitle` blanks the title cell for rows a popover floats over: the popover
 // covers only its own width, so the title's tail would otherwise peek out beside it.
-export const PRRow = memo(({ pr, isSelected, t, titleWidth, expanded, maskTitle = false }) => {
+export const PRRow = memo(({ pr, isSelected, t, titleWidth, expanded, maskTitle = false, marked = false }) => {
   // Use display-width-aware helpers so CJK/emoji authors don't break borders
   const rawLogin    = sanitize(pr.author?.login)
   const authorLogin = padEndWidth(formatLogin(rawLogin, 11), 11)
@@ -139,7 +139,8 @@ export const PRRow = memo(({ pr, isSelected, t, titleWidth, expanded, maskTitle 
     <Box flexDirection="column">
       <ListRow selected={isSelected}>
         <PRStateBadge pr={pr} t={t} isSelected={isSelected} />
-        <Text color={isSelected ? t.ui.selected : t.ui.muted}> {'#' + String(pr.number).padEnd(5)}</Text>
+        {/* A row marked with `v` (#314) shows ◆ in the gap before its number; the width does not change. */}
+        <Text color={marked || isSelected ? t.ui.selected : t.ui.muted}>{marked ? MARK_GLYPH : ' '}{'#' + String(pr.number).padEnd(5)}</Text>
         <Box width={tw} overflow="hidden">
           <Text
             color={isSelected ? t.ui.selected : undefined}

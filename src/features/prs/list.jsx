@@ -38,6 +38,7 @@ import { renderPRListDialog } from './list-dialog-view.jsx'
 import { PRListView } from './list-view.jsx'
 import { smartEnterTarget } from './smart-enter.js'
 import { rememberedPRFilter, rememberPRFilter } from './remembered-filter.js'
+import { useRowMarks, markedLinks, isClearMarksKey } from '../../hooks/useRowMarks.js'
 
 const _appConfig = loadConfig()
 const _cfg = _appConfig.pr
@@ -48,6 +49,7 @@ const FILTER_BINDINGS = [['filterOpen', 'open'], ['filterClosed', 'closed'], ['f
 const SEARCH_CAP = 1000
 const PAGE_SIZE = Math.max(1, Math.min(Number(_cfg.pageSize) || 50, 100))
 const PREVIEW_DELAY_MS = 150
+const noop = () => {}
 const emptyMore = (key) => ({ key, items: [], endCursor: null, hasNextPage: null, totalCount: null, loading: false, error: null })
 
 export { canToggleAutoMergeFromList } from './list-row.jsx'
@@ -192,6 +194,9 @@ export function PRList({ repo, listHeight = 10, innerWidth, onSelectPR, onOpenDi
   }, [firstPage, extra.items, patches, filterStatesArr, searchText, placeholder]) // eslint-disable-line react-hooks/exhaustive-deps
   const itemsRef = useRef(items)
   itemsRef.current = items
+  // Rows marked with `v` for one read action (`y` copies their links, #314). A new filter, scope,
+  // author, search or sort is a new page key and starts with no marks. Writes never read the marks.
+  const marks = useRowMarks(pageKey)
 
   // Cursor, scroll window, gg/G and selection memory (the cursor follows its PR by number across a refetch).
   const list = useListController({ items, height: effectiveHeight, getId: pr => pr.number })
@@ -306,6 +311,24 @@ export function PRList({ repo, listHeight = 10, innerWidth, onSelectPR, onOpenDi
   const openDialog = useCallback((name) => { setDialog(name) }, [])
   const closeDialog = useCallback(() => setDialog(null), [])
 
+  // Marks (#314): Esc clears them first; `v` toggles the cursor row and steps down; with marks, `y`
+  // copies every marked link. Returns true when the key was a mark key.
+  const handleMarkKey = (input, key, pr) => {
+    if (marks.marked.size > 0 && isClearMarksKey(input, key, _actions)) { marks.clear(); showStatus('marks cleared'); return true }
+    if (!pr) return false
+    if (matchesAction('pr.mark', input, key, _actions)) {
+      marks.toggle(pr.number)
+      if (cursor < items.length - 1) list.moveTo(cursor + 1)
+      return true
+    }
+    if (marks.marked.size > 0 && matchesAction('pr.copy-url', input, key, _actions)) {
+      const links = markedLinks(items, marks.marked)
+      copyToClipboard(links.join('\n')).then(ok => (ok ? showStatus(`✓ Copied ${links.length} link${links.length === 1 ? '' : 's'}`) : showStatus('✗ Copy failed', true)))
+      return true
+    }
+    return false
+  }
+
   useKeymapInput((input, key) => {
     if (statusMsg?.persist) { setStatusMsg(null) }
     if (dialog) return
@@ -368,6 +391,7 @@ export function PRList({ repo, listHeight = 10, innerWidth, onSelectPR, onOpenDi
     // N — new PR
     if (matchesAction('pr.new', input, key, _actions)) { openDialog('new-pr'); return }
 
+    if (handleMarkKey(input, key, placeholder ? null : items[cursor])) return
     if (placeholder || items.length === 0) return
     const pr = items[cursor]
     if (!pr) return
@@ -430,6 +454,7 @@ export function PRList({ repo, listHeight = 10, innerWidth, onSelectPR, onOpenDi
   if (dialogView) return dialogView
 
   // ── List view ─────────────────────────────────────────────────────────────
+  // With marks on screen, Esc clears the marks (handleMarkKey) and leaves the preview open.
 
   // `data` is withheld while the rows are another key's and there are none: that is a load, not an empty result.
   const query = {
@@ -466,7 +491,8 @@ export function PRList({ repo, listHeight = 10, innerWidth, onSelectPR, onOpenDi
       paging={{ hasMore: hasNextPage, total: totalCount, loadingMore: extra.loading, error: extra.error, cap: SEARCH_CAP, capped, search: Boolean(searchText) }}
       previewWidth={_appConfig.layout?.previewWidth}
       popoverDismissed={popoverDismissed}
-      setPopoverDismissed={setPopoverDismissed}
+      setPopoverDismissed={marks.marked.size > 0 ? noop : setPopoverDismissed}
+      marked={marks.marked}
       expansionEnabled={expansionEnabled}
     />
   )

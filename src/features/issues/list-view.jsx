@@ -9,9 +9,12 @@ import { IssueListSkeleton } from '../../components/Skeleton.jsx'
 import { QueryBoundary } from '../../components/QueryBoundary.jsx'
 import { EmptyState } from '../../components/EmptyState.jsx'
 import { IssueRow } from './list-row.jsx'
+import { clearMarksHint } from '../../hooks/useRowMarks.js'
 import { sanitizeRaw } from '../../utils.js'
 
-export function IssueListView({ items, query, filterState, sortMode, statusMsg, filterKeys: FK, actions, t, visibleHeight, list, paging, width }) {
+const NO_MARKS = new Set()
+
+export function IssueListView({ items, query, filterState, sortMode, statusMsg, filterKeys: FK, actions, t, visibleHeight, list, paging, width, marked = NO_MARKS }) {
   return (
     <Box flexDirection="column" flexGrow={1}>
       <Box paddingX={1} height={1}>
@@ -19,7 +22,9 @@ export function IssueListView({ items, query, filterState, sortMode, statusMsg, 
           <Text color={t.ui.dim}>filter: </Text>
           <Text color={filterState === 'open' ? t.issue.open : t.issue.closed} bold>{filterState}</Text>
           {sortMode === 'oldest' && <Text color={t.ci.pending} bold> ↑ oldest</Text>}
-          <Text color={t.ui.dim}>  [{FK.filterOpen}] open  [{FK.filterClosed}] closed  [s] sort  [n] new</Text>
+          {marked.size > 0
+            ? <Text color={t.ui.selected} bold>  {marked.size} marked<Text color={t.ui.dim} bold={false}> [{firstActionKey('issue.copy-url', 'y', actions)}] copy links{clearMarksHint(actions) ? ` [${clearMarksHint(actions)}] clear` : ''}</Text></Text>
+            : <Text color={t.ui.dim}>  [{FK.filterOpen}] open  [{FK.filterClosed}] closed  [s] sort  [n] new</Text>}
           {statusMsg && (
             <Text color={statusMsg.isError ? t.ci.fail : t.ci.pass}> {sanitizeRaw(statusMsg.msg)}{statusMsg.persist ? ' [any key]' : ''}</Text>
           )}
@@ -54,6 +59,7 @@ export function IssueListView({ items, query, filterState, sortMode, statusMsg, 
               key={issue.number}
               issue={issue}
               isSelected={list.scrollOffset + i === list.cursor}
+              marked={marked.has(issue.number)}
               t={t}
               width={width}
             />

@@ -49,7 +49,7 @@ const failedRollup = { contexts: { checkRunCountsByState: [{ state: 'FAILURE', c
 const searchNode = pr => ({ __typename: 'PullRequest', ...pr, labels: { nodes: pr.labels }, reviewRequests: { nodes: [] }, statusCheckRollup: process.env.LAZYHUB_GH_FAILED_CHECK ? failedRollup : { nodes: pr.statusCheckRollup }, assignees: { nodes: pr.assignees } })
 
 const MANY = Number(process.env.LAZYHUB_GH_MANY || 0)
-const manyPRs = () => Array.from({ length: MANY }, (_, i) => ({ ...PR, number: 300 + i, title: `Fixture PR ${300 + i}` }))
+const manyPRs = () => Array.from({ length: MANY }, (_, i) => ({ ...PR, number: 300 + i, title: `Fixture PR ${300 + i}`, url: `https://github.com/saketh-kowtha/lazyhub/pull/${300 + i}` }))
 const manyIssues = () => Array.from({ length: MANY }, (_, i) => ({ ...ISSUE, number: 400 + i, title: `Fixture issue ${400 + i}` }))
 
 export default function handle(args, out) {

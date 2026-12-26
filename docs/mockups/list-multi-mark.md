@@ -1,12 +1,23 @@
 # PR and issue lists: mark several rows, one read action (#314)
 
-**Status: awaiting a maintainer pick. Not implemented.** #314 asks for `Space` to mark rows, but
-`docs/mockups/keymap-canonical.md` (accepted 2026-10-22) makes `Space` the global leader
-(`Space Space` palette, `Space a` AI, `Space t` theme, `Space ?` help), and list panes are where
-the leader is used most. Choosing between the two is a keymap decision, so the variants below wait
-for the maintainer instead of being guessed.
+**Status (2026-12-26): variant B selected by the maintainer and implemented.** `v` marks and unmarks
+rows in the PR and issue lists; `Space` stays the leader. As built, the variant differs from the draft
+below in these ways:
 
-What every variant shares:
+- One read action on the marked rows: `y` copies their links, one per line. `o` keeps opening the
+  cursor row only, so opening many browser tabs never happens by accident.
+- No `V` (mark all); the maintainer asked for `v` to mark and unmark only.
+- The mark glyph is `◆` (ASCII `#`), drawn in `ui.selected` in the one-column gap before the PR number
+  (after the state glyph for issues). It is not `●`, because `●` already marks an open PR or issue.
+- Marks are cleared by any change to the filter, scope, author, search or sort. `Esc` clears them
+  first; with the preview panel open, that `Esc` clears only the marks and leaves the panel open.
+- Bindings: `pr.mark` and `issue.mark` in `[actions]`, scope `pr-list` / `issue-list`. `v` stays
+  `pr.comments` in PR detail and diff, which is a different scope.
+
+#314 asked for `Space`, but the accepted keymap makes `Space` the global leader, so the variants
+below were offered instead.
+
+What every variant shared (draft; the as-built list above wins where they differ):
 
 - Marks are local to the list and to the current filter; changing the filter, scope or search clears them.
 - Marked rows accept read actions only: `o` opens every marked row in the browser, `y` copies their
@@ -18,14 +29,13 @@ What every variant shares:
 - Mark glyph is `●` in `accent.secondary`, in the column the cursor `▸` leaves free; no new colour token.
 
 ```
- filter: open   3 marked  [o] open all  [y] copy links  [Esc] clear
- ▸● #412  Retry in webhook sender      @alice   ✗ 1/3
-   ● #409  Add pagination               @bob     ✓
-     #401  Rename config keys           @carol   ▲
-   ● #398  Docs fix                     @dave    ✓
+ open/closed/merged · all   3 marked [y] copy links [Esc] clear
+ ▎●◆#412  Retry in webhook sender      @alice   ✗ 1/3      (cursor row, marked)
+  ●◆#409  Add pagination               @bob     ✓
+  ● #401  Rename config keys           @carol   ▲
+  ●◆#398  Docs fix                     @dave    ✓
 
- toast after y:  ✓ Copied 3 links
- toast after o:  opened 3 pull requests in the browser
+ status after y:  ✓ Copied 3 links
 ```
 
 ## Variant A: `Space` marks in list panes (what the issue says)
