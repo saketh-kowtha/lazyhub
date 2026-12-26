@@ -43,6 +43,7 @@
       <a href="#lists">Lists</a>
       <a href="#pr-list">Pull request list</a>
       <a href="#pr-detail">Pull request detail</a>
+      <a href="#evidence">Review evidence</a>
       <a href="#story">Review story</a>
       <a href="#checks">CI checks</a>
       <a href="#diff">Diff</a>
@@ -192,6 +193,16 @@
           <tr><th scope="row"><kbd>e</kbd></th><td>Read-only review evidence: facts, sources, freshness and the inspected head</td></tr>
           <tr><th scope="row"><kbd>E</kbd></th><td>Open the first changed file, or the cursor line in the diff, in $EDITOR</td></tr>
           <tr><th scope="row"><kbd>s</kbd></th><td>Review story: a guided step-by-step walkthrough of the diff</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="evidence" aria-labelledby="h-evidence">
+      <h2 id="h-evidence">Review evidence</h2>
+      <p class="muted">Opened with e from a pull request or Enter in the review queue. Read-only: d opens the read-only diff, Esc goes back.</p>
+      <table>
+        <caption class="sr-only">Review evidence keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>1</kbd> to <kbd>4</kbd></th><td>Jump to an evidence section: 1 Conversation, 2 Commits, 3 Checks, 4 Files changed</td></tr>
         </tbody>
       </table>
     </section>

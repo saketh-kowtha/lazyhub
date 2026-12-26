@@ -10,7 +10,7 @@ import { useStdout } from 'ink'
 import { useActionResolver, useKeymapInput } from '../../../config/keymap.js'
 import { useGh } from '../../../hooks/useGh.js'
 import { getPRDiff, listPRCommentsPage, addPRLineComment, replyToComment, editPRComment, deletePRComment, mergePR, getRepoInfo, reviewPR } from '../../../executor.js'
-import { contextFooterHints } from '../../../ui/actions.js'
+import { contextFooterHints, REVIEW_READ_ONLY_BLOCKED } from '../../../ui/actions.js'
 import { usePendingWrite } from '../../../hooks/usePendingWrite.js'
 import { getAICodeReview, AIError } from '../../../ai/index.js'
 import { loadConfig } from '../../../config.js'
@@ -28,12 +28,9 @@ const _cfg = loadConfig()
 const _diffCfg = _cfg.diff
 const _editorCfg = _cfg.editor
 
-/** Actions a read-only (review context) diff never runs: writes, the AI review, and the comments view that can write. */
-export const READ_ONLY_BLOCKED = new Set([
-  'pr.merge', 'pr.approve', 'pr.request-changes',
-  'diff.comment', 'diff.edit-comment', 'diff.delete-comment',
-  'diff.ai-review', 'pr.comments',
-])
+/** Actions a read-only (review context) diff never runs: writes, the AI review, and the comments view that can write.
+ * One list with the footer and `?` help filters (ui/actions.js), so hints and handlers cannot drift. */
+export const READ_ONLY_BLOCKED = REVIEW_READ_ONLY_BLOCKED
 
 /** Own the diff session, keyboard routing, and mutation lifecycle.
  * @param {object} props
@@ -102,8 +99,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   const [splitView, setSplitView] = useState(_diffCfg.defaultView === 'split')
   const resolveAction = useActionResolver(['global', 'diff'])
   const footerKeys = useMemo(
-    () => contextFooterHints('prs', 'diff')
-      .filter(h => !(readOnly && READ_ONLY_BLOCKED.has(h.id)))
+    () => contextFooterHints('prs', 'diff', { readOnly })
       .map(h => (h.label === 'split' && splitView ? { ...h, label: 'unified' } : h)),
     [splitView, readOnly],
   )

@@ -70,3 +70,74 @@ Banners under the header, at most one line each, most serious first:
   changes, comment, AI review and the conversation view are not offered and do nothing but say where
   management lives. `Esc` comes back to the same row and inspected head; a reading that went stale
   while the diff was open is read again on return. `Esc` again returns to the queue row and scope.
+
+## GitHub-named sections, a retargeted base and evidence beside the diff (#127 amendment 2026-10-22)
+
+Extends the selected layout above; no new variant. Its section order, header and footer replace those
+of the first frame (`Revision` is now `Commits`, `Review` and `Merge` are `Conversation`). The #127 amendment asks for evidence and diff
+under GitHub's names (*Conversation · Commits · Checks · Files changed*), and the maintainer's #201
+decision (2026-10-22) makes `1`-`4` switch those sections. In this full-screen view `1`-`4` move
+the cursor to the first row of the section (digits jump panes only from list views). The header
+carries the inspected head, so revision stays the first thing read even though Commits is second.
+
+```
+ Evidence  acme/web#1031  inspected 91ab0c4                              OPEN  read-only
+ ✗ The head changed since you opened this. What you read earlier no longer applies.
+ ✗ The base changed since you opened this (main -> release). The diff and checks are against the new base.
+ Attention
+ > ci_failing      ✗  from checks
+ 1 Conversation
+   decision           APPROVED
+   approvals       ◐  1 approval, 1 given on an earlier head (stale), 0 requesting changes
+   requested of you   via a team (core); GitHub does not say which of your teams matched
+   threads         ◐  1 unresolved of 1
+   mergeable       ✓  MERGEABLE
+   draft              false
+ 2 Commits
+   head               3fa91c2 on release
+   changed         ✗  head moved since you opened this: 91ab0c4 -> 3fa91c2. Read the evidence again
+   base changed    ✗  retargeted since you opened this: main -> release. The diff and checks are now
+   read               4s ago
+ 3 Checks
+   rollup          ✗  FAILURE: 5 passed, 1 failed, 2 pending of 8
+   required        ✗  2 required: 1 passing, 1 failing, 0 pending. A required check that has not
+ 4 Files changed
+   changed            6 files  +142 -31
+   by path            source 3, test 2, docs 1
+   modified           +12 -3  src/forms/Settings.tsx
+ Written by the author (unverified)
+   title              New form lib: settings
+ why: At least one check on the head commit failed. It does not say why; the checks and their logs do.
+ source github.graphql, read 2026-11-09T12:00:00.000Z (4s ago)
+ Observation only. It does not approve, merge or authorize anything. No AI was used.
+ [j/k] scroll  [1-4] section  [r] refresh  [d] diff  [Enter] manage  Esc back to queue
+```
+
+- base: only a retarget (a different base branch) is flagged. The base branch moving forward does not
+  change GitHub's PR diff (it is computed from the merge base), so it is not a reason to re-read;
+- the footer is fitted to the width: at 80 columns `[j/k] scroll` goes first, then `[r] refresh`; the
+  way back, the diff, the sections and `[Enter] manage` (the labelled way into the management PR
+  detail, #201 reconciliation) are never cut.
+
+### Evidence beside the read-only diff, 80 columns
+
+The diff opened with `d` is titled with GitHub's tab name, `Files changed`, and carries what the evidence view read. One line under the diff header, warnings
+first so a narrow terminal cuts facts and never a warning; it uses one of the rows the diff reserves
+for the comment box, which the read-only diff never opens.
+
+```
+ PR #1031 Files changed  read-only                     file 1 of 6       1 / 412
+ evidence  ✗ this diff is 3fa91c2, you inspected 91ab0c4 · ◐ unknown: required checks · ✗ chec…
+```
+
+```
+ PR #1031 Files changed  read-only                     file 1 of 6       1 / 412
+ evidence  ✗ checks 1 failed of 8 · review APPROVED · ◐ 1 stale approval · ◐ 1 unresolved · re…
+```
+
+- order: a diff of another head than the inspected one, a retargeted base, the facts that could not be
+  read, a stale reading (`◐ read 3m ago, stale`), then checks, failing required checks, review
+  decision, stale approvals, unresolved threads and the read age;
+- `?` in this diff lists only what it runs: no merge, approve, request changes, comment, edit, delete,
+  AI review or comments view (one list, `REVIEW_READ_ONLY_BLOCKED` in `src/ui/actions.js`, feeds
+  the handler, the footer and the help). The command palette offers no write here.

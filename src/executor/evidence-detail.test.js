@@ -180,7 +180,7 @@ describe('evidenceRows', () => {
     route({ required: requiredPage([]) })
     const d = await loadEvidenceDetail('acme/web', 7, { now })
     const rows = evidenceRows(d, { now })
-    const facts = rows.filter(r => ['Checks', 'Review', 'Merge', 'Files'].includes(r.section) && r.label !== 'note')
+    const facts = rows.filter(r => ['Checks', 'Conversation', 'Files changed'].includes(r.section) && r.label !== 'note' && !r.file)
     expect(facts.length).toBeGreaterThan(5)
     for (const r of facts) expect(r.source, `${r.section}/${r.label}`).toBeTruthy()
     const firstUntrusted = rows.findIndex(r => r.untrusted)
@@ -230,9 +230,9 @@ describe('row explanations (#175)', () => {
       expect(r.explain, `${r.section}/${r.label}`).toMatch(/\w.{20,}\./)
       expect(r.explain).not.toMatch(VERDICT)
       // Each row has its own entry (or its section's), never the generic fallback.
-      expect(EXPLAINED_KEYS.includes(`${r.section}:${r.label}`) || EXPLAINED_KEYS.includes(r.section), `${r.section}/${r.label}`).toBe(true)
+      expect(EXPLAINED_KEYS.includes(`${r.section}:${r.label}`) || EXPLAINED_KEYS.includes(r.section) || (r.file && EXPLAINED_KEYS.includes('File')), `${r.section}/${r.label}`).toBe(true)
     }
-    expect(rows.find(r => r.label === 'changed' && r.section === 'Revision').explain).toContain('does not mark the new commits as read')
+    expect(rows.find(r => r.label === 'changed' && r.section === 'Commits').explain).toContain('does not mark the new commits as read')
     expect(rows.find(r => r.label === 'ci_workflow_changed').explain).toContain('.github/workflows')
     expect(rows.find(r => r.label === 'lockfile_without_manifest').explain).toMatch(/lockfile/)
   })
@@ -247,5 +247,70 @@ describe('row explanations (#175)', () => {
     route()
     const rows = evidenceRows(await loadEvidenceDetail('acme/web', 7, { now }), { now })
     for (const r of rows.filter(x => x.untrusted)) expect(r.explain).toMatch(/not checked|cannot be verified/)
+  })
+})
+
+describe('GitHub-named sections and a retargeted base (#127)', () => {
+  it('orders the facts like GitHub\'s tabs: Attention, Conversation, Commits, Checks, Files changed, then the author', async () => {
+    const { EVIDENCE_SECTIONS } = await import('./evidence-detail.js')
+    route({ files: filesPage(['src/a.js']) })
+    const rows = evidenceRows(await loadEvidenceDetail('acme/web', 7, { now }), { now })
+    const order = [...new Set(rows.map(r => r.section))]
+    expect(order).toEqual(['Attention', ...EVIDENCE_SECTIONS, 'Written by the author (unverified)'])
+    expect(EVIDENCE_SECTIONS).toEqual(['Conversation', 'Commits', 'Checks', 'Files changed'])
+    expect(rows.filter(r => r.file).map(r => r.section)).toEqual(['Files changed'])
+  })
+
+  it('a base retargeted since the first read is stale, shown as a row with both names, and never re-baselined', async () => {
+    route({ record: { data: { viewer: { login: 'octocat' }, repository: { pullRequest: prNode({ baseRefName: 'release' }) } } } })
+    const d = await loadEvidenceDetail('acme/web', 7, { now, inspectedHead: 'head2aaaa', inspectedBase: 'main' })
+    expect(d.base).toEqual({ state: 'stale', inspected: 'main', current: 'release' })
+    expect(d.head.state).toBe('current')
+    const row = evidenceRows(d, { now }).find(r => r.label === 'base changed')
+    expect(row).toMatchObject({ section: 'Commits', tone: 'bad' })
+    expect(row.value).toContain('main -> release')
+    expect(row.explain).toContain('different branch')
+  })
+
+  it('the first read is its own baseline: current base, no base row', async () => {
+    route()
+    const d = await loadEvidenceDetail('acme/web', 7, { now })
+    expect(d.base).toEqual({ state: 'current', inspected: 'main', current: 'main' })
+    expect(evidenceRows(d, { now }).some(r => r.label === 'base changed')).toBe(false)
+  })
+})
+
+describe('evidenceStrip: evidence beside the read-only diff (#127)', () => {
+  const texts = parts => parts.map(p => p.text)
+  it('puts a diff of another head than the one inspected first, then the facts and the age', async () => {
+    const { evidenceStrip } = await import('./evidence-detail.js')
+    route()
+    const detail = await loadEvidenceDetail('acme/web', 7, { now })
+    const parts = evidenceStrip({ detail, inspectedHead: 'head2aaaa' }, { now: NOW + 4000, diffHead: 'c0ffee1234abcd' })
+    expect(parts[0]).toEqual({ tone: 'bad', text: '✗ this diff is c0ffee1, you inspected head2aa' })
+    expect(texts(parts)).toEqual(expect.arrayContaining(['✗ checks 1 failed of 1', 'review APPROVED', '◐ 1 stale approval', '◐ 1 unresolved', 'read 4s ago']))
+    expect(evidenceStrip({ detail, inspectedHead: 'head2aaaa' }, { now: NOW, diffHead: 'head2aaaa' }).some(p => p.tone === 'bad' && p.text.includes('diff is'))).toBe(false)
+  })
+
+  it('names every fact it could not read and a stale reading, before any fact, never as passing', async () => {
+    const { evidenceStrip } = await import('./evidence-detail.js')
+    route({ record: { data: { viewer: { login: 'octocat' }, repository: { pullRequest: prNode({ commits: null }) } } }, required: new Error('boom') })
+    const detail = await loadEvidenceDetail('acme/web', 7, { now })
+    const parts = texts(evidenceStrip({ detail }, { now: NOW + 5 * 60_000 }))
+    const unknown = parts.find(p => p.startsWith('◐ unknown:'))
+    expect(unknown).toContain('checks')
+    expect(unknown).toContain('required checks')
+    expect(parts).toContain('◐ read 5m ago, stale')
+    expect(parts.indexOf(unknown)).toBeLessThan(parts.findIndex(p => /approval|unresolved/.test(p)))
+    expect(parts.some(p => /checks \d+ passed|no checks reported/.test(p))).toBe(false)
+  })
+
+  it('says a retargeted base and cleans GitHub text', async () => {
+    const { evidenceStrip } = await import('./evidence-detail.js')
+    route({ record: { data: { viewer: { login: 'octocat' }, repository: { pullRequest: prNode({ baseRefName: 'rel\x1b[31mease' }) } } } })
+    const detail = await loadEvidenceDetail('acme/web', 7, { now, inspectedBase: 'main' })
+    const text = texts(evidenceStrip({ detail }, { now: NOW })).join(' ')
+    expect(text).toContain('✗ base changed: main -> rel')
+    expect(text).not.toContain('\x1b')
   })
 })

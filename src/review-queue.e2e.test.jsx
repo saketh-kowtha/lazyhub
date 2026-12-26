@@ -51,7 +51,7 @@ vi.mock('./components/StatusBar.jsx', () => ({ StatusBar: () => null }))
 vi.mock('./features/prs/diff.jsx', async () => {
   const { Text } = await import('ink')
   const { useInput } = await import('./hooks/useSafeInput.js')
-  return { PRDiff: ({ prNumber, onBack, readOnly }) => { useInput((_i, k) => { if (k.escape) onBack() }); return <Text>{`PR DIFF ${prNumber}${readOnly ? ' read-only' : ''}`}</Text> } }
+  return { PRDiff: ({ prNumber, onBack, readOnly, evidence }) => { useInput((_i, k) => { if (k.escape) onBack() }); return <Text>{`PR DIFF ${prNumber}${readOnly ? ' read-only' : ''}${evidence ? ` evidence of ${evidence.inspectedHead}` : ''}`}</Text> } }
 })
 
 vi.mock('./executor.js', async () => {
@@ -176,13 +176,22 @@ describe('review queue in the app (#177)', () => {
   it('evidence -> diff -> Esc returns to the evidence view, then Esc to the queue', async () => {
     const view = await openQueue()
     const { queueRow, repo, number } = await openCursorRow(view)
-    await waitForExpectation(() => expect(view.lastFrame()).toContain('Revision'))
-    // Move to a row further down: the round trip must come back to it.
-    await press([key('j'), key('j')])
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('2 Commits'))
+    // Move to a row further down: the round trip must come back to it (2 = Commits, then head -> inspected -> read).
+    await press([key('2'), key('j'), key('j')])
     const picked = view.lastFrame().split('\n').find(l => / > /.test(l)) || ''
     expect(picked).toMatch(/>\s+read\s+\d+s ago/)
     await press([key('d')])
-    await waitForExpectation(() => expect(view.lastFrame()).toContain(`PR DIFF ${number} read-only`))
+    // The diff is handed the reading it was opened from, so it can show the evidence beside the patch.
+    await waitForExpectation(() => expect(view.lastFrame()).toContain(`PR DIFF ${number} read-only evidence of head2aaaa`))
+    // ? in the read-only diff lists no key the diff refuses (#127): no write verb, no comment, no AI review.
+    await press([key('?')])
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Keyboard Reference'))
+    const help = view.lastFrame()
+    expect(help).toContain('Toggle the file tree')
+    expect(help).not.toMatch(/Approve sel|Merge sel|Request chan|Comment on|Edit your|Delete your|AI code rev|Open the comm/)
+    await press([key('?')])
+    await waitForExpectation(() => expect(view.lastFrame()).not.toContain('Keyboard Reference'))
     await press([ESC])
     await waitForExpectation(() => expect(view.lastFrame()).toContain(`${repo}#${number}`))
     expect(view.lastFrame()).not.toContain('PR DIFF')
@@ -225,8 +234,9 @@ describe('review queue in the app (#177)', () => {
   it('Enter in the evidence view reaches the full PR detail, Esc from there returns to the queue', async () => {
     const view = await openQueue()
     await press([key('j'), key(']'), key(']'), ENTER]) // Start here, then Review, then CI failing
-    await waitForExpectation(() => expect(view.lastFrame()).toContain('Revision'))
-    expect(view.lastFrame()).toContain('PR detail')
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('2 Commits'))
+    // Leaving the read-only review for management is a labelled transition (#201 reconciliation).
+    expect(view.lastFrame()).toMatch(/\[Enter\] manage/)
     await press([ENTER])
     await waitForExpectation(() => expect(view.lastFrame()).toContain('body 409'))
     await press([ESC])
@@ -324,11 +334,11 @@ describe('review queue scope in the app (#177)', () => {
   it('a round trip to the diff keeps the queue record, so the review request is not dropped from the evidence', async () => {
     const view = await openQueue()
     await press([ENTER])
-    await waitForExpectation(() => expect(view.lastFrame()).toContain('Revision'))
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('2 Commits'))
     await press([key('d')])
     await waitForExpectation(() => expect(view.lastFrame()).toMatch(/PR DIFF \d+ read-only/))
     await press([ESC])
-    await waitForExpectation(() => expect(view.lastFrame()).toContain('Revision'))
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('2 Commits'))
     await flush(30)
     for (const call of executor.loadEvidenceDetail.mock.calls) expect(call[2]).toMatchObject({ reviewRequestedOfMe: true })
     expect(executor.loadEvidenceDetail).toHaveBeenCalledTimes(1)

@@ -6,7 +6,8 @@ import { firstActionKey } from '../../../config/actions.js'
 import { sendInput } from '../../../test/input-bus.js'
 import { cleanup, renderWithProviders, waitForExpectation } from '../../../test/test-helpers.jsx'
 import { diffFilesPage, fakeFilePatch } from '../../../test/diff-fixtures.js'
-import { useDiffState } from './state.js'
+import { useDiffState, READ_ONLY_BLOCKED } from './state.js'
+import { contextHelpRows, contextFooterHints, buildActions, filterActions, resolveContext } from '../../../ui/actions.js'
 import { liveScope } from '../../../keyscope.js'
 import { DiffView } from './render.jsx'
 import { buildTreeRows } from './tree.js'
@@ -36,7 +37,7 @@ let currentState
 function DiffSession(props) {
   const state = useDiffState(props)
   useEffect(() => { currentState = state })
-  return <DiffView prNumber={props.prNumber} state={state} />
+  return <DiffView prNumber={props.prNumber} state={state} evidence={props.evidence} />
 }
 
 function mountSession() {
@@ -238,6 +239,7 @@ describe('diff state and render contracts', () => {
     )
     await waitForExpectation(() => expect(currentState?.rows).toHaveLength(7))
     expect(view.lastFrame()).toContain('read-only')
+    expect(view.lastFrame()).toContain('PR #42 Files changed')
     expect(currentState.footerKeys.map(h => h.id)).not.toContain('diff.comment')
     for (const id of ['pr.merge', 'pr.approve', 'pr.request-changes', 'diff.comment', 'diff.ai-review', 'pr.comments']) {
       await sendInput(firstActionKey(id))
@@ -253,6 +255,55 @@ describe('diff state and render contracts', () => {
     // Reading still works.
     await sendInput(firstActionKey('diff.split'))
     await waitForExpectation(() => expect(currentState.splitView).toBe(true))
+  })
+
+  it('read-only: the ? help and the footer list no key the diff refuses, the normal diff keeps them (#127)', () => {
+    const ids = rows => rows.map(r => r.id)
+    const help = ids(contextHelpRows('prs', 'diff', { readOnly: true }))
+    for (const id of READ_ONLY_BLOCKED) expect(help, id).not.toContain(id)
+    expect(help).toEqual(expect.arrayContaining(['diff.split', 'diff.next-file', 'pr.open-browser']))
+    expect(ids(contextFooterHints('prs', 'diff', { readOnly: true })).filter(id => READ_ONLY_BLOCKED.has(id))).toEqual([])
+    // The management diff is unchanged.
+    expect(ids(contextHelpRows('prs', 'diff', {}))).toEqual(expect.arrayContaining(['pr.merge', 'pr.approve', 'diff.comment']))
+  })
+
+  it('the command palette offers no write in the diff context (#127 audit)', () => {
+    const noop = () => {}
+    const offered = filterActions(buildActions({ onNavigate: noop, onTheme: noop, onClose: noop, onQuit: noop, themes: [] }), '', resolveContext('prs', 'diff'), 1000)
+    expect(offered.length).toBeGreaterThan(0)
+    expect(offered.filter(a => a.write).map(a => a.id)).toEqual([])
+  })
+
+  it('read-only from the evidence: the strip says the diff is of another head than the one inspected, and what is unknown', async () => {
+    const fact = (value) => ({ value, source: 's', fetched_at: new Date().toISOString() })
+    const detail = {
+      record: {
+        fetched_at: new Date().toISOString(),
+        facts: {
+          checks: fact('unknown'), required_checks: fact({ required: 1, passing: 0, failing: 1, pending: 0 }),
+          review_decision: fact('APPROVED'), reviews: fact({ approvals: 1, staleApprovals: 0, changesRequested: 0 }),
+          unresolved_threads: fact({ unresolved: 2, total: 2 }), mergeable: fact('MERGEABLE'),
+        },
+      },
+      required_checks: fact({ required: 1, passing: 0, failing: 1, pending: 0 }),
+      head: { state: 'current', inspected: 'b'.repeat(40), current: 'b'.repeat(40) },
+      base: { state: 'current', inspected: 'main', current: 'main' },
+      errors: [],
+    }
+    const evidence = { detail, inspectedHead: 'b'.repeat(40) }
+    const view = renderWithProviders(
+      <DiffSession repo="owner/repo" prNumber={42} onBack={() => {}} onViewComments={() => {}} readOnly evidence={evidence} />,
+    )
+    await waitForExpectation(() => expect(currentState?.rows).toHaveLength(7))
+    const strip = view.lastFrame().split('\n').find(l => l.includes('evidence  ')) || ''
+    expect(strip).toContain('✗ this diff is aaaaaaa, you inspected bbbbbbb')
+    expect(strip).toContain('◐ unknown: checks')
+    expect(strip.indexOf('this diff is')).toBeLessThan(strip.indexOf('unknown'))
+    cleanup()
+    // The management diff never shows it.
+    const plain = renderWithProviders(<DiffSession repo="owner/repo" prNumber={42} onBack={() => {}} onViewComments={() => {}} evidence={evidence} />)
+    await waitForExpectation(() => expect(currentState?.rows).toHaveLength(7))
+    expect(plain.lastFrame()).not.toContain('you inspected')
   })
 })
 

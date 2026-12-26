@@ -895,6 +895,14 @@ export const LEGACY_ACTION_VALUES = {
     scope: ["pr-detail"],
     group: ["action"],
   },
+  "evidence.section": {
+    keys: [["1", "2", "3", "4"]],
+    hint: ["1-4"],
+    label: ["section"],
+    description: ["Jump to an evidence section: 1 Conversation, 2 Commits, 3 Checks, 4 Files changed"],
+    scope: ["evidence"],
+    group: ["nav"],
+  },
   "pr.open-editor": {
     keys: [["E"]],
     hint: ["E"],

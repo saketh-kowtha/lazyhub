@@ -20,5 +20,5 @@ export function PRDiff(props) {
     pending.current = null
     state.jumpTo(state.fileStartIndices[i])
   }, [state.files, state.fileStartIndices]) // eslint-disable-line react-hooks/exhaustive-deps
-  return <DiffView prNumber={props.prNumber} state={state} />
+  return <DiffView prNumber={props.prNumber} state={state} evidence={props.evidence} />
 }

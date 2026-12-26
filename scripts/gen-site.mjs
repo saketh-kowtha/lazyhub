@@ -29,6 +29,7 @@ export const SECTIONS = [
   { scope: 'list', id: 'lists', title: 'Lists', blurb: 'Movement and search in every list.' },
   { scope: 'pr-list', id: 'pr-list', title: 'Pull request list', blurb: '' },
   { scope: 'pr-detail', id: 'pr-detail', title: 'Pull request detail', blurb: 'Includes the read-only evidence, claims, collisions, story and why-red views.' },
+  { scope: 'evidence', id: 'evidence', title: 'Review evidence', blurb: 'Opened with e from a pull request or Enter in the review queue. Read-only: d opens the read-only diff, Esc goes back.' },
   { scope: 'pr-story', id: 'story', title: 'Review story', blurb: 'Opened with s from a pull request.' },
   { scope: 'pr-checks', id: 'checks', title: 'CI checks', blurb: '' },
   { scope: 'diff', id: 'diff', title: 'Diff', blurb: '' },
