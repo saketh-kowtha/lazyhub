@@ -300,7 +300,8 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
         return
       }
       if (id === 'cursor.down') {
-        setTreeCursor(prev => Math.min(treeRows.length - 1, prev + 1))
+        // Never below 0: the tree can be open before the file list arrives.
+        setTreeCursor(prev => Math.max(0, Math.min(treeRows.length - 1, prev + 1)))
         return
       }
       if (id === 'cursor.up') {

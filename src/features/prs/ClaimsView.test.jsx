@@ -45,6 +45,22 @@ describe('ClaimsView', () => {
     expect(getClaimsContext).toHaveBeenCalledWith('o/r', 5, [])
   })
 
+  it('keeps the first claim selected when j is pressed while the files are still being read', async () => {
+    let resolve
+    getClaimsContext.mockReturnValue(new Promise(r => { resolve = r }))
+    const pr = { number: 5, title: 'T', body: 'No breaking changes\nAdds tests' }
+    const view = renderWithProviders(<ClaimsView pr={pr} repo="o/r" onClose={() => {}} />)
+    await waitForExpectation(() => expect(frame(view)).toContain('Reading the changed files'))
+    sendInput('j')
+    await flush(5)
+    resolve(ctx)
+    await waitForExpectation(() => expect(frame(view)).toContain('claims verified'))
+    await flush(20)
+    // No claims yet must not push the cursor before the first claim (no claim selected, no evidence).
+    expect(frame(view)).toMatch(/>\s+\S+\s+CONTRADICTED/i)
+    expect(frame(view)).toContain('src/a.js:1')
+  })
+
   it('opens the diff and the editor, and closes', async () => {
     getClaimsContext.mockResolvedValue(ctx)
     const onClose = vi.fn(); const onOpenDiff = vi.fn()

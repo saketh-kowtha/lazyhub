@@ -93,7 +93,8 @@ export function ClaimsView({ pr, repo, onClose, onOpenDiff }) {
   useInput((input, key) => {
     if (note) setNote(null)
     if (matchesAction('dialog.cancel', input, key)) { onClose(); return }
-    if (matchesAction('cursor.down', input, key)) { setCursor(c => Math.min(claims.length - 1, c + 1)); return }
+    // Never below 0: with no claims yet (still reading) the cursor stays on the first claim.
+    if (matchesAction('cursor.down', input, key)) { setCursor(c => Math.max(0, Math.min(claims.length - 1, c + 1))); return }
     if (matchesAction('cursor.up', input, key)) { setCursor(c => Math.max(0, c - 1)); return }
     if (matchesAction('pr.diff', input, key) && onOpenDiff) { onOpenDiff(pr); return }
     if (matchesAction('diff.ai-review', input, key)) { runAI(); return }

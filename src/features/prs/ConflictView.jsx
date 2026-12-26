@@ -169,7 +169,8 @@ export function ConflictView({ pr, repo, onBack, onResolved }) {
 
     // CONFLICTS phase
     if (matchesAction('cursor.up', input, key)) { setCursor(c => Math.max(0, c - 1)); return }
-    if (matchesAction('cursor.down', input, key)) { setCursor(c => Math.min(files.length - 1, c + 1)); return }
+    // Never below 0: with no conflicted files (yet) the cursor stays on the first file.
+    if (matchesAction('cursor.down', input, key)) { setCursor(c => Math.max(0, Math.min(files.length - 1, c + 1))); return }
 
     const file = files[cursor]
 

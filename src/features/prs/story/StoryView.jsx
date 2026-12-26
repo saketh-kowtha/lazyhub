@@ -63,7 +63,8 @@ export function StoryView({ prNumber, repo, onBack, onOpenFile, initial }) {
     if (id === 'app.back') { onBack(); return }
     if (id === 'story.next') { if (at < steps.length - 1) go(at + 1); return }
     if (id === 'story.prev') { if (at > 0) go(at - 1); return }
-    if (id === 'cursor.down') { setCursor(c => Math.min(files.length - 1, c + 1)); return }
+    // Never below 0: with no files yet (story still building) the cursor stays on the first file.
+    if (id === 'cursor.down') { setCursor(c => Math.max(0, Math.min(files.length - 1, c + 1))); return }
     if (id === 'cursor.up') { setCursor(c => Math.max(0, c - 1)); return }
     if (id === 'cursor.top') { setCursor(0); return }
     if (id === 'cursor.bottom') { setCursor(Math.max(0, files.length - 1)); return }
