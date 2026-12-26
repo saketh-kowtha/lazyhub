@@ -807,6 +807,14 @@ export const LEGACY_ACTION_VALUES = {
     scope: ["queue-list"],
     group: ["action"],
   },
+  "queue.story": {
+    keys: [["S"]],
+    hint: ["S"],
+    label: ["story"],
+    description: ["Review story of the selected pull request: a guided walkthrough of the diff"],
+    scope: ["queue-list"],
+    group: ["action"],
+  },
   "queue.next-group": {
     keys: [["]"]],
     hint: ["]/["],
@@ -852,7 +860,7 @@ export const LEGACY_ACTION_VALUES = {
     hint: ["f"],
     label: ["why red"],
     description: ["Why is CI red? Failing check, log excerpt and the PR lines that likely caused it"],
-    scope: ["pr-detail,pr-checks"],
+    scope: ["pr-detail,pr-checks,queue-list", "pr-detail,pr-checks"],
     group: ["action"],
   },
   "pr.conflicts": {
@@ -884,7 +892,7 @@ export const LEGACY_ACTION_VALUES = {
     hint: ["K"],
     label: ["collisions"],
     description: ["Show open PRs that overlap this one and a suggested merge order"],
-    scope: ["pr-detail"],
+    scope: ["pr-detail,queue-list", "pr-detail"],
     group: ["action"],
   },
   "pr.comments": {

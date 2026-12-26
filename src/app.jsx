@@ -103,9 +103,13 @@ export function App({ repo, onSwitchRepo }) {
   // GHUI_ISSUE — `lazyhub owner/repo#N` resolved to an issue (#315)
   const _initIssueNum = !_initPRNum && process.env.GHUI_ISSUE ? parseInt(process.env.GHUI_ISSUE, 10) : null
 
+  // [app].default_pane = "queue" (#177): plain `lazyhub` opens the review queue. A reference, --repo
+  // or an in-app repository switch names a repository, so those keep opening its pane.
+  const _startQueue = _config.startView === 'queue' && !['flag', 'reference', 'switch'].includes(process.env.GHUI_REPO_SOURCE)
+
   const [pane, setPane]             = useState(_initPRNum ? 'prs' : _initIssueNum ? 'issues' : _config.defaultPane)
   const [view, setView]             = useState(
-    _initPRNum && _validViews.includes(_initView) ? _initView : _initIssueNum ? 'detail' : 'list'
+    _initPRNum && _validViews.includes(_initView) ? _initView : _initIssueNum ? 'detail' : _startQueue ? 'queue' : 'list'
   )
   const [selectedItem, setSelectedItem] = useState(
     _initPRNum && !isNaN(_initPRNum) ? { number: _initPRNum }
@@ -312,7 +316,8 @@ export function App({ repo, onSwitchRepo }) {
       if (view === 'queue')      { setView('list'); return }
       if (view === 'comments')   { setView('diff'); return }
       if (view === 'conflict')   { setView('detail'); return }
-      if (view === 'story')      { setStoryNav(null); setView('detail'); return }
+      // Review story opened from a queue row goes back to the queue; from PR detail, to the detail.
+      if (view === 'story')      { setStoryNav(null); if (selectedItem?._queueEntry === 'story') setSelectedItem(null); setView(selectedItem?._queueEntry === 'story' ? 'queue' : 'detail'); return }
       if (view === 'diff' && storyNav?.active) { setView('story'); return }
       if (view === 'diff')       { setView(selectedItem?._fromEvidence ? 'evidence' : selectedItem?._fromList ? 'list' : 'detail'); return }
       if (view === 'evidence')   { setSelectedItem(null); setView(selectedItem?._fromQueue ? 'queue' : 'list'); return }
@@ -430,7 +435,7 @@ export function App({ repo, onSwitchRepo }) {
   const goBack         = useCallback(() => {
     if (view === 'comments') { setView('diff'); return }
     if (view === 'conflict') { setView('detail'); return }
-    if (view === 'story')    { setStoryNav(null); setView('detail'); return }
+    if (view === 'story')    { setStoryNav(null); if (selectedItem?._queueEntry === 'story') setSelectedItem(null); setView(selectedItem?._queueEntry === 'story' ? 'queue' : 'detail'); return }
     if (view === 'diff' && storyNav?.active) { setView('story'); return }
     if (view === 'diff')     { setView(selectedItem?._fromEvidence ? 'evidence' : selectedItem?._fromList ? 'list' : 'detail'); return }
     // A PR opened from the review queue returns to the queue, which remembers its group and row (#177).
@@ -439,14 +444,17 @@ export function App({ repo, onSwitchRepo }) {
   }, [view, selectedItem, storyNav])
   // The queue hands over the focused row's evidence record; Enter opens the read-only evidence view
   // (#127). Esc there returns to the queue, which restores group and row by PR identity (#177).
-  const goToQueueItem = useCallback((evidence) => {
+  // The row keys open Review Story, why-red or Collisions the same way (`view`, #177); those are
+  // read-only too, and Esc from them returns to the queue (`_queueEntry`).
+  const goToQueueItem = useCallback((evidence, target = 'evidence') => {
     setSelectedItem({
       number: evidence.identity.number, title: evidence.untrusted?.title, _kind: 'prs', _repo: evidence.identity.repo,
       baseRefName: evidence.context?.base?.value === 'unknown' ? undefined : evidence.context?.base?.value,
-      _fromQueue: true, _evidence: evidence,
+      _fromQueue: true, _evidence: evidence, _queueEntry: target === 'evidence' ? undefined : target,
     })
-    setView('evidence')
+    setView(target)
   }, [])
+
   // Evidence -> full PR detail keeps the queue as the place Esc ends up (existing _fromQueue chain).
   const goToEvidenceDetail = useCallback(() => setView('detail'), [])
   const returnFromEvidence = useCallback((target) => {

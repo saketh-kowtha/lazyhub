@@ -113,6 +113,10 @@ review queue) consumes `loadEvidenceDetail`; the review queue (#177) consumes `f
   `unreadable[{part, reason}]`, a withheld PR is counted under `truncation.<group>`
   (`has_more: true`, `unreadable`, `unavailable`), and the queue result has `partial[{where, reason}]`.
   None of these keys is present on a complete read.
+- `facts.reviews.value` is `{approvals, staleApprovals, changesRequested, mine, mine_commit, truncated}`:
+  `mine` is the signed-in account's latest approve or request-changes review state (`NONE` without one)
+  and `mine_commit` the commit it was given on (`null` without one, `"unknown"` when GitHub returned no
+  commit or the review list was cut before it; additive, version unchanged, #177).
 - `attention[]` is `{code, fact, value, source}`, deterministic and ordered, no scores.
   `group` precedence: needs_my_review, ci_failing, changes_requested, unknown, waiting/ready;
   `ready` needs approval, passing or absent checks and a known-mergeable PR.

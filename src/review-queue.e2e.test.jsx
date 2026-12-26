@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Text } from 'ink'
 import { sendInput } from './test/input-bus.js'
 import { App } from './app.jsx'
+import { APP_CONFIG } from './app-keys.js'
 import { useGh } from './hooks/useGh.js'
 import * as executor from './executor.js'
 import { disarmPrefix } from './config/keymap.js'
@@ -52,6 +53,34 @@ vi.mock('./features/prs/diff.jsx', async () => {
   const { Text } = await import('ink')
   const { useInput } = await import('./hooks/useSafeInput.js')
   return { PRDiff: ({ prNumber, onBack, readOnly, evidence }) => { useInput((_i, k) => { if (k.escape) onBack() }); return <Text>{`PR DIFF ${prNumber}${readOnly ? ' read-only' : ''}${evidence ? ` evidence of ${evidence.inspectedHead}` : ''}`}</Text> } }
+})
+
+// The row views (#177) are stood in for: each says which PR it shows and returns on Esc.
+vi.mock('./features/prs/story/StoryView.jsx', async () => {
+  const { Text } = await import('ink')
+  const { useInput } = await import('./hooks/useSafeInput.js')
+  const { useKeyScope } = await import('./keyscope.js')
+  return { StoryView: ({ prNumber, repo, onBack, onOpenFile }) => {
+    useKeyScope('view')
+    useInput((i, k) => { if (k.escape) onBack(); else if (k.return) onOpenFile('src/a.js', { step: 0 }) })
+    return <Text>{`STORY ${repo}#${prNumber}`}</Text>
+  } }
+})
+vi.mock('./features/prs/collisions/view.jsx', async () => {
+  const { Text } = await import('ink')
+  const { useInput } = await import('./hooks/useSafeInput.js')
+  const { useKeyScope } = await import('./keyscope.js')
+  return { CollisionRadar: ({ prNumber, repo, onClose }) => { useKeyScope('dialog'); useInput((_i, k) => { if (k.escape) onClose() }); return <Text>{`COLLISIONS ${repo}#${prNumber}`}</Text> } }
+})
+vi.mock('./features/prs/WhyRed.jsx', async () => {
+  const { Text } = await import('ink')
+  const { useInput } = await import('./hooks/useSafeInput.js')
+  const { useKeyScope } = await import('./keyscope.js')
+  return { WhyRed: ({ prNumber, repo, checks, baseBranch, onClose, onOpenDiff }) => {
+    useKeyScope('dialog')
+    useInput((_i, k) => { if (k.escape) onClose() })
+    return <Text>{`WHY RED ${repo}#${prNumber} base ${baseBranch} checks ${checks.length}${onOpenDiff ? ' with diff' : ''}`}</Text>
+  } }
 })
 
 vi.mock('./executor.js', async () => {
@@ -273,6 +302,43 @@ describe('review queue in the app (#177)', () => {
     expect(executor.fetchReviewQueueEvidence).toHaveBeenCalledTimes(1)
   })
 
+  it('S, K and f open the story, collisions and why-red of the row; Esc returns with filter, group and row kept (#177)', async () => {
+    useGh.mockImplementation((fn, deps = []) => {
+      if (fn === executor.getPRChecks) return ghResult([{ name: 'test', conclusion: 'FAILURE' }, { name: 'lint', conclusion: 'SUCCESS' }])
+      if (fn === executor.listPRs || fn === executor.listIssues) return ghResult([])
+      if (fn === executor.getPR) return ghResult(detailPR(deps[1]))
+      return ghResult(null)
+    })
+    const view = await openQueue()
+    await press([key('/'), ...'shard'.split('').map(ch => key(ch)), ENTER])
+    expect(rowLine(view, 'Shard the worker queue')).toContain('▶')
+    for (const [k, shown] of [['S', 'STORY acme/platform#409'], ['K', 'COLLISIONS acme/platform#409'], ['f', 'WHY RED acme/platform#409 base main checks 2']]) {
+      await press([key(k)])
+      await waitForExpectation(() => expect(view.lastFrame()).toContain(shown))
+      // From the queue, why-red offers no diff key: the queue is a read-only review context.
+      expect(view.lastFrame()).not.toContain('with diff')
+      await press([ESC])
+      await waitForExpectation(() => expect(view.lastFrame()).toContain('Review queue'))
+      expect(rowLine(view, 'Shard the worker queue')).toContain('▶')
+      expect(view.lastFrame()).toContain('find "shard": 1 of 7 loaded match')
+    }
+    expect(useGh).not.toHaveBeenCalledWith(executor.getPR, expect.anything())
+    expect(executor.fetchReviewQueueEvidence).toHaveBeenCalledTimes(1)
+  })
+
+  it('the story opened from a row opens the read-only diff, and Esc walks back diff -> story -> queue', async () => {
+    const view = await openQueue()
+    await press([key('S')])
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('STORY acme/platform#412'))
+    await press([ENTER])
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('PR DIFF 412 read-only'))
+    await press([ESC])
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('STORY acme/platform#412'))
+    await press([ESC])
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Review queue'))
+    expect(rowLine(view, 'Retry in webhook sender')).toContain('▶')
+  })
+
   it('the footer and ? help list the queue keys, g q, and no write verb', async () => {
     const view = await openQueue()
     const footer = view.lastFrame()
@@ -286,6 +352,11 @@ describe('review queue in the app (#177)', () => {
     expect(help).toContain('Next status')
     expect(help).toContain('Open the selected')
     expect(help).toContain('Load the next page')
+    // The row views (#177): story and collisions always, why-red only for a red row.
+    expect(help).toMatch(/S\s+Review story of the/)
+    expect(help).toMatch(/K\s+Show open PRs that/)
+    // The cursor row's CI is green, so f (why red) is not offered.
+    expect(help).not.toMatch(/\bf\s+Why is CI red/)
     expect(help).toContain('Keyboard Reference — Queue view')
     expect(help).not.toContain('Approve')
     expect(help).not.toContain('Merge')
@@ -382,5 +453,42 @@ describe('review queue scope in the app (#177)', () => {
     await waitForExpectation(() => expect(view.lastFrame()).toContain('Review queue'))
     expect(view.lastFrame()).toContain('scope: account')
     expect(executor.fetchReviewQueueEvidence).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('[app].default_pane = "queue": the queue is the start view (#177)', () => {
+  const saved = { source: process.env.GHUI_REPO_SOURCE, startView: APP_CONFIG.startView }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    APP_CONFIG.startView = 'queue'
+    executor.fetchReviewQueueEvidence.mockResolvedValue({ ...queueResult(sampleItems()), fetched_at: new Date().toISOString() })
+    useGh.mockImplementation(() => ghResult([]))
+  })
+  afterEach(() => {
+    APP_CONFIG.startView = saved.startView
+    if (saved.source === undefined) delete process.env.GHUI_REPO_SOURCE; else process.env.GHUI_REPO_SOURCE = saved.source
+    disarmPrefix(); resetTabSelection(); resetQueueMemory(); resetQueueSelection(); cleanup()
+  })
+
+  it('plain lazyhub opens the queue, its first frame already says it is loading, and q goes to Focus', async () => {
+    delete process.env.GHUI_REPO_SOURCE
+    const view = renderWithProviders(<App repo="owner/repo" />)
+    expect(view.lastFrame()).toContain('Loading the review queue')
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Retry in webhook sender'))
+    await flush(30)
+    await press([key('q')])
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Review requested'))
+    expect(view.lastFrame()).not.toContain('Review queue')
+  })
+
+  it('--repo, a reference or a repository switch keeps opening the pane', async () => {
+    for (const source of ['flag', 'reference', 'switch']) {
+      process.env.GHUI_REPO_SOURCE = source
+      const view = renderWithProviders(<App repo="owner/repo" />)
+      await waitForExpectation(() => expect(view.lastFrame()).toContain('Review requested'))
+      expect(view.lastFrame()).not.toContain('Review queue')
+      cleanup()
+    }
+    expect(executor.fetchReviewQueueEvidence).not.toHaveBeenCalled()
   })
 })

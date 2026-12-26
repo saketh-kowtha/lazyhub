@@ -38,7 +38,7 @@ export const READ_ONLY_BLOCKED = REVIEW_READ_ONLY_BLOCKED
  * @param {string} props.repo
  * @param {Function} props.onBack
  * @param {Function} props.onViewComments
- * @param {boolean} [props.readOnly] opened from the review evidence (#127): no write, no AI and no
+ * @param {boolean} [props.readOnly] opened from the review evidence (#127) or a review queue row's story (#177): no write, no AI and no
  *   route to a writing view is reachable; the footer offers only what works
  */
 export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly = false }) {
@@ -434,7 +434,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     // Review context (#127): a write, an AI call or the conversation view (which can reply) is
     // not reachable from here; the key is consumed and says where management lives.
     if (readOnly && READ_ONLY_BLOCKED.has(id)) {
-      flash('Read-only review diff: Esc back to the evidence, Enter there opens the PR detail to act', 3000)
+      flash('Read-only review diff: approve, merge and comment from the PR detail (Enter in the review evidence)', 3000)
       return
     }
 

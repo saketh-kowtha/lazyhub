@@ -78,3 +78,22 @@ describe('PR scope key', () => {
     expect(md).not.toContain('defaults.pr_scope')
   })
 })
+
+describe('[app].default_pane = "queue" (#177)', () => {
+  it('starts on the review queue over Focus; the default stays Focus', () => {
+    expect(legacyFromToml(withUser({}))).toMatchObject({ defaultPane: 'focus', startView: 'list' })
+    expect(legacyFromToml(withUser({ app: { default_pane: 'queue' } }))).toMatchObject({ defaultPane: 'focus', startView: 'queue' })
+  })
+
+  it('without Focus the queue sits over the first active pane', () => {
+    expect(legacyFromToml(withUser({ app: { default_pane: 'queue', active_panes: ['issues', 'prs'] } })))
+      .toMatchObject({ defaultPane: 'issues', startView: 'queue' })
+  })
+
+  it('is validated: an empty value is dropped with a warning, "queue" is kept', () => {
+    expect(validateConfig({ app: { default_pane: 'queue' } }).warnings).toEqual([])
+    const { config, warnings } = validateConfig({ app: { default_pane: ' ' } })
+    expect(config.app?.default_pane).toBeUndefined()
+    expect(warnings.join('\n')).toContain('default_pane')
+  })
+})

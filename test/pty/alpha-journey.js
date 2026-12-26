@@ -9,6 +9,8 @@
 //   ascii        LANG=C at 120x30: the whole journey is ASCII; NO_COLOR is set in every flow, so no colour codes at all
 //   empty/auth/rate   the queue's empty state and its two day-one failures, each with the cause
 //   hostile      GitHub text full of OSC 52 / OSC 8 / CSI / BEL / ESC reaches the terminal as none of them
+//   start queue  [app].default_pane = "queue": plain lazyhub opens the queue; K / S / f on a row open collisions,
+//                the story and why-red, Esc returns with the row kept; the blocking signal is on the sig line (#177)
 //
 // Waits are on screen text. No key is written before the app has put the terminal in raw mode: in cooked mode the
 // kernel echoes it into whatever frame is being written (waitForRawMode). The only fixed pause is the short gap between the keys of a chord or burst, which
@@ -44,7 +46,7 @@ async function waitUntil(check, label, timeoutMs = 10000) {
 }
 
 /** Start lazyhub inside a throwaway repository whose origin is acme/platform, with the alpha fixture gh. */
-function start({ cols = 100, rows = 30, env = {}, saved = true } = {}) {
+function start({ cols = 100, rows = 30, env = {}, saved = true, config = '' } = {}) {
   const temp = mkdtempSync(join(tmpdir(), 'lazyhub-pty-alpha-'))
   const bin = join(temp, 'bin')
   mkdirSync(bin, { recursive: true })
@@ -57,9 +59,9 @@ function start({ cols = 100, rows = 30, env = {}, saved = true } = {}) {
   }
   const cwd = makeRepo(join(temp, 'work', 'platform'), { origin: 'https://github.com/acme/platform.git' })
   // A return launch has a saved repository (#290) and goes straight to Focus; a first launch shows the picker.
-  if (saved) {
+  if (saved || config) {
     mkdirSync(join(temp, '.config', 'lazyhub'), { recursive: true })
-    writeFileSync(join(temp, '.config', 'lazyhub', 'lazyhub.toml'), '[defaults]\nrepo = "acme/platform"\n')
+    writeFileSync(join(temp, '.config', 'lazyhub', 'lazyhub.toml'), `${saved ? '[defaults]\nrepo = "acme/platform"\n' : ''}${config}`)
   }
   const ghLog = join(temp, 'gh.log')
   writeFileSync(ghLog, '')
@@ -86,8 +88,8 @@ function start({ cols = 100, rows = 30, env = {}, saved = true } = {}) {
    * Ink attaches its key handler after the first paint and drops keys sent before that, leaving no output
    * to wait on. `?` toggles the help overlay: re-send it until the overlay shows, then close it.
    */
-  s.ready = async () => {
-    await s.waitFor(/Focus|Review requested/, 'the Focus screen')
+  s.ready = async (first = /Focus|Review requested/) => {
+    await s.waitFor(first, 'the first screen')
     await waitForRawMode(s.term, 'raw mode before the first key (a key echoed into the first frame widens it)')
     for (let attempt = 0; ; attempt += 1) {
       s.write('?')
@@ -418,6 +420,46 @@ async function runHostile() {
   }
 }
 
+async function runStartQueue() {
+  const s = start({ config: '[app]\ndefault_pane = "queue"\n' })
+  try {
+    await s.ready(/Review queue/)
+    assert.doesNotMatch(s.text(), /Review requested/, 'start queue: plain lazyhub opens the queue, not Focus')
+    await s.waitFor(/platform#412/, 'start queue: the queue rows')
+    await s.waitFor(cursorOn('platform#412'), 'start queue: the cursor on the first row')
+    // #412 asks for octocat's review by name: the sig line cites the blocking signal (#177).
+    await s.waitFor(/sig\s.*blocking @alice/, 'start queue: the blocking signal on the sig line')
+    // #412's CI is green: f says why-red has nothing to explain and stays in the queue.
+    s.write('f')
+    await s.waitFor(/CI is not red on acme\/platform#412/, 'start queue: f on a green row explains why nothing opens')
+    s.write('j')
+    await s.waitFor(cursorOn('platform#409'), 'start queue: cursor on the red row')
+    const row = () => s.text().split('\n').find(l => l.includes('platform#409')) || ''
+    const views = [
+      ['K', /Collisions for #409/, 'collisions'],
+      ['S', /story for #409|story #409|Could not load the changed files|no changed files/, 'story'],
+      ['f', /Why is CI red\? #409/, 'why-red'],
+    ]
+    for (const [k, shown, name] of views) {
+      s.write(k)
+      await s.waitFor(shown, `start queue: ${k} opens the ${name} of the cursor row`)
+      await s.gone(/Review queue/, `start queue: the ${name} view replaces the queue`)
+      s.write('\x1b')
+      await s.waitFor(/Review queue/, `start queue: Esc from the ${name} returns to the queue`)
+      await s.waitFor(cursorOn('platform#409'), `start queue: the row is kept after the ${name}`)
+      await waitUntil(() => (/checks failing/.test(row()) ? true : row()), `start queue: the row is fully drawn after the ${name}`)
+    }
+    // q from a queue opened at startup goes to Focus.
+    s.write('q')
+    await s.gone(/Review queue/, 'start queue: q leaves the queue')
+    await s.waitFor(/Focus|Review requested/, 'start queue: q lands on Focus')
+    assert.deepEqual(s.ghCalls().filter(mutating), [], 'start queue: no GitHub write')
+    await s.quit()
+  } finally {
+    await s.close()
+  }
+}
+
 const started = Date.now()
 const timed = async (name, run) => {
   const at = Date.now()
@@ -432,4 +474,5 @@ await timed('empty queue', () => runQueueState({ name: 'empty queue', env: { LAZ
 await timed('auth failure', () => runQueueState({ name: 'auth failure', env: { LAZYHUB_ALPHA_QUEUE: 'auth' }, expected: /not signed in/i, forbidden: /platform#412/ }))
 await timed('rate limit', () => runQueueState({ name: 'rate limit', env: { LAZYHUB_ALPHA_QUEUE: 'rate' }, expected: /rate limit/i, forbidden: /platform#412/ }))
 await timed('display safety', runHostile)
+await timed('start on the queue', runStartQueue)
 process.stdout.write(`PTY Alpha journey passed in ${Math.round((Date.now() - started) / 1000)}s\n`)

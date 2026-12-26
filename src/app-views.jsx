@@ -26,6 +26,8 @@ import { NotificationList } from './features/notifications/index.jsx'
 import { CustomPane } from './components/CustomPane.jsx'
 import { TabView } from './features/tabs/view.jsx'
 import { ReviewQueue } from './features/queue/view.jsx'
+import { QueueWhyRed } from './features/queue/row-views.jsx'
+import { CollisionRadar } from './features/prs/collisions/view.jsx'
 import { ErrorBoundary } from './components/ErrorBoundary.jsx'
 import { AIAssistant } from './components/AIAssistant.jsx'
 import { CommandPalette } from './components/CommandPalette.jsx'
@@ -53,11 +55,14 @@ const itemRef = (ctx) => {
 export function identifyBaseLayer(ctx) {
   const { view, selectedItem, pane, actionsRepo, actionsBranch } = ctx
   const ref = itemRef(ctx)
-  if (selectedItem && ['evidence', 'conflict', 'diff', 'story', 'comments'].includes(view)) return { id: `${view}:${ref}`, base: false }
+  if (selectedItem && ['evidence', 'conflict', 'diff', 'story', 'comments', 'why-red', 'collisions'].includes(view)) return { id: `${view}:${ref}`, base: false }
   if (view === 'logs' || view === 'queue' || view === 'settings') return { id: view, base: false }
   if (view === 'detail' && selectedItem) return { id: `detail:${selectedItem._kind || pane}:${ref}`, base: false }
   return { id: pane === 'actions' ? `list:actions:${actionsRepo || ''}:${actionsBranch || ''}` : `list:${pane}`, base: true }
 }
+
+/** The diff is read-only when reached from the review evidence or a review queue row (#127, #177). */
+const readOnlyDiff = (item) => Boolean(item?._fromEvidence || item?._queueEntry)
 
 // Map dialog names (emitted by list panes) to footer hint sets
 const DIALOG_HINT_MAP = {
@@ -197,7 +202,7 @@ function buildOverlay(ctx) {
         status={statusFor()}
         footer={[{ key: '? / Esc / Enter', label: 'close help' }]}>
         <Box flexDirection="column" flexGrow={1} overflow="hidden" justifyContent="center" alignItems="center">
-          <HelpOverlay pane={view === 'detail' && selectedItem?._kind ? selectedItem._kind : pane} view={view} actionCtx={view === 'diff' && selectedItem?._fromEvidence ? { ...paneState.actionCtx, readOnly: true } : paneState.actionCtx} onClose={() => setShowHelp(false)}
+          <HelpOverlay pane={view === 'detail' && selectedItem?._kind ? selectedItem._kind : pane} view={view} actionCtx={view === 'diff' && readOnlyDiff(selectedItem) ? { ...paneState.actionCtx, readOnly: true } : paneState.actionCtx} onClose={() => setShowHelp(false)}
             availableWidth={columns - (showSidebar ? sidebarWidth : 0)} availableHeight={rows - (compactFooter ? 1 : 3)} />
         </Box>
       </Shell>
@@ -271,7 +276,7 @@ function buildBaseLayer(ctx, onPaneState) {
             repo={itemRepo}
             onBack={goBack}
             onViewComments={goToComments}
-            readOnly={Boolean(selectedItem._fromEvidence)}
+            readOnly={readOnlyDiff(selectedItem)}
             evidence={selectedItem._fromEvidence ? selectedItem._evidenceSnapshot : undefined}
             initialFile={storyNav?.active ? storyNav.file : undefined}
           />
@@ -294,6 +299,21 @@ function buildBaseLayer(ctx, onPaneState) {
         <ErrorBoundary>
           <StoryView prNumber={selectedItem.number} repo={itemRepo} onBack={goBack}
             onOpenFile={openStoryFile} initial={storyNav?.pos} />
+        </ErrorBoundary>
+      </Shell>
+    )
+  }
+
+  // Opened from a review queue row (#177): read-only, Esc returns to the queue.
+  if ((view === 'why-red' || view === 'collisions') && selectedItem) {
+    const back = () => returnFromEvidence({ view: 'queue' })
+    return (
+      <Shell {...frame} bodyProps={{ flexDirection: 'column', overflow: 'hidden' }}
+        status={statusFor({ repo: itemRepo, count: undefined })}>
+        <ErrorBoundary>
+          {view === 'why-red'
+            ? <QueueWhyRed repo={itemRepo} prNumber={selectedItem.number} baseBranch={selectedItem.baseRefName} onClose={back} />
+            : <CollisionRadar repo={itemRepo} prNumber={selectedItem.number} onClose={back} />}
         </ErrorBoundary>
       </Shell>
     )
@@ -336,10 +356,10 @@ function buildBaseLayer(ctx, onPaneState) {
     return (
       <Shell {...frame} sidebar={sidebarFor(toList)}
         status={statusFor({ pane: 'queue', repo: null, count: undefined, scopeIndicator: null, hideAge: true })}
-        footer={contextFooterHints(pane, 'queue', {}, _config.toml)}>
+        footer={contextFooterHints(pane, 'queue', paneState.actionCtx, _config.toml)}>
         <ErrorBoundary>
-          {/* goToQueueItem is the only place that decides what Enter opens (the evidence view, #127). */}
-          <ReviewQueue onOpen={goToQueueItem} innerWidth={columns - (showSidebar ? sidebarWidth : 0) - 2} listHeight={listHeight} />
+          {/* goToQueueItem is the only place that decides what a row opens (the evidence view, #127; story, why-red, collisions, #177). */}
+          <ReviewQueue onOpen={goToQueueItem} onOpenRow={goToQueueItem} onPaneState={onPaneState} innerWidth={columns - (showSidebar ? sidebarWidth : 0) - 2} listHeight={listHeight} />
         </ErrorBoundary>
       </Shell>
     )

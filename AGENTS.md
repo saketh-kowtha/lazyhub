@@ -206,7 +206,9 @@ log: `docs/bugs/` and, up to B-91, `docs/ARCHITECTURE.md` §21). Check each one 
     introduce JSON config as current behavior.
 15. **Default shell assumption:** app starts on `focus`; active panes are
     `focus, prs, issues, branches, actions, notifications` unless a spec
-    explicitly overrides them.
+    explicitly overrides them. `[app].default_pane = "queue"` is an opt-in
+    that starts plain `lazyhub` on the review queue (#177); the default stays
+    `focus`.
 16. **Default agent capability is read-only.** Unknown clients and fresh config
     never receive write, approval, review, merge, or comment authority.
 17. **No ungoverned write fallback.** Gateway, policy, request-store, audit, or

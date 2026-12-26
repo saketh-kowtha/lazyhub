@@ -116,9 +116,15 @@ export function legacyFromToml(toml) {
   const diff = toml.diff || DEFAULT_CONFIG.diff
   const editor = toml.editor || DEFAULT_CONFIG.editor
 
+  // default_pane = "queue" (#177): start on the review queue, over the home pane (Focus when active).
+  // A pane that is itself called "queue" wins: it is a pane id like any other.
+  const startQueue = toml.app?.default_pane === 'queue' && !panes.includes('queue')
+  const homePane = panes.includes('focus') ? 'focus' : panes[0]
+
   return {
     panes,
-    defaultPane: panes.includes(toml.app?.default_pane) ? toml.app.default_pane : panes[0],
+    defaultPane: startQueue ? homePane : panes.includes(toml.app?.default_pane) ? toml.app.default_pane : panes[0],
+    startView: startQueue ? 'queue' : 'list',
     theme: { name: toml.theme?.name || DEFAULT_CONFIG.theme.name, overrides: toml.theme?.overrides || {} },
     mouse: toml.app?.mouse === true,
     aiReviewEnabled: toml.app?.ai_review_enabled !== false,
