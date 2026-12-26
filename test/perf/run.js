@@ -20,13 +20,14 @@
 //
 // Run: npm run build && npm run test:perf
 import assert from 'assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'fs'
 import { execFileSync } from 'child_process'
 import { tmpdir } from 'os'
 import { delimiter, dirname, join } from 'path'
 import pty from 'node-pty'
 import { nodePtyProblem, skipOrFail, TerminalScreen } from '../pty/fixtures.js'
 import { installShim } from '../support/gh-shim/shim.mjs'
+import { removeTempDir } from './vitals-lib.js'
 import { SEARCH_CAP, SIZES } from '../support/gh-shim/perf.mjs'
 
 const ROOT = new URL('../..', import.meta.url).pathname
@@ -304,7 +305,7 @@ try {
 } finally {
   stop()
   try { term?.kill() } catch { /* already exited */ }
-  rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  await removeTempDir(temp)
 }
 
 if (failures.length) {

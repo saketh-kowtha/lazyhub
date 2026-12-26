@@ -203,7 +203,7 @@ try {
   await sleep(1000)
   addIdle('covered', await idleWindow(session))
 } finally {
-  session.stop()
+  await session.stop()
 }
 
 // IDLE-WAKEUPS:idle (#620): a session with a 3 s idle period sits on the issue detail (a polling view).
@@ -225,7 +225,7 @@ try {
   const resumed = idleSession.calls().filter(c => c.t >= since).length
   add('IDLE-RESUME', resumed, 'gh calls', '>=1 (overdue poll runs on the first key)', resumed >= 1)
 } finally {
-  idleSession.stop()
+  await idleSession.stop()
 }
 
 const json = process.argv.includes('--json')

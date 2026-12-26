@@ -17,6 +17,23 @@ export const DELAY_MS = 300
 
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
+/**
+ * Remove a temp home the TUI ran in. Fake gh calls still sleeping on LAZYHUB_GH_DELAY_MS outlive the
+ * killed TUI and append to its gh log afterwards, so a removal can race them (ENOTEMPTY): keep
+ * retrying until a deadline instead of a fixed number of times.
+ * @param {string} dir
+ * @param {number} [deadlineMs]
+ */
+export async function removeTempDir(dir, deadlineMs = 15_000) {
+  const until = Date.now() + deadlineMs
+  for (;;) {
+    try { rmSync(dir, { recursive: true, force: true }); return } catch (error) {
+      if (Date.now() > until) throw error
+      await sleep(200)
+    }
+  }
+}
+
 /** The fake-gh call log (perf shim: one `{t, args}` JSON line per call, `t` = Date.now()). */
 export function readGhLog(file) {
   if (!existsSync(file)) return []
@@ -147,9 +164,12 @@ export class VitalsSession {
     }
   }
 
-  stop() {
-    try { this.term?.kill() } catch { /* already exited */ }
-    // The killed TUI can still be flushing files (compile cache, logs) into its temp home; retry the removal.
-    rmSync(this.temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  /** Kill the TUI, wait (bounded) for it to exit, then remove its temp home. */
+  async stop() {
+    const term = this.term
+    const exited = new Promise(resolve => { if (term) term.onExit(() => resolve(undefined)); else resolve(undefined) })
+    try { term?.kill() } catch { /* already exited */ }
+    await Promise.race([exited, sleep(5000)])
+    await removeTempDir(this.temp)
   }
 }
