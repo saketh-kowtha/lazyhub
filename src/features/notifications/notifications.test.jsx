@@ -13,7 +13,9 @@ vi.mock('ink', async () => {
 vi.mock('../../hooks/useGh.js', () => ({ useGh: vi.fn() }))
 vi.mock('../../executor.js', async () => ({ ...await vi.importActual('../../executor.js'), markNotificationRead: vi.fn(() => Promise.resolve()) }))
 
-afterEach(() => { cleanup(); vi.restoreAllMocks() })
+// Vitest 4: restoreAllMocks no longer resets vi.fn() module mocks, so reset them too (opening a
+// notification marks it read quietly, which would otherwise leak a call into the next test).
+afterEach(() => { cleanup(); vi.resetAllMocks(); vi.restoreAllMocks() })
 
 describe('notification list failures', () => {
   it('shows the failure and a retry hint instead of "No notifications" when the fetch fails', async () => {

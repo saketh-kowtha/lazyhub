@@ -26,7 +26,7 @@ export default defineConfig({
       reporter: ['text', 'json-summary', 'json', 'html'],
       reportsDirectory: 'coverage',
       reportOnFailure: true,
-      all: true,
+      // Vitest 4 dropped `coverage.all`: a set `include` is what now reports files no test loads.
       include: ['src/**/*.{js,jsx}'],
       exclude: [
         'src/**/*.{test,spec}.{js,jsx}',
@@ -39,6 +39,8 @@ export default defineConfig({
       // #283: src/cli/** and src/daemon/server.js are measured (no blanket exclusions).
       // Floors sit under the measured baseline with CI/platform margin (CI measured cli branches 81.7 vs 84.8 locally) (72.2/73.8/72.1/72.2 overall;
       // cli 89.5/84.8/88.5/89.5; daemon 86.1/84.6/86.2/86.1). Never lower them.
+      // Vitest 4 / coverage-v8 4 (#388) remaps more precisely and measures lower; new tests keep the
+      // same floors with margin (local: 86.2/79.5/87.4/90.0 overall; cli 92.4/85.2/91.9/94.3; daemon 85.9/84.9/90.6/87.4).
       thresholds: {
         statements: 69,
         branches: 70,
