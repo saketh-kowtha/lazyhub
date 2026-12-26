@@ -1,6 +1,6 @@
 import assert from 'assert/strict'
 import { spawnSync } from 'child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync } from 'fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'fs'
 import { createServer } from 'net'
 import { tmpdir } from 'os'
 import { dirname, join, delimiter } from 'path'
@@ -721,6 +721,44 @@ async function runRememberedFilterFlow() {
   }
 }
 
+// #314: `v` marks PR rows and `y` copies every marked link at once; Esc clears the marks.
+// The clipboard tools are stubs in the temp bin that write what they get to a file.
+async function runMultiMarkFlow() {
+  const temp = mkdtempSync(join(tmpdir(), 'lazyhub-pty-marks-'))
+  const stubBin = installGhStub(temp)
+  const clip = join(temp, 'clipboard.txt')
+  for (const name of ['pbcopy', 'xclip', 'xsel']) {
+    writeFileSync(join(stubBin, name), `#!/bin/sh\ncat > ${JSON.stringify(clip)}\n`)
+    chmodSync(join(stubBin, name), 0o755)
+  }
+  const screen = new TerminalScreen(120, 30)
+  let term
+  try {
+    term = spawnTerminal({ ...childEnv(stubBin, temp), LAZYHUB_GH_MANY: '3' }, [], { cols: 120, rows: 30 })
+    term.onData(data => screen.feed(data))
+    const showing = (re, want = true) => () => (re.test(screen.text()) === want ? true : screen.text())
+    await waitUntil(showing(/Focus/), 'multi-mark flow startup')
+    await settle()
+    await sendUntil(() => writeChord(term, 'gp'), () => screen.text(), /Fixture PR 302/, 'PR list for the multi-mark flow')
+    term.write('v')
+    await waitUntil(showing(/1 marked/), 'v marks the first row')
+    term.write('v')
+    await waitUntil(showing(/2 marked/), 'v marks the second row')
+    assert.doesNotMatch(screen.text(), /\[Enter\] confirm/, 'marking never prompts')
+    term.write('y')
+    await waitUntil(showing(/Copied 2 links/), 'y copies the marked links')
+    assert.equal(readFileSync(clip, 'utf8'), 'https://github.com/saketh-kowtha/lazyhub/pull/300\nhttps://github.com/saketh-kowtha/lazyhub/pull/301')
+    term.write('\x1b')
+    await waitUntil(showing(/marks cleared/), 'Esc clears the marks')
+    assert.doesNotMatch(screen.text(), /\d marked/)
+    term.write('q')
+    await waitForExit(term)
+  } finally {
+    await stopTerminal(term)
+    removeTempDir(temp)
+  }
+}
+
 // The same flow inside a real terminal emulator (tmux), which crops and reflows like a user's terminal.
 async function runTmuxResizeFlow() {
   const temp = mkdtempSync(join(tmpdir(), 'lazyhub-pty-tmuxresize-'))
@@ -831,6 +869,7 @@ await runColdStartFlow()
 await runFailedLogFlow()
 await runKeyOwnershipFlow()
 await runRememberedFilterFlow()
+await runMultiMarkFlow()
 await runFocusReturnFlow({ cols: 100, rows: 40 })
 await runFocusReturnFlow({ cols: 80, rows: 24 })
 await runFocusReturnFlow({ cols: 60, rows: 16, single: true })

@@ -6,7 +6,7 @@ import React, { memo } from 'react'
 import { Text } from 'ink'
 import { format } from 'timeago.js'
 import { sanitize, safeHex, formatLogin } from '../../utils.js'
-import { ListRow } from '../../ui/ListRow.jsx'
+import { ListRow, MARK_GLYPH } from '../../ui/ListRow.jsx'
 import { useMinuteClock } from '../../ui/clock.js'
 import { fitCell, cellWidth, planRow } from '../../ui/row-layout.js'
 
@@ -25,7 +25,7 @@ const NUM_COLS = 6
 const AUTHOR_COLS = 12
 const AGE_COLS = 13
 
-export const IssueRow = memo(({ issue, isSelected, t, width = 78 }) => {
+export const IssueRow = memo(({ issue, isSelected, t, width = 78, marked = false }) => {
   useMinuteClock()
   const authorLogin   = fitCell(formatLogin(sanitize(issue.author?.login), AUTHOR_COLS), AUTHOR_COLS)
   const visibleLabels = (issue.labels || []).slice(0, 2).map(l => ({ color: safeHex(l.color), text: `[${sanitize(l.name).slice(0, 14)}]` }))
@@ -43,7 +43,8 @@ export const IssueRow = memo(({ issue, isSelected, t, width = 78 }) => {
   return (
     <ListRow selected={isSelected}>
       <IssueStateBadge issue={issue} t={t} isSelected={isSelected} />
-      <Text> </Text>
+      {/* A row marked with `v` (#314) shows ◆ in the gap after its state; the width does not change. */}
+      <Text color={marked ? t.ui.selected : undefined}>{marked ? MARK_GLYPH : ' '}</Text>
       <Text color={quiet} bold>{fitCell(`#${issue.number}`, NUM_COLS)}</Text>
       <Text color={isSelected ? t.ui.selected : undefined} bold={isSelected}>{fitCell(sanitize(issue.title), titleWidth)}</Text>
       {show.labels && labelCols > 0 && visibleLabels.map(l => (

@@ -11,6 +11,7 @@ import { FetchCell } from './FetchCell.jsx'
 import { sanitize, sanitizeRaw } from '../../utils.js'
 import { firstActionKey } from '../../config/actions.js'
 import { Popover } from '../../ui/Popover.jsx'
+import { clearMarksHint } from '../../hooks/useRowMarks.js'
 import {
   PRDetailPopoverContentMemo,
   PRRow,
@@ -19,6 +20,9 @@ import {
   POPOVER_WIDTH,
   POPOVER_HEIGHT,
 } from './list-row.jsx'
+
+/** @type {ReadonlySet<number>} */
+const NO_MARKS = new Set()
 
 export function PRListView({
   items,
@@ -48,6 +52,7 @@ export function PRListView({
   expansionEnabled,
   paging,
   previewWidth,
+  marked = NO_MARKS,
 }) {
   // The preview is a side panel: it takes the right-hand columns and the rows are narrowed
   // to the rest, so it never covers a PR. A pane too narrow for both shows rows only.
@@ -91,6 +96,11 @@ export function PRListView({
           </>
         )}
         <FetchCell active={fetching} />
+        {marked.size > 0 && (
+          <Text color={t.ui.selected} bold>
+            {marked.size} marked<Text color={t.ui.dim} bold={false}> [{firstActionKey('pr.copy-url', 'y')}] copy links{clearMarksHint() ? ` [${clearMarksHint()}] clear` : ''}</Text>
+          </Text>
+        )}
         {statusMsg
           ? <Text color={statusMsg.isError ? t.ci.fail : t.ci.pass}>{sanitizeRaw(statusMsg.msg)}{statusMsg.persist ? ' [any key]' : ''}</Text>
           : !popoverVisible && selectedPR && !dialog
@@ -139,6 +149,7 @@ export function PRListView({
               key={`${pr.number}`}
               pr={pr}
               isSelected={idx === cursor}
+              marked={marked.has(pr.number)}
               t={t}
               titleWidth={titleWidth}
               expanded={expansionEnabled && idx === cursor}

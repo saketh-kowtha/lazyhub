@@ -10,6 +10,8 @@ import { Box, Text } from 'ink'
 import { useTheme } from '../theme.js'
 
 export const SELECTION_GLYPH = '▎'
+/** A row marked for a read action (`v`, #314); drawn by the row in a one-column gap it already has. */
+export const MARK_GLYPH = '◆'
 
 /** Optional render probe (ROW-RENDER, #597): called once per ListRow render. Off (null) by default. */
 let rowRenderProbe = null

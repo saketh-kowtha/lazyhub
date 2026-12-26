@@ -24,6 +24,7 @@ import { IssueListDialogs } from './list-dialogs.jsx'
 import { IssueListView } from './list-view.jsx'
 import { paneWidth } from '../../ui/row-layout.js'
 import { rememberedIssueFilter, rememberIssueFilter } from './remembered-filter.js'
+import { useRowMarks, markedLinks, isClearMarksKey } from '../../hooks/useRowMarks.js'
 
 const _appConfig = loadConfig()
 const _cfg = _appConfig.issues
@@ -86,6 +87,9 @@ export function IssueList({ repo, listHeight = 10, innerWidth, onSelectIssue, on
       .filter(Boolean)
   }, [rawItems, patches])
   const STATE_CYCLE = ['open', 'closed']
+  // Rows marked with `v` for one read action (`y` copies their links, #314); a new filter or sort
+  // starts with no marks, and writes never read them.
+  const marks = useRowMarks(pageKey)
   const list = useListController({ items, height: visibleHeight, getId: i => i.number })
   const { cursor } = list
 
@@ -177,6 +181,24 @@ export function IssueList({ repo, listHeight = 10, innerWidth, onSelectIssue, on
   }
   const statusMsg = closeM.status || createM.status || notice
 
+  // Marks (#314): Esc clears them first; `v` toggles the cursor row and steps down; with marks, `y`
+  // copies every marked link. Returns true when the key was a mark key.
+  const handleMarkKey = (input, key, issue) => {
+    if (marks.marked.size > 0 && isClearMarksKey(input, key, _actions)) { marks.clear(); showStatus('marks cleared'); return true }
+    if (!issue) return false
+    if (matchesAction('issue.mark', input, key, _actions)) {
+      marks.toggle(issue.number)
+      if (cursor < items.length - 1) list.moveTo(cursor + 1)
+      return true
+    }
+    if (marks.marked.size > 0 && matchesAction('issue.copy-url', input, key, _actions)) {
+      const links = markedLinks(items, marks.marked)
+      copyToClipboard(links.join('\n')).then(ok => (ok ? showStatus(`✓ Copied ${links.length} link${links.length === 1 ? '' : 's'}`) : showStatus('✗ Copy failed', true)))
+      return true
+    }
+    return false
+  }
+
   useKeymapInput((input, key) => {
     if (statusMsg?.persist) { closeM.dismiss(); createM.dismiss(); setNotice(null) }
     if (dialog) return
@@ -211,6 +233,7 @@ export function IssueList({ repo, listHeight = 10, innerWidth, onSelectIssue, on
 
     if (loading || items.length === 0) return
     const issue = list.selected
+    if (handleMarkKey(input, key, issue)) return
 
     if (matchesAction('issue.open-selected', input, key, _actions)) {
       if (issue) onSelectIssue(issue)
@@ -276,6 +299,7 @@ export function IssueList({ repo, listHeight = 10, innerWidth, onSelectIssue, on
       visibleHeight={visibleHeight}
       width={paneWidth(innerWidth, stdout)}
       list={list}
+      marked={marks.marked}
       paging={{ hasMore: hasNextPage, total: totalCount, loadingMore: extra.loading, error: extra.error, cap: SEARCH_CAP }}
     />
   )

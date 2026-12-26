@@ -213,6 +213,13 @@ const TASKS = [
     done: (view) => expect(view.lastFrame()).toContain('Has conflicts'),
   },
   {
+    name: 'copy the links of two PRs (v, v, y; #314 marks)',
+    rows: [PR_GREEN, { ...PR_GREEN, number: 413, title: 'Second fixture', url: 'https://example.test/pr/413' }],
+    budget: 3,
+    steps: [key('v'), key('v'), key('y')],
+    done: () => expect(execaSpy).toHaveBeenCalledWith(expect.any(String), expect.any(Array), expect.objectContaining({ input: 'https://example.test/pr/412\nhttps://example.test/pr/413' })),
+  },
+  {
     name: 'open the PR in the browser',
     budget: 1,
     steps: [key('o')],
@@ -221,6 +228,7 @@ const TASKS = [
 ]
 
 let currentPR = PR
+let currentRows = null
 
 describe('keystroke budgets', () => {
   beforeEach(() => {
@@ -230,7 +238,7 @@ describe('keystroke budgets', () => {
     executor.addPRComment.mockResolvedValue(undefined)
     useGh.mockImplementation((fn) => {
       const pr = currentPR
-      if (fn === executor.listPRsPage) return ghResult({ items: [pr], hasNextPage: false, endCursor: null, totalCount: 1 })
+      if (fn === executor.listPRsPage) { const items = currentRows || [pr]; return ghResult({ items, hasNextPage: false, endCursor: null, totalCount: items.length }) }
       if (fn === executor.getPR) return ghResult(pr)
       if (fn === executor.getRepoInfo) return ghResult({ squashMergeAllowed: true, viewerPermission: 'WRITE' })
       if (fn === executor.getPRChecks) return ghResult(pr.statusCheckRollup)
@@ -259,6 +267,7 @@ describe('keystroke budgets', () => {
     it(`${task.name}: at most ${task.budget} keys at ${cols} columns`, async () => {
       layoutState.cols = cols
       currentPR = task.pr || PR
+      currentRows = task.rows || null
       // Smart Enter is opt-in (#314); its budget rows measure it switched on.
       saveState({ prScope: task.scope || 'all', prFilters: {}, smartEnter: /smart Enter/.test(task.name) })
       const view = renderWithProviders(<App repo="owner/repo" />)
