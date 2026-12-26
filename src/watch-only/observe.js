@@ -25,6 +25,28 @@ const GAP_OPERATIONS = {
   check_runs: ['check_run'],
   pull_requests: ['pr_merge', 'pr_review', 'commit_push', 'force_push', 'check_run'],
   rate_limit: ['pr_merge', 'pr_review', 'commit_push', 'force_push', 'check_run'],
+  // Partial answers (#175): GitHub returned an error instead of part of the data.
+  merge: ['pr_merge'],
+  pull_request: ['pr_merge', 'pr_review', 'commit_push', 'force_push', 'check_run'],
+  // The PR author is attribution metadata only: it never changes coverage (D1/D3), but the
+  // observation is still incomplete and says so.
+  pr_author: [],
+}
+
+/**
+ * PullRequest field of the activity read -> the gap scope it bounds when GitHub answered it with
+ * an error. A field not listed here (number, updatedAt, headRefOid, ...) makes the whole PR
+ * unreadable: its activity is not counted at all rather than counted as none.
+ */
+const UNREADABLE_FIELD_SCOPES = {
+  timelineItems: 'timeline',
+  reviews: 'reviews',
+  commits: 'commits',
+  headCommit: 'check_runs',
+  merged: 'merge',
+  mergedAt: 'merge',
+  mergedBy: 'merge',
+  author: 'pr_author',
 }
 
 const ghActor = a => (a ? { login: a.login || null, type: a.__typename || null, source: 'github_actor' } : { login: null, type: null, source: 'github_actor' })
@@ -86,11 +108,62 @@ function normalizePR(pr, addGap) {
 }
 
 /**
+ * Errors GitHub placed under each PR of a page, by node index: the whole node, or field -> reason.
+ * @param {{index: number, field: string|null, reason: string}[]} unreadable
+ * @returns {Map<number, {node: string|null, fields: Record<string, string>}>}
+ */
+function unreadableByNode(unreadable) {
+  const byNode = new Map()
+  for (const { index, field, reason } of unreadable) {
+    const entry = byNode.get(index) || { node: null, fields: {} }
+    // A field the observer has no scope for hides the whole PR: never under-report it.
+    if (!field || !UNREADABLE_FIELD_SCOPES[field]) entry.node ??= reason
+    else entry.fields[field] ??= reason
+    byNode.set(index, entry)
+  }
+  return byNode
+}
+
+/**
+ * Normalize one page into `pull_requests` and `events`. A PR GitHub withheld, or answered only in
+ * part, becomes an explicit `*_unreadable` gap for the operations it feeds (THREAT_MODEL T1):
+ * missing data is never read as "no reviews", "no commits" or "no checks".
+ * @param {{pullRequests: {nodes: any[]}, unreadable?: {index: number, field: string|null, reason: string}[]}} page
+ * @param {number} pageNumber 1-based
+ * @param {(code: string, scope: string, pr?: number, detail?: string) => void} addGap
+ * @param {object[]} pull_requests collected PR rows (appended to)
+ * @param {object[]} events collected events (appended to)
+ */
+function observePage(page, pageNumber, addGap, pull_requests, events) {
+  const byNode = unreadableByNode(page.unreadable || [])
+  page.pullRequests.nodes.forEach((pr, i) => {
+    const hit = byNode.get(i)
+    const where = `page ${pageNumber}, position ${i + 1}`
+    if (!pr || hit?.node) {
+      const reason = hit?.node || 'GitHub returned no data for this pull request'
+      addGap('pull_request_unreadable', 'pull_request', pr?.number, `${where}: ${reason}; its activity was not observed`)
+      return
+    }
+    const unreadable = Object.entries(hit?.fields || {}).map(([field, reason]) => ({ part: UNREADABLE_FIELD_SCOPES[field], field, reason }))
+    for (const u of unreadable) addGap(`${u.part}_unreadable`, u.part, pr.number, `${u.field}: ${u.reason}`)
+    pull_requests.push({
+      number: pr.number, updated_at: pr.updatedAt, head_sha: pr.headRefOid || null, base: pr.baseRefName || null,
+      author: ghActor(pr.author),
+      // Present only when GitHub answered part of this PR with errors.
+      ...(unreadable.length ? { unreadable: unreadable.map(({ part, reason }) => ({ part, reason })) } : {}),
+    })
+    events.push(...normalizePR(pr, (code, scope, n) => addGap(code, scope, n)))
+  })
+}
+
+/**
  * Observe recent PR activity for a repository.
  *
  * Output shape (stable; consumed by report.js and by doctor/onboarding):
  * `{repo, observed_at, pages_fetched, pull_requests[], events[], gaps[], rate_limit}`
- * where each gap is `{code, scope, pr?, operations[], detail?}`.
+ * where each gap is `{code, scope, pr?, operations[], detail?}`. A pull request GitHub answered
+ * only in part carries `unreadable: [{part, reason}]` and a `<part>_unreadable` gap; a withheld
+ * one is not listed and leaves a `pull_request_unreadable` gap.
  *
  * @param {object} opts
  * @param {string} opts.repo
@@ -122,13 +195,7 @@ export async function observeRepo({ repo, limit = DEFAULT_LIMIT, maxPages = DEFA
     pages += 1
     rateLimit = page.rateLimit ? { remaining: page.rateLimit.remaining, cost: page.rateLimit.cost, reset_at: page.rateLimit.resetAt } : rateLimit
 
-    for (const pr of page.pullRequests.nodes) {
-      pull_requests.push({
-        number: pr.number, updated_at: pr.updatedAt, head_sha: pr.headRefOid || null, base: pr.baseRefName || null,
-        author: ghActor(pr.author),
-      })
-      events.push(...normalizePR(pr, (code, scope, n) => addGap(code, scope, n)))
-    }
+    observePage(page, pages, addGap, pull_requests, events)
 
     const more = page.pullRequests.pageInfo.hasNextPage
     after = page.pullRequests.pageInfo.endCursor

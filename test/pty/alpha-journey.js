@@ -236,11 +236,14 @@ async function runJourney({ cols, rows, label, ascii = false, firstRun = false }
     await s.waitFor(/back to queue/, `${label}: evidence footer names where Esc goes`)
 
     // 4. Partial evidence: freshness is stated, and what could not be read says unknown, not fine.
-    await s.waitFor(/Revision/, `${label}: the revision section`)
-    assert.match(s.text(), /read\s+\d+s ago/, `${label}: the evidence says how old the read is`)
-    await s.scrollTo(/Attention/, `${label}: the attention section`)
+    // Sections are named like GitHub's tabs, numbered by the key that jumps to them (#127).
+    await s.waitFor(/1 Conversation/, `${label}: the Conversation section`)
+    await s.waitFor(/Attention/, `${label}: the attention section, first`)
     assert.match(s.text(), /review_requested\s+from review_requests: via team @acme\/core/, `${label}: the evidence gives the same attention reason as the queue row, with "via team"`)
     assert.doesNotMatch(s.text(), /no attention reason from the facts below/, `${label}: the evidence does not claim there is no attention reason`)
+    assert.match(s.text(), /inspected [0-9a-f]{7}/, `${label}: the header names the inspected revision`)
+    await s.scrollTo(/read\s+\d+s ago/, `${label}: the evidence says how old the read is`)
+    assert.match(s.text(), /2 Commits/, `${label}: the revision rows sit under Commits`)
     await s.scrollTo(/Not read/, `${label}: the evidence lists what it could not read`)
     assert.match(s.text(), /files\s+\S{0,2}unknown \(gh: Something went wrong/, `${label}: the unreadable file list is labelled unknown, with the cause`)
     assert.doesNotMatch(s.text(), /no_test_files_changed/, `${label}: no file observation is invented when the list failed`)
@@ -317,7 +320,7 @@ async function runBoundary() {
     // Evidence view: the same keys, then j (the cursor moves) proves they were consumed, and d opens the diff.
     s.write('\r')
     await s.waitFor(/acme\/platform#412/, 'the evidence view')
-    await s.waitFor(/Revision/, 'evidence rows')
+    await s.waitFor(/1 Conversation/, 'evidence rows')
     await s.keys(KEYS)
     await s.settle('j', s.selection, 'the evidence view read the keys before j')
     s.write('d')
@@ -327,6 +330,8 @@ async function runBoundary() {
     // The diff cursor row starts with ▶ (its text, not its line: a status message can push the rows down).
     const diffCursor = () => (s.text().split('\n').find(l => l.startsWith('▶')) || '').trim()
     await s.waitFor(/q \/ Esc back/, 'the read-only diff footer')
+    // The evidence it was opened from sits beside the patch: inspected head, freshness, unknowns (#127).
+    await s.waitFor(/evidence\s+\S/, 'the evidence strip in the read-only diff')
     await s.waitFor(/^▶/m, 'the diff rows with the cursor')
     await s.keys('amxcAv')
     // j moving the diff cursor shows the app read the keys above before it, so the Esc arrives alone.

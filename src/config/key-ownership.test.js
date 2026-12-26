@@ -145,7 +145,7 @@ describe('every key-bearing action has an owner (#485)', () => {
 
   // Full-screen sub-views and overlays outside the (pane, view) model. Their handlers call
   // matchesAction() with these ids; #312 moved them off hard-coded letters.
-  const MODAL_VIEW_SCOPES = new Set(['settings', 'conflict', 'new-pr', 'collisions', 'logs',
+  const MODAL_VIEW_SCOPES = new Set(['settings', 'conflict', 'new-pr', 'collisions', 'logs', 'evidence',
     'custom-pane', 'ai', 'onboarding'])
 
   it('declares only scopes that a context resolves, so no key is bound where nothing listens', () => {

@@ -1038,6 +1038,14 @@ description = "Read-only review evidence: facts, sources, freshness and the insp
 scope = "pr-detail"
 group = "action"
 
+[actions."evidence.section"]
+keys = ["1", "2", "3", "4"]
+hint = "1-4"
+label = "section"
+description = "Jump to an evidence section: 1 Conversation, 2 Commits, 3 Checks, 4 Files changed"
+scope = "evidence"
+group = "nav"
+
 [actions."pr.open-editor"]
 keys = ["E"]
 hint = "E"

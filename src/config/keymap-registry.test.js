@@ -162,9 +162,14 @@ describe('prefix keys', () => {
     expect(prefixContinuations('g', 'prs', 'diff', config).map(c => c.key)).toContain('l')
   })
 
-  it('binds digits only to the pane-jump action', () => {
+  it('binds digits only to the pane-jump action, and to section jumps in a modal view', () => {
+    // Digits jump panes from list views only. Inside the full-screen evidence view (a modal scope,
+    // where the global handler stands down) 1-4 pick GitHub's sections: maintainer decision on
+    // #201 (2026-10-22), "digits 1-4 switch PR detail sections".
+    const SECTION_JUMPS = new Set(['evidence.section'])
     for (const [id, action] of Object.entries(config.actions)) {
       if (id === 'app.jump-pane') continue
+      if (SECTION_JUMPS.has(id)) { expect(action.scope).toBe('evidence'); expect(action.keys).toEqual(['1', '2', '3', '4']); continue }
       for (const key of action.keys) expect(key).not.toMatch(/^[0-9]$/)
     }
   })

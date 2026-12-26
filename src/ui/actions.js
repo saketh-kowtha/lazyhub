@@ -134,7 +134,19 @@ const UNSUPPORTED = {
   'issue-detail': new Set(['list.search']),
 }
 
+/**
+ * Actions a read-only review-context view (the diff opened from the review evidence, #127) never
+ * runs: GitHub writes, the AI review, and the comments view that can write. Its footer and the
+ * `?` help leave them out, so no hint offers a key the view refuses.
+ */
+export const REVIEW_READ_ONLY_BLOCKED = Object.freeze(new Set([
+  'pr.merge', 'pr.approve', 'pr.request-changes',
+  'diff.comment', 'diff.edit-comment', 'diff.delete-comment',
+  'diff.ai-review', 'pr.comments',
+]))
+
 function visibleIn(id, ctx) {
+  if (ctx?.readOnly === true && REVIEW_READ_ONLY_BLOCKED.has(id)) return false
   const when = WHEN[id]
   return !when || when(ctx || {})
 }

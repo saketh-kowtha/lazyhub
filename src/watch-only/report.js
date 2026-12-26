@@ -14,7 +14,8 @@
  *   - `ungoverned` is assigned when lazyhub has no reliable observation
  *     (THREAT_MODEL "Coverage vocabulary": stale observation and partial API
  *     results downgrade the state): observation was truncated / rate limited /
- *     failed for that operation, the data is stale, or the path is outside what
+ *     failed for that operation, GitHub answered part of it with an error
+ *     (`*_unreadable` gaps), the data is stale, or the path is outside what
  *     GitHub-side watching can see.
  * Coverage state is kept separate from the observation facts that justify it:
  * every operation carries `observation` {complete, stale, gap_codes} and
@@ -105,6 +106,8 @@ export function explainReason(code) {
   const c = String(code).replace(/^observation_gap:/, '')
   if (REASON_COPY[c]) return REASON_COPY[c]
   if (/_truncated$/.test(c)) return ['activity beyond the read window was not observed', 're-run with a larger --limit or --max-pages']
+  // Partial answer (#175): GitHub sent an error instead of this data. Not observed is never "none".
+  if (/_unreadable$/.test(c)) return ['GitHub answered part of the read with an error, so this activity was not observed; it is not counted as none', 'check `gh auth status` and the token\'s access (SAML authorization, fine-grained permissions), then re-run']
   if (c.startsWith('repo_identity_unverified')) return ['the repository identity could not be verified', 'check `gh auth status` and the repository name']
   if (c.startsWith('ruleset_')) return ['rulesets could not be read, so approval rules are unknown', 'needs admin read access to rulesets; optional in watch-only']
   if (c.startsWith('alternate_path_detected')) return ['a path that bypasses GitHub-side watching was detected', 'review it with `lazyhub doctor --coverage`']

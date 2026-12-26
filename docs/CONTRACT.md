@@ -67,14 +67,38 @@ Warm-cache output shape:
 
 Cold-cache behavior: with `--format json` prints `{"schema_version":1,"counts":null,"cache_age_seconds":null,"reason":"no_cache"}` and exits 0; other formats print `lazyhub: no data - open the app once` and exit 0. `counts: null` means no cached data, distinct from zero counts.
 
+### `lazyhub watch-only --json`
+
+Inputs: `--repo owner/name` (default: the current clone), `--limit N`, `--max-pages N`.
+
+Side effects: none. Read-only GraphQL queries through the user's `gh` session; nothing is written.
+
+Output (`schema_version` 1, owner `src/watch-only/report.js`, see `buildReport()`):
+`{schema_version, mode:"watch_only", repo, generated_at, observed_at, staleness, observation:{complete, truncated, pages_fetched, pull_requests_examined, rate_limit, gaps[]}, operations[], pull_requests[], actors[], events[], notes[]}`.
+Each operation has `coverage`, one of `github_enforced | managed_gateway | advisory | ungoverned`
+(watch-only only ever reports the last two), `observation:{complete, stale, gap_codes[]}` and
+`downgrade_reasons[]`. Each gap is `{code, scope, pr?, operations[], detail?}`.
+
+Partial answers (#175, additive): when GitHub answers part of the read with GraphQL errors (SAML
+enforcement, a permission the token lacks), what errored is a gap, never an absence:
+`<part>_unreadable` (`reviews`, `timeline`, `commits`, `check_runs`, `merge`) downgrades the
+operations that data feeds to `ungoverned`; `pull_request_unreadable` (a PR GitHub withheld, or an
+error under a field the observer does not map) downgrades every observed operation and the PR is not
+listed or counted as examined; `pr_author_unreadable` marks the observation incomplete but changes
+no coverage, since attribution is metadata only. A PR answered in part carries
+`unreadable:[{part, reason}]`; the key is absent on a complete read. `reason` and `detail` hold
+GitHub error text, redacted, cleaned and bounded. An error that cannot be placed fails the command
+on the first page and ends the read with a `fetch_failed` gap on a later one; a rate limit ends it
+with a `rate_limited` gap and nothing from that page is used.
+
 ## Review Evidence (internal executor API, `schema_version` 1)
 
 Exposed by the `src/executor.js` barrel for the review-queue (#177) and PR detail
 (#127) views. Not a CLI or MCP surface. Read-only, one GraphQL call per read via
 `runGh()`; display evidence only, never an authorization input.
 
-Status: the primitives exist (#175). The PR detail evidence view (#127, key `e`) consumes
-`loadEvidenceDetail`; the review queue (#177) is not built yet.
+Status: the primitives exist (#175). The evidence view (#127, key `e` in PR detail, Enter in the
+review queue) consumes `loadEvidenceDetail`; the review queue (#177) consumes `fetchReviewQueueEvidence`.
 
 - `fetchReviewQueueEvidence({limit, scope:{org,repos}, after, cache})` returns
   `{schema_version, kind:"review_queue", host, account, fetched_at, items[], group_counts, truncation:{review_requested,authored}, rate_limit}`.
@@ -96,14 +120,19 @@ Status: the primitives exist (#175). The PR detail evidence view (#127, key `e`)
   (author prose); `actor.attribution` is always `unverified`. Never use either as a decision input.
 - Cache (`createEvidenceCache`) is in memory, partitioned by host, account and repo;
   past its TTL a hit is `stale`. `diagnostics()` returns counts only.
-- Detail (`src/executor/evidence-detail.js`, `EVIDENCE_DETAIL_VERSION` 1): `loadEvidenceDetail(repo, number, {cache, force, inspectedHead})`
+- Detail (`src/executor/evidence-detail.js`, `EVIDENCE_DETAIL_VERSION` 1): `loadEvidenceDetail(repo, number, {cache, force, inspectedHead, inspectedBase})`
   returns `{schema_version, record, files, required_checks, head, errors[], fetched_at}`. `files` is a fact
   `{items[{path,additions,deletions,change_type,kind}], total, returned, truncated, head}`, read by cursor to 300 files
   (`truncated` and `total` say when more exist). `required_checks` is a fact from GitHub's per-PR `isRequired`
   (`{required, passing, failing, pending, total, truncated, head}`) and replaces the `unknown` placeholder in
   `record.facts.required_checks`; a required check that never reported is not visible. A failed side read is
   `value: "unknown"` plus `errors[{part, message}]`; only a failed record read throws. `head` is
-  `compareHead(inspected, current)` = `{state: current|stale|unknown, inspected, current}`.
+  `compareHead(inspected, current)` = `{state: current|stale|unknown, inspected, current}`; `base` is
+  `compareBase(inspectedBase, currentBase)`, the same shape for the base branch name, so a retarget reads as
+  stale (additive, version unchanged). `evidenceRows()` sections are named like GitHub's PR tabs
+  (`EVIDENCE_SECTIONS`: Conversation, Commits, Checks, Files changed, after Attention); per-file rows carry
+  `file: true`. `evidenceStrip({detail, inspectedHead}, {now, diffHead})` is the one-line `{tone, text}[]`
+  summary the read-only diff shows, warnings first.
   `evidenceRows(detail)` is the cleaned display model; each row also carries `explain`, a fixed plain sentence
   (`src/executor/evidence-explain.js`, never GitHub text and never a verdict; additive, version unchanged); `returnTarget({view, position, filter, key})` is the shape a
   caller passes to the view so Esc returns to it.

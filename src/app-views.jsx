@@ -197,7 +197,7 @@ function buildOverlay(ctx) {
         status={statusFor()}
         footer={[{ key: '? / Esc / Enter', label: 'close help' }]}>
         <Box flexDirection="column" flexGrow={1} overflow="hidden" justifyContent="center" alignItems="center">
-          <HelpOverlay pane={view === 'detail' && selectedItem?._kind ? selectedItem._kind : pane} view={view} actionCtx={paneState.actionCtx} onClose={() => setShowHelp(false)}
+          <HelpOverlay pane={view === 'detail' && selectedItem?._kind ? selectedItem._kind : pane} view={view} actionCtx={view === 'diff' && selectedItem?._fromEvidence ? { ...paneState.actionCtx, readOnly: true } : paneState.actionCtx} onClose={() => setShowHelp(false)}
             availableWidth={columns - (showSidebar ? sidebarWidth : 0)} availableHeight={rows - (compactFooter ? 1 : 3)} />
         </Box>
       </Shell>
@@ -233,7 +233,7 @@ function buildBaseLayer(ctx, onPaneState) {
             pr={{ number: selectedItem.number, title: selectedItem.title }}
             repo={evRepo}
             onClose={() => returnFromEvidence(selectedItem._fromQueue ? { view: 'queue' } : undefined)}
-            onOpenDiff={() => goToDiff(selectedItem)}
+            onOpenDiff={(_pr, evidence) => goToDiff({ ...selectedItem, _evidenceSnapshot: evidence })}
             onOpenDetail={goToEvidenceDetail}
             returnTo={selectedItem._fromQueue ? returnTarget({ view: 'queue', key: `${evRepo}#${selectedItem.number}` }) : undefined}
             onReturn={returnFromEvidence}
@@ -272,6 +272,7 @@ function buildBaseLayer(ctx, onPaneState) {
             onBack={goBack}
             onViewComments={goToComments}
             readOnly={Boolean(selectedItem._fromEvidence)}
+            evidence={selectedItem._fromEvidence ? selectedItem._evidenceSnapshot : undefined}
             initialFile={storyNav?.active ? storyNav.file : undefined}
           />
         </ErrorBoundary>

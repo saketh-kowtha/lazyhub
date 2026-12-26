@@ -21,6 +21,40 @@ import { FailureNotice } from '../../../components/FailureNotice.jsx'
 import { classifyGhFailure } from '../../../executor.js'
 import { syntaxHighlight, expandTabs } from './highlight.js'
 import { openEditorSync } from './editor.js'
+import { useClock } from '../../../ui/clock.js'
+// Pure helper, imported from its module so a test that mocks the executor barrel keeps it real.
+import { evidenceStrip } from '../../../executor/evidence-detail.js'
+
+/**
+ * The read-only review diff takes GitHub's tab name (#127 amendment: Conversation, Commits, Checks,
+ * Files changed); the management diff keeps its name.
+ * @param {boolean} readOnly
+ */
+const diffTitle = readOnly => (readOnly ? 'Files changed' : 'Diff')
+
+/**
+ * The review evidence beside the read-only diff (#127): the inspected head against the head this
+ * diff was read at, a retargeted base, facts that could not be read and the reading's age first,
+ * then checks and review. One line, warnings first, so a narrow terminal cuts facts, not warnings.
+ * Draws nothing outside the read-only review diff, or without a snapshot.
+ * @param {{snapshot: any, readOnly: boolean, prMeta: any}} props prMeta: the PR as the diff read it (its head)
+ */
+export function EvidenceStrip({ snapshot, readOnly, prMeta }) {
+  const { t } = useTheme()
+  const shown = readOnly ? snapshot : null
+  useClock(shown ? 10_000 : 0) // the age keeps moving while the diff is on screen
+  const parts = evidenceStrip(shown, { now: Date.now(), diffHead: prMeta?.headRefOid || null })
+  if (parts.length === 0) return null
+  const color = { ok: t.ci.pass, bad: t.ci.fail, warn: t.ci.pending, muted: t.ui.dim, plain: t.ui.muted }
+  return (
+    <Box paddingX={1} flexShrink={0}>
+      <Text wrap="truncate">
+        <Text color={t.ui.dim}>evidence  </Text>
+        {parts.map((p, i) => <Text key={i} color={color[p.tone]}>{i > 0 ? ' · ' : ''}{sanitizeRaw(p.text)}</Text>)}
+      </Text>
+    </Box>
+  )
+}
 
 // ─── Diff line renderer ───────────────────────────────────────────────────────
 // Gutter: cursor(1) oldLn(4) newLn(4) sign(2) code
@@ -192,8 +226,9 @@ function renderSplitView(rows, scrollOffset, visibleHeight, cursor, langCache, c
  * @param {object} props
  * @param {number} props.prNumber
  * @param {object} props.state
+ * @param {{detail: any, inspectedHead?: string|null}} [props.evidence] what the review evidence read (read-only diff only)
  */
-export function DiffView({ prNumber, state }) {
+export function DiffView({ prNumber, state, evidence }) {
   const { t } = useTheme()
   const {
     stdout, visibleHeight, diffStats, focusFile, totalFiles, listComplete, listError, diffRefreshError, commentsTruncated,
@@ -273,7 +308,7 @@ export function DiffView({ prNumber, state }) {
   return (
     <Box flexDirection="column" flexGrow={1}>
       <Box paddingX={1} justifyContent="space-between">
-        <Text color={t.ui.selected} bold>PR #{prNumber} Diff{readOnly ? <Text color={t.ui.muted} bold={false}>  read-only</Text> : null}</Text>
+        <Text color={t.ui.selected} bold>PR #{prNumber} {diffTitle(readOnly)}{readOnly ? <Text color={t.ui.muted} bold={false}>  read-only</Text> : null}</Text>
         {diffRefreshError && <Text color={t.ci.pending}>⚠ showing cached diff, refresh failed [{firstActionKey('list.refresh', 'r')}] retry</Text>}
         {commentsTruncated && <Text color={t.ci.pending}>⚠ inline comments incomplete: open comments ({firstActionKey('pr.comments', 'v')}) for all</Text>}
         {commentStatus && <Text color={t.ci.pass}>{commentStatus}</Text>}
@@ -285,6 +320,8 @@ export function DiffView({ prNumber, state }) {
         )}
         <Text color={t.ui.dim}>{cursor + 1} / {rows.length}</Text>
       </Box>
+      {/* Uses one of the rows reserved for the comment box, which a read-only diff never opens. */}
+      <EvidenceStrip snapshot={evidence} readOnly={readOnly} prMeta={prMeta} />
 
       <Box flexDirection="row" flexGrow={1} overflow="hidden">
         {/* File tree side pane — 24 cols, persistent when showTree */}

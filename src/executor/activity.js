@@ -69,13 +69,44 @@ query($owner: String!, $name: String!, $limit: Int!, $after: String) {
 }`
 
 /**
+ * Place the errors of a partial activity page (#175). Each becomes `{index, field, reason}`:
+ * `index` is the PR's position in `pullRequests.nodes`, `field` the top-level PullRequest field
+ * (response key, so `headCommit` for the aliased head commit) the error sits under, or null when
+ * GitHub withheld the PR node itself. A `rateLimit` error only loses the budget numbers. Returns
+ * null when any error cannot be placed (no path, a rate limit, the repository or the PR
+ * connection itself), so the whole read fails as before.
+ *
+ * The executor only says WHERE data is missing; watch-only/observe.js decides which operations
+ * that leaves unobserved. Missing data is never handed on as an empty connection.
+ *
+ * @param {any[]} errors
+ * @returns {{index: number, field: string|null, reason: string}[]|null}
+ */
+function placeActivityErrors(errors) {
+  const placed = []
+  for (const err of errors) {
+    const path = errorPath(err)
+    if (!path || isRateLimit(err)) return null
+    if (path[0] === 'rateLimit' && path.length === 1) continue
+    const [root, conn, nodes, index, field] = path
+    if (root !== 'repository' || conn !== 'pullRequests' || nodes !== 'nodes' || typeof index !== 'number' || !Number.isInteger(index)) return null
+    placed.push({ index, field: typeof field === 'string' ? field : null, reason: graphqlErrorReason(err) })
+  }
+  return placed
+}
+
+/**
  * Fetch one page of recent pull requests with their activity.
+ *
+ * A partial answer (GitHub returned `data` plus errors under some PRs, e.g. SAML enforcement or a
+ * fine-grained token missing a permission) is returned with `unreadable` naming each PR and field
+ * that errored; a PR node GitHub withheld stays in `nodes` as null. Every other failure throws.
  *
  * @param {string} repo      "owner/name"
  * @param {object} [opts]
  * @param {number} [opts.limit=20]   PRs per page (GraphQL `first`)
  * @param {string|null} [opts.after] cursor from the previous page
- * @returns {Promise<{rateLimit: object|null, pullRequests: {nodes: object[], pageInfo: {hasNextPage: boolean, endCursor: string|null}}}>}
+ * @returns {Promise<{rateLimit: object|null, pullRequests: {nodes: (object|null)[], pageInfo: {hasNextPage: boolean, endCursor: string|null}}, unreadable: {index: number, field: string|null, reason: string}[]}>}
  */
 export async function fetchPullRequestActivityPage(repo, { limit = 20, after = null } = {}) {
   const [owner, name] = String(repo || '').split('/')
@@ -88,13 +119,15 @@ export async function fetchPullRequestActivityPage(repo, { limit = 20, after = n
     '-F', `limit=${limit}`,
   ]
   if (after) args.push('-f', `after=${after}`)
-  const result = await runGh(args)
+  const result = await runGh(args, { partialGraphql: true })
   const data = result?.data
-  if (!data?.repository?.pullRequests) {
-    const reason = result?.errors?.[0]?.message || 'repository not found or not readable'
+  const errors = graphqlErrors(result)
+  const unreadable = errors.length > 0 ? placeActivityErrors(errors) : []
+  if (!data?.repository?.pullRequests || !unreadable) {
+    const reason = errors[0]?.message || 'repository not found or not readable'
     throw new Error(`could not read pull request activity for ${repo}: ${reason}`)
   }
-  return { rateLimit: data.rateLimit || null, pullRequests: data.repository.pullRequests }
+  return { rateLimit: data.rateLimit || null, pullRequests: data.repository.pullRequests, unreadable }
 }
 
 /**

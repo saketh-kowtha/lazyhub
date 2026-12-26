@@ -32,7 +32,7 @@ import { useTheme } from '../../theme.js'
 import { matchesAction, hintLine, firstActionKey } from '../../config/actions.js'
 import { classifyGhFailure, loadEvidenceDetail, evidenceRows, createEvidenceCache } from '../../executor.js'
 // Pure helpers, imported from their module so a test that mocks the barrel keeps them real.
-import { freshness, ageText } from '../../executor/evidence-detail.js'
+import { freshness, ageText, EVIDENCE_SECTIONS } from '../../executor/evidence-detail.js'
 import { FailureNotice } from '../../components/FailureNotice.jsx'
 import { Spinner } from '../../components/Spinner.jsx'
 import { sanitize, sanitizeRaw } from '../../utils.js'
@@ -56,6 +56,43 @@ function useNow(ms) {
 }
 
 /**
+ * Banners under the header, most serious first: a moved head, a retargeted base, then a failed
+ * refresh or (instead) a stale reading. One line each.
+ * @param {any} detail
+ * @param {{refreshError: any, refreshing: boolean}} state
+ * @param {{age_ms: number|null, stale: boolean}|null} fresh
+ * @returns {{id: string, tone: 'bad'|'warn', words: string}[]}
+ */
+function evidenceBanners(detail, state, fresh) {
+  /** @type {{id: string, tone: 'bad'|'warn', words: string}[]} */
+  const banners = []
+  if (detail.head.state === 'stale') banners.push({ id: 'head', tone: 'bad', words: '✗ The head changed since you opened this. What you read earlier no longer applies.' })
+  if (detail.base?.state === 'stale') banners.push({ id: 'base', tone: 'bad', words: `✗ The base changed since you opened this (${sanitize(String(detail.base.inspected))} -> ${sanitize(String(detail.base.current))}). The diff and checks are against the new base.` })
+  if (state.refreshError) banners.push({ id: 'refresh', tone: 'bad', words: `✗ Refresh failed: ${sanitizeRaw(classifyGhFailure(state.refreshError)?.cause || 'gh error')} Showing the reading from ${ageText(fresh?.age_ms)}.` })
+  else if (fresh?.stale && !state.refreshing) banners.push({ id: 'age', tone: 'warn', words: `◐ Read ${ageText(fresh.age_ms)}, older than a minute: ${firstActionKey('list.refresh', 'r')} reads it again before you rely on it.` })
+  return banners
+}
+
+/**
+ * The footer, fitted to the width: the least needed hints go first (scroll, then refresh), so the
+ * way back, the diff, the sections and the labelled way into management are never cut (#127).
+ * @param {number} columns
+ * @param {{diff: boolean, manage: boolean, back: string}} offer
+ */
+export function footerHint(columns, { diff, manage, back }) {
+  const esc = `${firstActionKey('dialog.cancel', 'Esc')} ${back}`
+  // [entry, priority]: lower is dropped first.
+  const entries = [
+    [['cursor.down', 'scroll'], 0], [['evidence.section', 'section'], 3], [['list.refresh', 'refresh'], 1],
+    ...(diff ? [[['pr.diff', 'diff'], 4]] : []), ...(manage ? [[['pr.open-selected', 'manage'], 2]] : []),
+  ]
+  const line = list => `${hintLine(list.map(([e]) => e))}  ${esc}`
+  let kept = entries
+  for (let p = 0; p < 4 && line(kept).length > columns - 2; p += 1) kept = kept.filter(([, prio]) => prio > p)
+  return line(kept)
+}
+
+/**
  * @param {object} props
  * @param {{ number: number, title?: string }} props.pr
  * @param {string} props.repo
@@ -74,6 +111,7 @@ export function EvidenceView({ pr, repo, onClose, onOpenDiff, onOpenDetail, retu
   const [cursor, setCursor] = useState(0)
   const [reload, setReload] = useState(0)
   const inspected = useRef(null)
+  const inspectedBase = useRef(null)
   const force = useRef(false)
   const [now, setNow] = useNow(AGE_TICK_MS)
   const queueAsked = Boolean(queueRecord?.attention?.some(r => r.code === 'review_requested'))
@@ -81,11 +119,12 @@ export function EvidenceView({ pr, repo, onClose, onOpenDiff, onOpenDetail, retu
   useEffect(() => {
     let live = true
     setState(s => (s.detail ? { ...s, refreshing: true } : s))
-    loadEvidenceDetail(repo, pr.number, { cache: evidenceCache(), force: force.current, inspectedHead: inspected.current, reviewRequestedOfMe: queueAsked })
+    loadEvidenceDetail(repo, pr.number, { cache: evidenceCache(), force: force.current, inspectedHead: inspected.current, inspectedBase: inspectedBase.current, reviewRequestedOfMe: queueAsked })
       .then(detail => {
         if (!live) return
         // The first head read is the revision the user inspects; later refreshes are compared with it.
         if (!inspected.current) inspected.current = detail.head.current
+        if (!inspectedBase.current) inspectedBase.current = detail.base?.current || null
         setState({ phase: 'ok', detail, error: null, refreshing: false, refreshError: null })
       })
       .catch(error => {
@@ -102,7 +141,12 @@ export function EvidenceView({ pr, repo, onClose, onOpenDiff, onOpenDetail, retu
     const out = []
     let section = null
     for (const r of rows) {
-      if (r.section !== section) { section = r.section; out.push({ head: r.section === 'File' ? 'Changed files' : r.section }) }
+      if (r.section !== section) {
+        section = r.section
+        // GitHub's tab names, numbered by the key that jumps to them (#127 amendment).
+        const n = EVIDENCE_SECTIONS.indexOf(r.section)
+        out.push({ head: n >= 0 ? `${n + 1} ${r.section}` : r.section })
+      }
       out.push(r)
     }
     return out
@@ -141,19 +185,21 @@ export function EvidenceView({ pr, repo, onClose, onOpenDiff, onOpenDetail, retu
     if (matchesAction('cursor.down', input, k)) { setCursor(c => Math.max(0, Math.min(rows.length - 1, c + 1))); return }
     if (matchesAction('cursor.up', input, k)) { setCursor(c => Math.max(0, c - 1)); return }
     if (matchesAction('list.refresh', input, k)) { force.current = true; setReload(n => n + 1); return }
+    if (matchesAction('evidence.section', input, k)) {
+      // Same digit rule as app.jump-pane: the Nth section; a section with no rows stays put.
+      const i = rows.findIndex(r => r.section === EVIDENCE_SECTIONS[Number(input) - 1])
+      if (i >= 0) setCursor(i)
+      return
+    }
     if (matchesAction('pr.open-selected', input, k) && onOpenDetail) { onOpenDetail(); return }
-    if (matchesAction('pr.diff', input, k) && onOpenDiff) onOpenDiff(pr)
+    // The diff gets what was read here, so it can show the evidence beside the patch (#127).
+    if (matchesAction('pr.diff', input, k) && onOpenDiff) onOpenDiff(pr, state.detail ? { detail: state.detail, inspectedHead: inspected.current } : null)
   })
 
   const detail = state.detail
   const rec = detail?.record
   const fresh = rec ? freshness(rec.fetched_at, now) : null
-  const banners = []
-  if (state.phase === 'ok' && detail) {
-    if (detail.head.state === 'stale') banners.push({ id: 'head', tone: 'bad', words: '✗ The head changed since you opened this. What you read earlier no longer applies.' })
-    if (state.refreshError) banners.push({ id: 'refresh', tone: 'bad', words: `✗ Refresh failed: ${sanitizeRaw(classifyGhFailure(state.refreshError)?.cause || 'gh error')} Showing the reading from ${ageText(fresh?.age_ms)}.` })
-    else if (fresh?.stale && !state.refreshing) banners.push({ id: 'age', tone: 'warn', words: `◐ Read ${ageText(fresh.age_ms)}, older than a minute: ${firstActionKey('list.refresh', 'r')} reads it again before you rely on it.` })
-  }
+  const banners = state.phase === 'ok' && detail ? evidenceBanners(detail, state, fresh) : []
   // Frame rows outside the list: border 3, banners, why 2, source 1, boundary 1, footer 1, shell 2.
   const height = Math.max(4, (stdout?.rows || 24) - 11 - banners.length)
   const start = Math.max(0, Math.min(selLine - Math.floor(height / 2), lines.length - height))
@@ -166,7 +212,7 @@ export function EvidenceView({ pr, repo, onClose, onOpenDiff, onOpenDetail, retu
   return (
     <Box flexDirection="column" height="100%">
       <Box borderStyle="single" borderColor={t.ui.border} paddingX={1} justifyContent="space-between">
-        <Text color={t.ui.selected} bold wrap="truncate">Evidence  {sanitize(repo)}#{pr.number}</Text>
+        <Text color={t.ui.selected} bold wrap="truncate">Evidence  {sanitize(repo)}#{pr.number}{inspected.current ? <Text color={t.ui.muted} bold={false}>  inspected {sanitize(String(inspected.current)).slice(0, 7)}</Text> : null}</Text>
         {rec && <Text color={t.ui.muted}>{state.refreshing ? 'reading…  ' : ''}{sanitize(String(rec.facts.state.value))}  read-only</Text>}
       </Box>
       {state.phase === 'loading' && (
@@ -206,7 +252,7 @@ export function EvidenceView({ pr, repo, onClose, onOpenDiff, onOpenDetail, retu
         <Text color={t.ui.dim} wrap="truncate">Observation only. It does not approve, merge or authorize anything. No AI was used.</Text>
       </Box>
       <Box paddingX={1}>
-        <Text color={t.ui.dim} wrap="truncate">{hintLine([['cursor.down', 'scroll'], ['list.refresh', 'refresh'], ['pr.diff', 'diff'], ...(onOpenDetail ? [['pr.open-selected', 'PR detail']] : [])])}  Esc {returnTo?.view && onReturn ? `back to ${sanitize(returnTo.view)}` : 'close'}</Text>
+        <Text color={t.ui.dim} wrap="truncate">{footerHint(stdout?.columns || 80, { diff: Boolean(onOpenDiff), manage: Boolean(onOpenDetail), back: returnTo?.view && onReturn ? `back to ${sanitize(returnTo.view)}` : 'close' })}</Text>
       </Box>
     </Box>
   )

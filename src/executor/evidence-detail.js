@@ -10,20 +10,26 @@
  * STABLE API (the review queue, #177, may consume these; names and shapes will not change
  * without a bump of EVIDENCE_DETAIL_VERSION):
  *
- *   loadEvidenceDetail(repo, number, { cache?, force?, inspectedHead?, now? })
+ *   loadEvidenceDetail(repo, number, { cache?, force?, inspectedHead?, inspectedBase?, now? })
  *       -> Promise<EvidenceDetail>
  *      Three independent reads (record, files, required checks). The record failing throws; the
  *      other two degrade to an explicit `unknown` fact plus an entry in `errors`, never a guess.
  *   classifyPath(path) -> 'test' | 'docs' | 'ci' | 'lockfile' | 'manifest' | 'source'
  *   fileObservations(files) -> observation[]            deterministic, each cites a path
  *   compareHead(inspectedHead, currentHead) -> { state: 'current'|'stale'|'unknown', inspected, current }
+ *   compareBase(inspectedBase, currentBase) -> the same shape for the base branch (a retarget)
  *   freshness(fetchedAt, now?, ttlMs?) -> { age_ms, stale }
  *   evidenceRows(detail, { now? }) -> Row[]             the flat, ordered, display-ready model
+ *      Sections follow GitHub's PR tabs (EVIDENCE_SECTIONS): Attention, then Conversation, Commits,
+ *      Checks and Files changed, then the author's own words and anything not read.
+ *   evidenceStrip(snapshot, { now?, diffHead? }) -> Part[]   the one-line summary the read-only diff
+ *      shows above the patch: warnings (moved head, retargeted base, unknown facts, stale reading)
+ *      first, then the checks / review / thread facts. Part: { tone, text }.
  *   returnTarget({ view, position, filter, key }) -> frozen { view, position, filter, key }
  *      The shape a caller (queue or detail) passes to the evidence view to get back where it was.
  *
  * EvidenceDetail:
- *   { schema_version, record, files, required_checks, head: compareHead(...), errors: [{part, message}], fetched_at }
+ *   { schema_version, record, files, required_checks, head: compareHead(...), base: compareBase(...), errors: [{part, message}], fetched_at }
  *   record          the evidence.js record with facts.required_checks replaced by `required_checks`
  *   files           fact whose value is { items[{path,additions,deletions,change_type,kind}], total,
  *                   returned, truncated, head } (value 'unknown' when it could not be read)
@@ -138,6 +144,18 @@ export function compareHead(inspectedHead, currentHead) {
   const current = currentHead && currentHead !== UNKNOWN ? currentHead : null
   if (!inspected || !current) return { state: 'unknown', inspected, current }
   return { state: inspected === current ? 'current' : 'stale', inspected, current }
+}
+
+/**
+ * Base branch the user first inspected vs the one GitHub reports now. A retarget changes what the
+ * diff, the checks and the reviews are judged against; the base branch moving forward does not
+ * change GitHub's PR diff (it is computed from the merge base), so only the branch name is compared.
+ * @param {string|null|undefined} inspectedBase
+ * @param {string|null|undefined} currentBase
+ * @returns {{state: 'current'|'stale'|'unknown', inspected: string|null, current: string|null}}
+ */
+export function compareBase(inspectedBase, currentBase) {
+  return compareHead(inspectedBase, currentBase)
 }
 
 /**
@@ -272,11 +290,12 @@ const messageOf = err => sanitizeRaw(err instanceof Error ? err.message : String
  * @param {any} [opts.cache]            createEvidenceCache() instance
  * @param {boolean} [opts.force]
  * @param {string|null} [opts.inspectedHead] head the user first inspected; defaults to the head read now
+ * @param {string|null} [opts.inspectedBase] base branch the user first inspected; defaults to the base read now
  * @param {boolean} [opts.reviewRequestedOfMe] the review queue placed this PR via the review-requested search; a single-PR read
  *   cannot know that for a team request, so the attention reasons are derived again with it (same function as the queue)
  * @param {() => number} [opts.now]
  */
-export async function loadEvidenceDetail(repo, number, { cache, force = false, inspectedHead = null, reviewRequestedOfMe = false, now = Date.now } = {}) {
+export async function loadEvidenceDetail(repo, number, { cache, force = false, inspectedHead = null, inspectedBase = null, reviewRequestedOfMe = false, now = Date.now } = {}) {
   validate(repo, number)
   const [recordR, filesR, requiredR] = await Promise.allSettled([
     fetchPRReviewEvidence(repo, number, { cache, force, now }),
@@ -296,6 +315,7 @@ export async function loadEvidenceDetail(repo, number, { cache, force = false, i
   const required = settle(requiredR, 'required_checks')
   const base = /** @type {any} */ (recordR.value)
   const currentHead = base.context.head.value
+  const currentBase = base.context.base.value
   const facts = { ...base.facts, required_checks: required }
   const asked = reviewRequestedOfMe || base.attention.some((/** @type {any} */ r) => r.code === 'review_requested')
   const attention = asked ? attentionReasons(facts, true) : base.attention
@@ -306,6 +326,7 @@ export async function loadEvidenceDetail(repo, number, { cache, force = false, i
     files,
     required_checks: required,
     head: compareHead(inspectedHead || currentHead, currentHead),
+    base: compareBase(inspectedBase || currentBase, currentBase),
     errors,
     fetched_at: fetchedAt,
   }
@@ -314,7 +335,13 @@ export async function loadEvidenceDetail(repo, number, { cache, force = false, i
 // Row builders. Pure: `detail` in, rows out. All GitHub text is cleaned here (prose with
 // sanitize(), paths with sanitizePath()); the view draws row.value as-is.
 
-/** @typedef {{section: string, label: string, value: string, tone: 'ok'|'bad'|'warn'|'muted'|'plain', source?: string, fetched_at?: string, untrusted?: boolean, explain?: string}} Row */
+/** @typedef {{section: string, label: string, value: string, tone: 'ok'|'bad'|'warn'|'muted'|'plain', source?: string, fetched_at?: string, untrusted?: boolean, file?: boolean, explain?: string}} Row */
+
+/**
+ * The fact sections, named and ordered like GitHub's PR tabs (#127 amendment 2026-10-22): the
+ * evidence view jumps to them with 1-4. Attention comes first, the author's own words last.
+ */
+export const EVIDENCE_SECTIONS = Object.freeze(['Conversation', 'Commits', 'Checks', 'Files changed'])
 
 const isUnknown = (/** @type {any} */ f) => f?.value === UNKNOWN
 const plural = (/** @type {number} */ n, /** @type {string} */ one, /** @type {string} */ many) => `${n} ${n === 1 ? one : many}`
@@ -327,8 +354,8 @@ const errorFor = (/** @type {any} */ detail, /** @type {string} */ part) => deta
 function rowBuilder() {
   /** @type {Row[]} */
   const rows = []
-  const row = (/** @type {string} */ section, /** @type {string} */ label, /** @type {string} */ value, /** @type {Row['tone']} */ tone = 'plain', /** @type {any} */ f = null, /** @type {boolean} */ untrusted = false) =>
-    rows.push({ section, label, value, tone, ...(f ? { source: f.source, fetched_at: f.fetched_at } : {}), ...(untrusted ? { untrusted: true } : {}) })
+  const row = (/** @type {string} */ section, /** @type {string} */ label, /** @type {string} */ value, /** @type {Row['tone']} */ tone = 'plain', /** @type {any} */ f = null, /** @type {boolean} */ untrusted = false, /** @type {boolean} */ file = false) =>
+    rows.push({ section, label, value, tone, ...(f ? { source: f.source, fetched_at: f.fetched_at } : {}), ...(untrusted ? { untrusted: true } : {}), ...(file ? { file: true } : {}) })
   const unknown = (/** @type {string} */ section, /** @type {string} */ label, /** @type {any} */ f, /** @type {string} */ why = '') =>
     row(section, label, `unknown${why ? ` (${sanitizeRaw(why)})` : ''}`, 'warn', f)
   return { rows, row, unknown }
@@ -336,16 +363,19 @@ function rowBuilder() {
 
 /** @typedef {ReturnType<typeof rowBuilder>} Builder */
 
-// Revision and freshness first: everything below is true of this head at this time.
-function revisionRows(/** @type {Builder} */ b, /** @type {any} */ detail, /** @type {number} */ now) {
+// The inspected revision and freshness (GitHub's Commits tab): the view's header and banners carry
+// the inspected head and any move, so the facts never read as being about a commit you did not see.
+function commitRows(/** @type {Builder} */ b, /** @type {any} */ detail, /** @type {number} */ now) {
   const rec = detail.record
   const head = detail.head
   const fr = freshness(rec.fetched_at, now)
-  b.row('Revision', 'head', head.current ? `${short(head.current)} on ${word(rec.context.base.value)}` : 'unknown', head.current ? 'plain' : 'warn', rec.context.head)
-  if (head.state === 'stale') b.row('Revision', 'changed', `head moved since you opened this: ${short(head.inspected)} -> ${short(head.current)}. Read the evidence again; earlier reading no longer applies`, 'bad')
-  else if (head.state === 'unknown') b.row('Revision', 'inspected', 'cannot compare: a head is unknown', 'warn')
-  else b.row('Revision', 'inspected', 'same head as when you opened this', 'ok')
-  b.row('Revision', 'read', `${ageText(fr.age_ms)}${fr.stale ? ', STALE: refresh before relying on it' : ''}`, fr.stale ? 'warn' : 'plain', { source: rec.identity.account === UNKNOWN ? 'github.graphql' : `github.graphql as ${sanitize(rec.identity.account)}`, fetched_at: rec.fetched_at })
+  b.row('Commits', 'head', head.current ? `${short(head.current)} on ${word(rec.context.base.value)}` : 'unknown', head.current ? 'plain' : 'warn', rec.context.head)
+  if (head.state === 'stale') b.row('Commits', 'changed', `head moved since you opened this: ${short(head.inspected)} -> ${short(head.current)}. Read the evidence again; earlier reading no longer applies`, 'bad')
+  else if (head.state === 'unknown') b.row('Commits', 'inspected', 'cannot compare: a head is unknown', 'warn')
+  else b.row('Commits', 'inspected', 'same head as when you opened this', 'ok')
+  const base = detail.base
+  if (base?.state === 'stale') b.row('Commits', 'base changed', `retargeted since you opened this: ${word(base.inspected)} -> ${word(base.current)}. The diff and checks are now against the new base`, 'bad', rec.context.base)
+  b.row('Commits', 'read', `${ageText(fr.age_ms)}${fr.stale ? ', STALE: refresh before relying on it' : ''}`, fr.stale ? 'warn' : 'plain', { source: rec.identity.account === UNKNOWN ? 'github.graphql' : `github.graphql as ${sanitize(rec.identity.account)}`, fetched_at: rec.fetched_at })
 }
 
 const BAD_REASONS = new Set(['ci_failing', 'merge_conflict', 'changes_requested', 'stale_approval'])
@@ -387,25 +417,25 @@ function checkRows(/** @type {Builder} */ b, /** @type {any} */ detail) {
 function reviewRows(/** @type {Builder} */ b, /** @type {any} */ facts) {
   const reviews = facts.reviews.value
   const decision = facts.review_decision.value
-  b.row('Review', 'decision', word(decision), decision === 'APPROVED' ? 'ok' : decision === UNKNOWN ? 'warn' : 'plain', facts.review_decision)
-  if (isUnknown(facts.reviews) || reviews.approvals === UNKNOWN) b.unknown('Review', 'reviews', facts.reviews)
+  b.row('Conversation', 'decision', word(decision), decision === 'APPROVED' ? 'ok' : decision === UNKNOWN ? 'warn' : 'plain', facts.review_decision)
+  if (isUnknown(facts.reviews) || reviews.approvals === UNKNOWN) b.unknown('Conversation', 'reviews', facts.reviews)
   else {
     const stale = reviews.staleApprovals > 0 ? `, ${reviews.staleApprovals} given on an earlier head (stale)` : ''
-    b.row('Review', 'approvals', `${plural(reviews.approvals, 'approval', 'approvals')}${stale}, ${reviews.changesRequested} requesting changes${reviews.truncated ? ' (lower bound: more reviews exist)' : ''}`, reviews.staleApprovals > 0 || reviews.changesRequested > 0 ? 'warn' : 'ok', facts.reviews)
-    if (reviews.mine !== undefined) b.row('Review', 'you', reviews.mine === UNKNOWN ? 'unknown' : word(reviews.mine).toLowerCase().replace('_', ' '), 'plain', facts.reviews)
+    b.row('Conversation', 'approvals', `${plural(reviews.approvals, 'approval', 'approvals')}${stale}, ${reviews.changesRequested} requesting changes${reviews.truncated ? ' (lower bound: more reviews exist)' : ''}`, reviews.staleApprovals > 0 || reviews.changesRequested > 0 ? 'warn' : 'ok', facts.reviews)
+    if (reviews.mine !== undefined) b.row('Conversation', 'you', reviews.mine === UNKNOWN ? 'unknown' : word(reviews.mine).toLowerCase().replace('_', ' '), 'plain', facts.reviews)
   }
   const requests = facts.review_requests.value
-  if (isUnknown(facts.review_requests) || requests.via === UNKNOWN) b.unknown('Review', 'requested of you', facts.review_requests)
-  else b.row('Review', 'requested of you', requests.via === 'team_unverified' ? `via a team (${requests.teams.map((/** @type {string} */ s) => sanitize(s)).join(', ')}); GitHub does not say which of your teams matched` : word(requests.via), 'plain', facts.review_requests)
+  if (isUnknown(facts.review_requests) || requests.via === UNKNOWN) b.unknown('Conversation', 'requested of you', facts.review_requests)
+  else b.row('Conversation', 'requested of you', requests.via === 'team_unverified' ? `via a team (${requests.teams.map((/** @type {string} */ s) => sanitize(s)).join(', ')}); GitHub does not say which of your teams matched` : word(requests.via), 'plain', facts.review_requests)
   const threads = facts.unresolved_threads.value
-  if (isUnknown(facts.unresolved_threads) || threads.unresolved === UNKNOWN) b.unknown('Review', 'threads', facts.unresolved_threads)
-  else b.row('Review', 'threads', `${threads.unresolved} unresolved${threads.truncated ? ' (lower bound)' : ''} of ${threads.total}`, threads.unresolved > 0 ? 'warn' : 'ok', facts.unresolved_threads)
+  if (isUnknown(facts.unresolved_threads) || threads.unresolved === UNKNOWN) b.unknown('Conversation', 'threads', facts.unresolved_threads)
+  else b.row('Conversation', 'threads', `${threads.unresolved} unresolved${threads.truncated ? ' (lower bound)' : ''} of ${threads.total}`, threads.unresolved > 0 ? 'warn' : 'ok', facts.unresolved_threads)
 }
 
 function mergeRows(/** @type {Builder} */ b, /** @type {any} */ facts) {
   const m = facts.mergeable.value
-  b.row('Merge', 'mergeable', word(m), m === 'MERGEABLE' ? 'ok' : m === 'CONFLICTING' ? 'bad' : 'warn', facts.mergeable)
-  b.row('Merge', 'draft', facts.is_draft.value === UNKNOWN ? 'unknown' : word(facts.is_draft.value), facts.is_draft.value === true ? 'warn' : 'plain', facts.is_draft)
+  b.row('Conversation', 'mergeable', word(m), m === 'MERGEABLE' ? 'ok' : m === 'CONFLICTING' ? 'bad' : 'warn', facts.mergeable)
+  b.row('Conversation', 'draft', facts.is_draft.value === UNKNOWN ? 'unknown' : word(facts.is_draft.value), facts.is_draft.value === true ? 'warn' : 'plain', facts.is_draft)
 }
 
 function observationValue(/** @type {{code: string, paths: string[]}} */ o, /** @type {any} */ v) {
@@ -416,17 +446,17 @@ function observationValue(/** @type {{code: string, paths: string[]}} */ o, /** 
 
 function fileRows(/** @type {Builder} */ b, /** @type {any} */ detail) {
   const files = detail.files
-  if (isUnknown(files)) { b.unknown('Files', 'files', files, errorFor(detail, 'files')); return }
+  if (isUnknown(files)) { b.unknown('Files changed', 'files', files, errorFor(detail, 'files')); return }
   const v = files.value
   const byKind = /** @type {Record<string, number>} */ ({})
   for (const f of v.items) byKind[f.kind] = (byKind[f.kind] || 0) + 1
   const adds = v.items.reduce((/** @type {number} */ s, /** @type {any} */ f) => s + f.additions, 0)
   const dels = v.items.reduce((/** @type {number} */ s, /** @type {any} */ f) => s + f.deletions, 0)
-  b.row('Files', 'changed', `${plural(v.total, 'file', 'files')}${v.truncated ? `; the first ${v.returned} are listed, the rest are in the diff (d)` : ''}  +${adds} -${dels}`, v.truncated ? 'warn' : 'plain', files)
-  b.row('Files', 'by path', Object.entries(byKind).map(([k, c]) => `${word(k)} ${c}`).join(', ') || 'none', 'plain', files)
-  if (v.head !== UNKNOWN && detail.head.current && v.head !== detail.head.current) b.row('Files', 'note', 'files were read at an earlier head than the record above; refresh', 'warn', files)
-  for (const o of fileObservations(v.items)) b.row('Files', word(o.code), observationValue(o, v), o.code === 'no_test_files_changed' ? 'muted' : 'warn', files)
-  for (const f of v.items) b.row('File', word(f.change_type).toLowerCase(), `+${f.additions} -${f.deletions}  ${sanitizePath(f.path)}`, 'plain')
+  b.row('Files changed', 'changed', `${plural(v.total, 'file', 'files')}${v.truncated ? `; the first ${v.returned} are listed, the rest are in the diff (d)` : ''}  +${adds} -${dels}`, v.truncated ? 'warn' : 'plain', files)
+  b.row('Files changed', 'by path', Object.entries(byKind).map(([k, c]) => `${word(k)} ${c}`).join(', ') || 'none', 'plain', files)
+  if (v.head !== UNKNOWN && detail.head.current && v.head !== detail.head.current) b.row('Files changed', 'note', 'files were read at an earlier head than the record above; refresh', 'warn', files)
+  for (const o of fileObservations(v.items)) b.row('Files changed', word(o.code), observationValue(o, v), o.code === 'no_test_files_changed' ? 'muted' : 'warn', files)
+  for (const f of v.items) b.row('Files changed', word(f.change_type).toLowerCase(), `+${f.additions} -${f.deletions}  ${sanitizePath(f.path)}`, 'plain', null, false, true)
 }
 
 // Author-written prose last and labelled: never an input to anything above.
@@ -449,13 +479,89 @@ function untrustedRows(/** @type {Builder} */ b, /** @type {any} */ rec) {
 export function evidenceRows(detail, { now = Date.now() } = {}) {
   const rec = detail.record
   const b = rowBuilder()
-  revisionRows(b, detail, now)
   attentionRows(b, rec)
-  checkRows(b, detail)
   reviewRows(b, rec.facts)
   mergeRows(b, rec.facts)
+  commitRows(b, detail, now)
+  checkRows(b, detail)
   fileRows(b, detail)
   untrustedRows(b, rec)
   for (const e of detail.errors) b.row('Not read', word(e.part), sanitizeRaw(e.message), 'warn')
   return b.rows.map(r => ({ ...r, explain: explainRow(r) }))
+}
+
+/** @typedef {{tone: 'ok'|'bad'|'warn'|'muted'|'plain', text: string}} StripPart */
+
+/** Facts the strip names when they could not be read: an unknown is said, never left out. */
+const STRIP_UNKNOWN = /** @type {const} */ ([
+  ['checks', 'checks'], ['required_checks', 'required checks'], ['review_decision', 'review'],
+  ['reviews', 'approvals'], ['unresolved_threads', 'threads'], ['mergeable', 'mergeability'],
+])
+
+/**
+ * A fact that could not be read, as a whole or in the part the strip reports (GitHub's own
+ * `UNKNOWN` mergeability counts: it has not been computed).
+ * @param {any} f
+ */
+const factUnknown = f => isUnknown(f) || f?.value === 'UNKNOWN' || ['state', 'approvals', 'unresolved'].some(k => f?.value?.[k] === UNKNOWN)
+
+/**
+ * The warnings of a snapshot, most serious first: a diff of another head than the one inspected,
+ * a retargeted base, facts that could not be read, a stale reading.
+ * @param {any} snapshot
+ * @param {{now: number, diffHead: string|null}} opts
+ * @returns {StripPart[]}
+ */
+function stripWarnings(snapshot, { now, diffHead }) {
+  const { detail } = snapshot
+  const inspected = snapshot.inspectedHead || detail.head?.inspected || null
+  /** @type {StripPart[]} */
+  const parts = []
+  const diff = diffHead && /^[0-9a-f]{7,64}$/i.test(diffHead) ? diffHead : null
+  if (diff && inspected && diff !== inspected) parts.push({ tone: 'bad', text: `✗ this diff is ${short(diff)}, you inspected ${short(inspected)}` })
+  else if (!diff && detail.head?.state === 'stale') parts.push({ tone: 'bad', text: `✗ head moved: ${short(detail.head.inspected)} -> ${short(detail.head.current)}` })
+  if (detail.base?.state === 'stale') parts.push({ tone: 'bad', text: `✗ base changed: ${word(detail.base.inspected)} -> ${word(detail.base.current)}` })
+  const facts = detail.record.facts
+  /** @type {string[]} */
+  const unknown = STRIP_UNKNOWN.filter(([k]) => factUnknown(facts[k])).map(([, name]) => name)
+  for (const e of detail.errors || []) {
+    const name = word(e.part).replace(/_/g, ' ')
+    if (!unknown.includes(name)) unknown.push(name)
+  }
+  if (unknown.length) parts.push({ tone: 'warn', text: `◐ unknown: ${unknown.join(', ')}` })
+  const fr = freshness(detail.record.fetched_at, now)
+  if (fr.stale) parts.push({ tone: 'warn', text: `◐ read ${ageText(fr.age_ms)}, stale` })
+  return parts
+}
+
+/**
+ * One line of evidence for the read-only diff (#127): what was inspected, how fresh, and what
+ * could not be read, beside the patch it describes. Warnings come first so a narrow terminal cuts
+ * facts, never a warning. Every GitHub value is cleaned here.
+ *
+ * @param {{detail: any, inspectedHead?: string|null}} snapshot what the evidence view had when it opened the diff
+ * @param {{now?: number, diffHead?: string|null}} [opts] diffHead: the head the diff was read at
+ * @returns {StripPart[]}
+ */
+export function evidenceStrip(snapshot, { now = Date.now(), diffHead = null } = {}) {
+  if (!snapshot?.detail?.record) return []
+  const facts = snapshot.detail.record.facts
+  const parts = stripWarnings(snapshot, { now, diffHead })
+  const checks = facts.checks?.value
+  if (!isUnknown(facts.checks) && checks?.state !== UNKNOWN) {
+    if (checks.failed > 0) parts.push({ tone: 'bad', text: `✗ checks ${checks.failed} failed of ${checks.total}` })
+    else if (checks.pending > 0) parts.push({ tone: 'warn', text: `◐ checks ${checks.pending} pending of ${checks.total}` })
+    else parts.push({ tone: checks.total > 0 ? 'ok' : 'plain', text: checks.total > 0 ? `✓ checks ${checks.passed} passed` : 'no checks reported' })
+  }
+  const required = snapshot.detail.required_checks
+  if (required && !isUnknown(required) && required.value.failing > 0) parts.push({ tone: 'bad', text: `✗ required ${required.value.failing} failing` })
+  const decision = facts.review_decision?.value
+  if (decision && decision !== UNKNOWN) parts.push({ tone: decision === 'APPROVED' ? 'ok' : 'plain', text: `review ${word(decision)}` })
+  const reviews = facts.reviews?.value
+  if (!isUnknown(facts.reviews) && reviews?.staleApprovals > 0) parts.push({ tone: 'warn', text: `◐ ${plural(reviews.staleApprovals, 'stale approval', 'stale approvals')}` })
+  const threads = facts.unresolved_threads?.value
+  if (!isUnknown(facts.unresolved_threads) && threads?.unresolved > 0) parts.push({ tone: 'warn', text: `◐ ${threads.unresolved} unresolved` })
+  const fr = freshness(snapshot.detail.record.fetched_at, now)
+  if (!fr.stale) parts.push({ tone: 'muted', text: `read ${ageText(fr.age_ms)}` })
+  return parts
 }
