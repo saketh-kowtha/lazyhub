@@ -152,8 +152,9 @@ function start({ cols = 100, rows = 30, env = {}, saved = true } = {}) {
 }
 
 // The group chips mark the current group with brackets; the row marker is the cursor.
-const START_GROUP = /\[\S+ Start \d+\]/
-const REVIEW_GROUP = /\[\S+ Review \d+\]/
+// A count is printed with "+" while a search has pages not loaded yet (a lower bound, #177).
+const START_GROUP = /\[\S+ Start \d+\+?\]/
+const REVIEW_GROUP = /\[\S+ Review \d+\+?\]/
 const cursorOn = id => new RegExp(`[▶>]\\s+\\S*${id}`)
 const mutating = args => classifyGh(args) === 'write'
   || (args[0] === 'pr' && ['merge', 'review', 'close', 'edit', 'comment', 'ready', 'reopen'].includes(args[1]))
@@ -267,6 +268,22 @@ async function runJourney({ cols, rows, label, ascii = false, firstRun = false }
     await s.waitFor(START_GROUP, `${label}: group kept`)
     await waitUntil(() => (row('ledger#88') === pickedRow ? true : `${row('ledger#88')}\n!= ${pickedRow}`), `${label}: the same row is under the cursor after coming back`)
     assert.equal(queueReads(s).length, loads + 2, `${label}: coming back reuses the loaded rows (only r and + read the queue)`)
+
+    // 4c. Find (/) over the loaded rows (#177): the box takes the typed text (no letter reaches the app),
+    // Enter keeps the filter, Esc clears it. No gh call.
+    await s.keys('/')
+    await s.waitFor(/loaded match \S Enter keeps/, `${label}: / opens the find box`)
+    await s.keys('ledger')
+    await s.waitFor(/\/ ledger/, `${label}: the typed text is in the box`)
+    s.write('\r')
+    await s.waitFor(/find "ledger": \d+ of \d+ loaded match/, `${label}: Enter keeps the filter and says how many loaded rows match`)
+    await s.waitFor(cursorOn('ledger#'), `${label}: the cursor is on a found row`)
+    assert.doesNotMatch(s.text(), /platform#412/, `${label}: rows that do not match are hidden`)
+    s.write('\x1b')
+    await s.gone(/find "ledger"/, `${label}: Esc clears the filter`)
+    await s.waitFor(/platform#412/, `${label}: every row is back`)
+    assert.match(s.text(), /Review queue/, `${label}: clearing the filter does not leave the queue`)
+    assert.equal(queueReads(s).length, loads + 2, `${label}: finding makes no gh call`)
 
     // 5. q leaves the queue for the pane it came from.
     s.write('q')

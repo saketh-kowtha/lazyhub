@@ -212,8 +212,9 @@ The PR list stands in for the read-only queue. Counts exclude typed text.
 | 7 | Resolve a review thread | `Enter`, `v`, `z` | 3 | 3 |
 | 8 | Check out a PR branch | `b`, `y` | 2 | 2 |
 | 9 | Open the PR in the browser | `o` | 1 | 1 |
+| 10 | Find a PR by text in the queue scope | `/`, text, `Enter` (measured in `src/features/queue/view.test.jsx`, over the loaded rows) | 2 + text | 2 + text |
 
-Task 10 (find by text) and the queue-group paths (`5`, section `3`) wait for #177 / #201.
+The queue-group paths (`5`, section `3`) wait for #201.
 
 Assumptions for "today": launched inside a repo, default pane `focus`, persisted PR
 scope `own` (the default), target PR is the first row of its list. Counts were derived by

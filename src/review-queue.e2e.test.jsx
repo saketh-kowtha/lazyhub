@@ -241,6 +241,28 @@ describe('review queue in the app (#177)', () => {
     expect(view.lastFrame()).not.toContain('Review queue')
   })
 
+  it('find (/) -> evidence -> Esc keeps the filter and the row; Esc clears the filter, then leaves the queue', async () => {
+    const view = await openQueue()
+    await press([key('/'), ...'shard'.split('').map(ch => key(ch)), ENTER])
+    expect(rowLine(view, 'Shard the worker queue')).toContain('▶')
+    expect(view.lastFrame()).not.toContain('Retry in webhook sender')
+    // typed letters went to the box, not to the app (no pane switch, no scope cycle, no quit)
+    expect(view.lastFrame()).toContain('Review queue')
+    await press([ENTER])
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('acme/platform#409'))
+    await press([ESC])
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Review queue'))
+    expect(rowLine(view, 'Shard the worker queue')).toContain('▶')
+    expect(view.lastFrame()).toContain('find "shard": 1 of 7 loaded match')
+    expect(view.lastFrame()).not.toContain('Retry in webhook sender')
+    await press([ESC])
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Retry in webhook sender'))
+    expect(view.lastFrame()).toContain('Review queue')
+    await press([ESC])
+    await waitForExpectation(() => expect(view.lastFrame()).not.toContain('Review queue'))
+    expect(executor.fetchReviewQueueEvidence).toHaveBeenCalledTimes(1)
+  })
+
   it('the footer and ? help list the queue keys, g q, and no write verb', async () => {
     const view = await openQueue()
     const footer = view.lastFrame()
@@ -257,7 +279,9 @@ describe('review queue in the app (#177)', () => {
     expect(help).toContain('Keyboard Reference — Queue view')
     expect(help).not.toContain('Approve')
     expect(help).not.toContain('Merge')
-    expect(help).not.toMatch(/Search|Filter/)
+    // `/` finds in the queue (#177); no other list filter is offered.
+    expect(help).toMatch(/\/\s+Search the active/)
+    expect(help).not.toMatch(/Filter/)
   })
 })
 

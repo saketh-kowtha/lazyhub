@@ -292,3 +292,200 @@ describe('ReviewQueue at 80 columns (Alpha journey)', () => {
     expect(Object.values(fetcher.mock.calls[2][0].after)).toContain('c1')
   })
 })
+
+describe('ReviewQueue find (/) over the loaded rows (#177)', () => {
+  const ENTER = { return: true }
+  const ESC = { escape: true }
+  async function type(text) { for (const ch of text) await press(ch) }
+  const cursorRow = v => frame(v).split('\n').find(l => /▶ \S+#\d+/.test(l)) || ''
+
+  it('/, text, Enter: two keys put the found PR under the cursor, with no gh call', async () => {
+    const { view, fetch } = mount()
+    await waitForExpectation(() => expect(frame(view)).toContain('Retry in webhook sender'))
+    await flush(20)
+    let keys = 0
+    await press('/'); keys += 1
+    await type('ledger')
+    await press('', ENTER); keys += 1
+    expect(keys).toBeLessThanOrEqual(2) // docs/mockups/keymap-canonical.md task 10: 2 + text
+    expect(cursorRow(view)).toContain('New form lib')
+    expect(frame(view)).not.toContain('Retry in webhook sender')
+    expect(frame(view)).toContain('find "ledger": 1 of 7 loaded match · Esc clears')
+    // the rank line keeps the row's place in the whole queue, not in the filtered view
+    expect(frame(view)).toMatch(/rank\s+2 of 7/)
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('filters live while typing and matches number, author and the reason on the row', async () => {
+    const { view } = mount({ width: 120 })
+    await waitForExpectation(() => expect(frame(view)).toContain('Retry in webhook sender'))
+    await flush(20)
+    await press('/')
+    await type('#409')
+    expect(frame(view)).toContain('/ #409_')
+    expect(frame(view)).toContain('1 of 7 loaded match · Enter keeps · Esc clears')
+    // letters that are queue keys (r, s, o, g, q) are text while the box is open
+    await type('rsogq')
+    expect(frame(view)).toContain('/ #409rsogq_')
+    expect(frame(view)).toContain('0 of 7 loaded match')
+    for (let i = 0; i < 5; i += 1) await press('', { backspace: true })
+    expect(frame(view)).toContain('/ #409_')
+    expect(frame(view)).toContain('Shard the worker queue')
+    expect(frame(view)).not.toContain('Docs sweep')
+    await press('', ESC)
+    expect(frame(view)).toContain('Docs sweep')
+    await press('/')
+    await type('team')
+    await press('', ENTER)
+    expect(cursorRow(view)).toContain('New form lib')
+    await press('/')
+    await press('', ESC)
+    await press('/')
+    await type('@alice')
+    await press('', ENTER)
+    expect(frame(view)).toContain('find "@alice": 7 of 7 loaded match')
+  })
+
+  it('a kept filter is one level: Esc clears it and the queue shows every row again', async () => {
+    const { view } = mount()
+    await waitForExpectation(() => expect(frame(view)).toContain('Retry in webhook sender'))
+    await flush(20)
+    await press('/')
+    await type('node 22')
+    await press('', ENTER)
+    expect(frame(view)).toContain('Upgrade to Node 22')
+    expect(frame(view)).not.toContain('Docs sweep')
+    await press('', ESC)
+    expect(frame(view)).toContain('Docs sweep')
+    expect(frame(view)).not.toContain('find "')
+  })
+
+  it('keeps the filter, group and row when a PR is opened and the queue is shown again', async () => {
+    const onOpen = vi.fn()
+    const first = mount({ onOpen })
+    await waitForExpectation(() => expect(frame(first.view)).toContain('Retry in webhook sender'))
+    await flush(20)
+    await press('/')
+    await type('platform')
+    await press('', ENTER)
+    await press('j')
+    expect(cursorRow(first.view)).toContain('Shard the worker queue')
+    await press('', ENTER)
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ identity: expect.objectContaining({ number: 409 }) }))
+    first.view.unmount()
+    const again = mount({ fetcher: first.fetch })
+    await waitForExpectation(() => expect(frame(again.view)).toContain('Shard the worker queue'))
+    await flush(20)
+    expect(cursorRow(again.view)).toContain('Shard the worker queue')
+    expect(frame(again.view)).toContain('find "platform": 2 of 7 loaded match')
+    expect(frame(again.view)).not.toContain('Docs sweep')
+  })
+
+  it('no match: says so, and when pages are not loaded points at + instead of claiming none exist', async () => {
+    const result = queueResult(sampleItems(), { truncation: { review_requested: { total: 91, has_more: true, next_cursor: 'RR1' } } })
+    const { view } = mount({ result, width: 120 })
+    await waitForExpectation(() => expect(frame(view)).toContain('Retry in webhook sender'))
+    await flush(20)
+    await press('/')
+    await type('zzz')
+    await press('', ENTER)
+    expect(frame(view)).toContain('No loaded pull request matches "zzz". + loads more to look further;')
+    expect(frame(view)).toContain('find "zzz": 0 of 7 loaded match · not all loaded, + loads more · Esc clears')
+  })
+
+  it('Enter on a group with no match moves the cursor to the first match in Start here', async () => {
+    const { view } = mount()
+    await waitForExpectation(() => expect(frame(view)).toContain('Retry in webhook sender'))
+    await flush(20)
+    await press(']') // Needs my review
+    await press('/')
+    await type('docs')
+    expect(frame(view)).toContain('No match for "docs" in "Needs my review"')
+    await press('', ENTER)
+    expect(cursorRow(view)).toContain('Docs sweep')
+    expect(frame(view)).toContain('[◆ Start 1]')
+  })
+})
+
+describe('ReviewQueue per host (#177 amendment: never mix hosts)', () => {
+  it('rows read on one host are never shown for another, even while they are fresh', async () => {
+    const saved = process.env.GH_HOST
+    try {
+      delete process.env.GH_HOST
+      const fresh = () => Date.parse(FETCHED_AT) + 1_000
+      const first = mount({ now: fresh })
+      await waitForExpectation(() => expect(frame(first.view)).toContain('Retry in webhook sender'))
+      first.view.unmount()
+      process.env.GH_HOST = 'ghe.acme.test'
+      const ghe = vi.fn(async () => ({ ...queueResult([]), host: 'ghe.acme.test' }))
+      const second = mount({ fetcher: ghe, now: fresh })
+      await waitForExpectation(() => expect(frame(second.view)).toContain('Nothing needs your attention here'))
+      expect(ghe).toHaveBeenCalledTimes(1)
+      expect(frame(second.view)).toContain('ghe.acme.test')
+      expect(frame(second.view)).not.toContain('Retry in webhook sender')
+    } finally {
+      if (saved === undefined) delete process.env.GH_HOST
+      else process.env.GH_HOST = saved
+    }
+  })
+})
+
+describe('ReviewQueue freshness, partial reads and lower-bound counts (#177)', () => {
+  it('marks rows older than the freshness window as stale, with their age', async () => {
+    const { view } = mount({ now: () => Date.parse(FETCHED_AT) + 3 * 60_000 })
+    await waitForExpectation(() => expect(frame(view)).toContain('Retry in webhook sender'))
+    expect(frame(view)).toContain('◐ stale · updated')
+  })
+
+  it('offline: keeps the rows, marks them cached and names the cause', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(queueResult(sampleItems()))
+    const { view } = mount({ fetcher: fetch, width: 120 })
+    await waitForExpectation(() => expect(frame(view)).toContain('Retry in webhook sender'))
+    await flush(20)
+    fetch.mockRejectedValueOnce(Object.assign(new Error('error connecting to api.github.com'), { stderr: 'dial tcp: lookup api.github.com: no such host' }))
+    await press('r')
+    await waitForExpectation(() => expect(frame(view)).toContain('⊘ offline · cached'))
+    expect(frame(view)).toContain('Retry in webhook sender')
+    expect(frame(view)).toContain('refresh failed: Cannot reach api.github.com')
+  })
+
+  it('rate limited: keeps the rows and gives GitHub\'s reset time from the queue\'s own reading', async () => {
+    const reset = new Date(Date.now() + 6 * 60_000).toISOString()
+    const fetch = vi.fn().mockResolvedValueOnce({ ...queueResult(sampleItems()), rate_limit: { remaining: 0, cost: 1, reset_at: reset, low: true } })
+    const { view } = mount({ fetcher: fetch, width: 170 })
+    await waitForExpectation(() => expect(frame(view)).toContain('Retry in webhook sender'))
+    await flush(20)
+    fetch.mockRejectedValueOnce(Object.assign(new Error('API rate limit exceeded'), { args: ['api', 'graphql'] }))
+    await press('r')
+    await waitForExpectation(() => expect(frame(view)).toContain('◷ rate limited · cached'))
+    expect(frame(view)).toMatch(/refresh failed: GitHub API rate limit reached.*Resets at \d\d:\d\d/)
+  })
+
+  it('a partial read says how much failed and why, and points at r when there is no next page', async () => {
+    const result = {
+      ...queueResult(sampleItems(), { truncation: { review_requested: { has_more: true, next_cursor: null, unreadable: 1, unavailable: 'not readable (FORBIDDEN: SAML)' } } }),
+      partial: [{ where: 'review_requested[2]', reason: 'not readable (FORBIDDEN: SAML)' }],
+    }
+    const { view } = mount({ result, width: 120 })
+    await waitForExpectation(() => expect(frame(view)).toContain('Retry in webhook sender'))
+    await flush(20)
+    expect(frame(view)).toContain('⚠ partial ·')
+    expect(frame(view)).toContain('⚠ partial: 1 part of the read failed (not readable (FORBIDDEN: SAML)) · r retries')
+    expect(frame(view)).not.toContain('+ loads more')
+  })
+
+  it('counts are lower bounds while a search has more pages: each is printed with +', async () => {
+    const result = queueResult(sampleItems(), { truncation: { review_requested: { total: 91, has_more: true, next_cursor: 'RR1' } } })
+    const narrow = mount({ result })
+    await waitForExpectation(() => expect(frame(narrow.view)).toContain('Retry in webhook sender'))
+    await flush(20)
+    expect(frame(narrow.view)).toContain('[◆ Start 7+]')
+    expect(frame(narrow.view)).toContain('◔ Review 2+')
+    narrow.view.unmount()
+    resetQueueMemory()
+    const wide = mount({ result, width: 120 })
+    await waitForExpectation(() => expect(frame(wide.view)).toContain('Retry in webhook sender'))
+    expect(frame(wide.view)).toMatch(/Needs my review\s+2\+/)
+    expect(frame(wide.view)).toContain('total 7 loaded, more exist')
+  })
+})

@@ -1,6 +1,7 @@
 // Memory + gh fan-out budget check for the TUI (#311).
 //
-// Drives Focus -> PR list -> detail -> diff against a stub `gh`, samples the
+// Drives Focus -> review queue (at scale: every page of 1,000 PRs over 500 repos,
+// #177) -> PR list -> detail -> diff against a stub `gh`, samples the
 // lazyhub process's peak RSS, and counts the most `gh` children alive at once.
 // Fails when peak RSS exceeds the budget. Run on the CI memory-limited job:
 //   systemd-run --user --scope -p MemoryMax=512M npm run test:memory
@@ -16,7 +17,7 @@ import { execFileSync } from 'child_process'
 import { tmpdir } from 'os'
 import { join, delimiter } from 'path'
 import pty from 'node-pty'
-import { installGhStub, nodePtyProblem, skipOrFail } from './fixtures.js'
+import { installGhStub, nodePtyProblem, skipOrFail, QUEUE_SCALE_PRS } from './fixtures.js'
 
 const ROOT = new URL('../..', import.meta.url).pathname
 const BIN = join(ROOT, 'dist', 'lazyhub.js')
@@ -54,10 +55,17 @@ function maxConcurrentGh(traceFile) {
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const STEP_MS = 1500
+// The queue reads 30 PRs per search per page (useReviewQueue QUEUE_PAGE): 17 pages for 500 per search.
+const QUEUE_PAGES = Math.ceil(QUEUE_SCALE_PRS / 2 / 30)
+const QUEUE_KEY_MS = 500
 
 const temp = mkdtempSync(join(tmpdir(), 'lazyhub-mem-'))
 const traceFile = join(temp, 'gh-trace')
 appendFileSync(traceFile, '')
+/** Review-queue reads logged by the stub gh, one "<reviewAfter> <authoredAfter>" line each. */
+function queueReadLines() {
+  try { return readFileSync(`${traceFile}.queue`, 'utf8').trim().split('\n').filter(Boolean) } catch { return [] }
+}
 const stubBin = installGhStub(temp, traceFile, { scale: SCALE })
 let output = ''
 let peak = 0
@@ -74,6 +82,25 @@ try {
   })
   term.onData(data => { output += data })
   const sampler = setInterval(() => { peak = Math.max(peak, rssMb(term.pid)) }, 50)
+
+  // The review queue first (#177): open it, and at scale page through all 1,000 PRs of 500 repos with `+`
+  // (one key per page, each given time to land: a `+` during a read is remembered once, not counted).
+  await sleep(STEP_MS)
+  for (const key of 'gq') { term.write(key); await sleep(50) }
+  await sleep(STEP_MS)
+  // At scale, press `+` again only once the previous page was read (the stub logs each read), so a slow
+  // runner neither drops pages nor stops early; bounded by a deadline.
+  if (SCALE) {
+    const deadline = Date.now() + QUEUE_PAGES * 4000
+    while (Date.now() < deadline && queueReadLines().length < QUEUE_PAGES) {
+      const before = queueReadLines().length
+      term.write('+')
+      while (Date.now() < deadline && queueReadLines().length === before) await sleep(QUEUE_KEY_MS / 5)
+      await sleep(QUEUE_KEY_MS)
+    }
+  }
+  term.write('j'); await sleep(STEP_MS)
+  term.write('q'); await sleep(STEP_MS)
 
   // Fixed settle time per step: screen-scraping is unreliable on some Linux runners.
   const journey = SCALE ? [null, 'gp', 'j'.repeat(95), 'j'.repeat(95), 'j'.repeat(95), '\r', 'd', 'J'.repeat(40), 'r'] : [null, 'gp', '\r', 'd', 'r']
@@ -92,9 +119,18 @@ try {
   // Scale: the list must have paged past the first 100 rows (numbers count down from 1200).
   const lowestPr = Math.min(...[...plain.matchAll(/(?:Scale PR #|#)(\d+)(?:\s+Scale| fixture)/g)].map(m => Number(m[1])))
   const gh = maxConcurrentGh(traceFile)
-  const result = { peakRssMb: Math.round(peak * 10) / 10, budgetMb: BUDGET_MB, maxConcurrentGh: gh.max, ghCalls: gh.total, ...(SCALE ? { scale: true, lowestPrSeen: lowestPr } : {}) }
+  const queueReads = queueReadLines()
+  const lastPage = String((QUEUE_PAGES - 1) * 30)
+  const result = {
+    peakRssMb: Math.round(peak * 10) / 10, budgetMb: BUDGET_MB, maxConcurrentGh: gh.max, ghCalls: gh.total, queueReads: queueReads.length,
+    ...(SCALE ? { scale: true, lowestPrSeen: lowestPr, queuePrs: QUEUE_SCALE_PRS } : {}),
+  }
   process.stdout.write(`${JSON.stringify(result)}\n`)
-  if (SCALE) assert.ok(lowestPr <= 1100, `PR list never paged past the first 100 rows (lowest PR seen: #${lowestPr})`)
+  assert.ok(queueReads.length >= 1, 'the review queue was never read; the queue is not part of the measurement')
+  if (SCALE) {
+    assert.ok(lowestPr <= 1100, `PR list never paged past the first 100 rows (lowest PR seen: #${lowestPr})`)
+    assert.ok(queueReads.includes(`${lastPage} ${lastPage}`), `the queue never loaded its last page (reads: ${queueReads.join(', ')})`)
+  }
   assert.ok(peak > 0, 'could not sample the lazyhub process RSS')
   assert.ok(peak <= BUDGET_MB, `TUI peak RSS ${result.peakRssMb} MB exceeds budget ${BUDGET_MB} MB`)
 } finally {
