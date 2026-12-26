@@ -1,5 +1,36 @@
 # Changelog
 
+## v26.7.0
+
+# lazyhub v26.7.0
+
+Finishes the read-only review journey and adds agent-facing review tools.
+
+### New
+
+- **Review queue**: `/` finds within the queue; a "Start here" group ranks what needs you; row badges for size, CI, conflicts, collisions and bots; new signals for a PR that changed since your review and for a review that is blocking someone. From a row, `S` opens Review Story, `f` why CI is red and `K` collisions, and Esc returns to the same row, group and filter.
+- **Queue as start view**: set `[app] default_pane = "queue"` to open the review queue when `lazyhub` starts (Focus stays the default).
+- **Review evidence**: GitHub-named sections (Conversation, Commits, Checks, Files changed) with `1`-`4` to jump; freshness that ticks and warns when stale; a plain explanation for every fact; a warning when the base branch changes; the read-only diff shows the evidence beside it.
+- **Agent review tools**: read-only `queue`, `evidence`, `why-red`, `claims`, `collisions` and `story` commands over MCP (`lazyhub --mcp`) and as `--json` CLI commands, which say when GitHub answered only part of a read.
+- **Multi-mark**: `v` marks PR and issue rows, and `y` copies every marked link. The issue list remembers its filter per repository.
+- **Claims check**: an optional AI pass, and hardening against hostile descriptions.
+
+### Fixed
+
+- Partial GitHub answers no longer fail the queue, evidence or `lazyhub watch-only`; what could not be read is shown as unknown, never as "none".
+- Large `lazyhub --mcp` and `--json` replies are no longer cut off on macOS.
+- `lazyhub doctor --ai` prints the AI provider report; a bare `--repo` is an error instead of being ignored.
+- List cursors stay on the first row when moving through an empty list.
+
+### Performance
+
+- Zero work while idle, synchronized output per frame and the Node compile cache at startup.
+- Fewer `gh` processes on the PR list and detail, with gh concurrency derived from the CPU count.
+
+**Full Changelog:** [`v26.6.3...v26.7.0`](https://github.com/saketh-kowtha/lazyhub/compare/v26.6.3...v26.7.0)
+
+---
+
 ## v26.6.3
 
 # lazyhub v26.6.3
