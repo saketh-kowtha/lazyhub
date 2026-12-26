@@ -356,6 +356,34 @@ describe('write keys confirm first and cancel does nothing', () => {
     release()
   })
 
+  // #314: reads never prompt. Each read key from the PR row acts at once: no confirmation
+  // is drawn and no write function runs.
+  const WRITES = ['reviewPR', 'mergePR', 'closePR', 'checkoutBranch', 'enableAutoMerge', 'disableAutoMerge', 'addPRComment', 'rerunCheckRun', 'rerunRun', 'markPRReady', 'convertPRToDraft']
+  const READ_KEYS = [
+    { name: 'open the detail (Enter)', steps: [ENTER], shows: 'Adds retries.' },
+    { name: 'open the diff (d)', steps: [key('d')], shows: '] next file' },
+    { name: 'open in the browser (o)', steps: [key('o')], ran: () => expect(execaSpy).toHaveBeenCalledWith(expect.any(String), ['https://example.test/pr/412']) },
+    { name: 'copy the link (y)', steps: [key('y')] },
+    { name: 'cycle the state filter (f)', steps: [key('f')] },
+    { name: 'cycle the scope (s)', steps: [key('s')] },
+    { name: 'toggle the preview (p)', steps: [key('p')] },
+    { name: 'refresh (r)', steps: [key('r')] },
+  ]
+  for (const r of READ_KEYS) {
+    it(`read: ${r.name} never prompts and writes nothing`, async () => {
+      const view = renderWithProviders(<App repo="owner/repo" />)
+      await waitForExpectation(() => expect(view.lastFrame()).toContain('Retry in webhook sender'))
+      await flush(30)
+      const count = await press(r.steps)
+      expect(count).toBe(1)
+      if (r.shows) await waitForExpectation(() => expect(view.lastFrame()).toContain(r.shows))
+      if (r.ran) await waitForExpectation(r.ran)
+      await flush(30)
+      expect(view.lastFrame()).not.toContain('[Enter] confirm')
+      for (const fn of WRITES) expect(executor[fn]).not.toHaveBeenCalled()
+    })
+  }
+
   it('auto-merge writes only after yes', async () => {
     const view = renderWithProviders(<App repo="owner/repo" />)
     await waitForExpectation(() => expect(view.lastFrame()).toContain('Retry in webhook sender'))
