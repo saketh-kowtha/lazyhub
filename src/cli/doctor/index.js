@@ -30,32 +30,43 @@ Exit codes:
 `
 
 /**
- * @param argv
- * @param out
- * @param err
+ * Every argument is checked before any report runs, so a typo is an error rather than ignored.
+ * @param {string[]} argv
+ * @returns {{error?: string, json?: boolean, coverage?: boolean, ai?: boolean, configOnly?: boolean, repoArg?: string}}
  */
-export async function runDoctor(argv = process.argv.slice(2), out = process.stdout, err = process.stderr) {
-  if (argv.includes('--help') || argv.includes('-h')) { out.write(DOCTOR_USAGE); return 0 }
-  const usageError = message => { err.write(`lazyhub doctor: ${message}\n`); return 2 }
+function parseDoctorArgs(argv) {
   let repoArg
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--repo' || arg.startsWith('--repo=')) {
-      if (repoArg !== undefined) return usageError('--repo may be given only once')
+      if (repoArg !== undefined) return { error: '--repo may be given only once' }
       repoArg = arg === '--repo' ? argv[++i] : arg.slice('--repo='.length)
-      if (!repoArg || repoArg.startsWith('-')) return usageError('--repo needs owner/name')
+      if (!repoArg || repoArg.startsWith('-')) return { error: '--repo needs owner/name' }
     } else if (!FLAGS.has(arg)) {
-      return usageError(`unknown argument: ${sanitize(arg)} (see lazyhub doctor --help)`)
+      return { error: `unknown argument: ${sanitize(arg)} (see lazyhub doctor --help)` }
     }
   }
   const json = argv.includes('--json')
   const coverage = argv.includes('--coverage')
   const ai = argv.includes('--ai')
   const configOnly = argv.includes('--config') || (!ai && !coverage)
-  if (repoArg !== undefined && !coverage) return usageError('--repo applies only to --coverage')
-  if (repoArg !== undefined && !/^[\w.-]+\/[\w.-]+$/.test(repoArg)) return usageError('--repo must be owner/name')
-  if (json && ai) return usageError('--ai has no --json form; use it without --json')
-  if (json && configOnly && coverage) return usageError('--json accepts one report; use --config or --coverage, not both')
+  if (repoArg !== undefined && !coverage) return { error: '--repo applies only to --coverage' }
+  if (repoArg !== undefined && !/^[\w.-]+\/[\w.-]+$/.test(repoArg)) return { error: '--repo must be owner/name' }
+  if (json && ai) return { error: '--ai has no --json form; use it without --json' }
+  if (json && configOnly && coverage) return { error: '--json accepts one report; use --config or --coverage, not both' }
+  return { json, coverage, ai, configOnly, repoArg }
+}
+
+/**
+ * @param argv
+ * @param out
+ * @param err
+ */
+export async function runDoctor(argv = process.argv.slice(2), out = process.stdout, err = process.stderr) {
+  if (argv.includes('--help') || argv.includes('-h')) { out.write(DOCTOR_USAGE); return 0 }
+  const parsed = parseDoctorArgs(argv)
+  if (parsed.error) { err.write(`lazyhub doctor: ${parsed.error}\n`); return 2 }
+  const { json, coverage, ai, configOnly, repoArg } = parsed
   let ok = true
   if (configOnly) {
     const report = checkConfig()
