@@ -159,6 +159,9 @@ describe('cli surface', () => {
     expect(parseWatchOnlyArgs(['--json', '--repo=acme/widgets', '--limit', '5'])).toMatchObject({ json: true, repo: 'acme/widgets', limit: 5 })
     expect(parseWatchOnlyArgs(['--bogus']).error).toMatch(/unknown/)
     expect(parseWatchOnlyArgs(['--repo', 'nope']).error).toMatch(/owner\/name/)
+    for (const args of [['--repo'], ['--repo='], ['--repo', '--json']]) {
+      expect(parseWatchOnlyArgs(args).error, args.join(' ')).toBe('--repo needs owner/name')
+    }
   })
 
   it('renders human text and sanitizes GitHub-sourced strings', async () => {
