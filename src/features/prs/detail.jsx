@@ -236,7 +236,8 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
       if (id === 'pr.why-red') { setDialog('why-red'); return }
       if (id === 'cursor.down') {
         setCheckCursor(c => {
-          const next = Math.min(allChecksForNav.length - 1, c + 1)
+          // Never below 0: a refetch can leave no checks for a moment while checks mode is on.
+          const next = Math.max(0, Math.min(allChecksForNav.length - 1, c + 1))
           checkCursorRef.current = next
           return next
         })

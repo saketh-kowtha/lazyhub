@@ -99,6 +99,31 @@ describe('diff state and render contracts', () => {
     expect(liveScope()).toBe('view')
   })
 
+  it('keeps the first tree row selected when j is pressed in the tree before the file list arrives', async () => {
+    let listed = null
+    const base = useGh.getMockImplementation()
+    useGh.mockImplementation(fn => (fn.name === 'listPRDiffFiles'
+      ? { ...base(fn), data: listed, loading: !listed, isLoading: !listed }
+      : base(fn)))
+    let rerender
+    function Harness() {
+      const [, setN] = React.useState(0)
+      rerender = () => setN(n => n + 1)
+      return <DiffSession repo="owner/repo" prNumber={42} onBack={() => {}} onViewComments={() => {}} />
+    }
+    renderWithProviders(<Harness />)
+    await waitForExpectation(() => expect(currentState).not.toBeNull())
+    expect(currentState.rows).toHaveLength(0)
+    await sendInput(firstActionKey('diff.tree'))
+    await waitForExpectation(() => expect(currentState.showTree).toBe(true))
+    await sendInput('j')
+    listed = diffFilesPage(DIFF)
+    await act(async () => { rerender() })
+    await waitForExpectation(() => expect(currentState.rows).toHaveLength(7))
+    // No tree rows yet must not push the tree cursor before the first row.
+    expect(currentState.treeCursor).toBe(0)
+  })
+
   it('admin bypass keeps the message, waits for a confirm and needs the PR number typed', async () => {
     const { view, onBack } = mountSession()
     await waitForExpectation(() => expect(currentState).not.toBeNull())

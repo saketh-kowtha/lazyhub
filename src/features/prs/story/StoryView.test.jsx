@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGh } from '../../../hooks/useGh.js'
 import { listPRFilesPage, getReviewDelta } from '../../../executor.js'
@@ -82,6 +82,29 @@ describe('StoryView (#362)', () => {
     expect(view.lastFrame()).toContain('> 3. Config and docs')
     await sendInput('', { escape: true })
     await waitForExpectation(() => expect(onBack).toHaveBeenCalled())
+  })
+
+  it('keeps the first file selected when j is pressed while the story is still building', async () => {
+    firstPage = null
+    useGh.mockImplementation(fn => ({
+      data: fn === listPRFilesPage ? firstPage : fn === getReviewDelta ? delta : null,
+      loading: fn === listPRFilesPage && !firstPage, error: null, refetch: vi.fn(),
+    }))
+    let rerender
+    function Harness() {
+      const [, setN] = React.useState(0)
+      rerender = () => setN(n => n + 1)
+      return <StoryView repo="o/r" prNumber={7} onBack={() => {}} onOpenFile={() => {}} />
+    }
+    const view = renderWithProviders(<Harness />)
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Building review story'))
+    await sendInput('j')
+    await flush(5)
+    firstPage = page(FILES)
+    await act(async () => { rerender() })
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Review story #7'))
+    // No files yet must not push the cursor before the first file (no file selected).
+    expect(view.lastFrame()).toMatch(/>\s+src\/core\.js/)
   })
 
   it('marks files changed since the last review and counts them', async () => {
