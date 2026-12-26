@@ -69,8 +69,8 @@ updates:
       - dependency-name: eslint-plugin-react-hooks
         update-types: ['version-update:semver-major']
 
-      # Vitest 4 switched to rolldown which has cross-platform lockfile issues
-      # (https://github.com/npm/cli/issues/4828). Locking to 3.x.
+      # Vitest 5 requires Node 22.12+ while lazyhub supports Node 20 (engines,
+      # CI's Test (Node 20) job). Stay on Vitest 4.x until that floor moves (#388).
       - dependency-name: vitest
         update-types: ['version-update:semver-major']
       - dependency-name: '@vitest/coverage-v8'

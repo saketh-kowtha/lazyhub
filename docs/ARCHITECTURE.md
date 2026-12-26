@@ -104,7 +104,7 @@ The full, numbered list is "Hard invariants" in `AGENTS.md`; `docs/ARCHITECT_DEC
 7. Config is TOML only (`~/.config/lazyhub/lazyhub.toml`).
 8. Fast and complete: windowed rendering, page-by-page fetching, no silent truncation (D16).
 9. No telemetry. Default agent capability is read-only; there is no ungoverned write fallback.
-10. Pinned: React 18, ESLint 8, Vitest 3 (with the matching coverage plugin).
+10. Pinned: React 18, ESLint 8, Vitest 4.1 (with the matching coverage plugin; Vitest 5 needs Node 22, #388).
 
 ---
 
@@ -126,7 +126,7 @@ Everything above is the code as it is. This section is the destination, so every
 | Process | lazy daemon spawn, one IPC auth model, visible fallback | largely done (`scheduleDaemon`, `wire.js`, status notice) | R13 #491 |
 | Performance | large-repo budgets as a CI gate (D16) | `paging-audit.test.js`, PTY cold start, `test:memory` | R14 #510 |
 
-Rules for every refactor PR: behaviour-preserving unless a linked bug says otherwise; one step per PR; no dependency upgrades (Ink, React, ESLint, Vitest stay pinned); update the relevant section above in the same PR.
+Rules for every refactor PR: behaviour-preserving unless a linked bug says otherwise; one step per PR; no dependency upgrades (Ink, React, ESLint, Vitest stay on their pinned lines); update the relevant section above in the same PR.
 
 ---
 

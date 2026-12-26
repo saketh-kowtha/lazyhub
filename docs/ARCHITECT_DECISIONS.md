@@ -404,7 +404,7 @@ the per-run session token.
 **CI runs Vitest with V8 coverage enabled, enforces hard floors, uploads the HTML/JSON artifact, and comments the PR with a diff-aware report.**
 
 - **Why:** this repo now has a meaningful mix of unit tests and mocked TUI interaction tests, but regressions still slip through when coverage is invisible. A hard floor makes "tests passed" less hollow, and the PR report gives reviewers a quick read on what changed.
-- **How:** keep Vitest config in `vite.config.js`, use `@vitest/coverage-v8` pinned to the same major/minor line as Vitest 3, and emit `text`, `json-summary`, `json`, and `html` reports. CI runs the full Vitest suite with coverage enabled and compares PR coverage against the base branch with `davelosert/vitest-coverage-report-action@v2`.
+- **How:** keep Vitest config in `vite.config.js`, use `@vitest/coverage-v8` pinned to the same major/minor line as Vitest (4.1, #388), and emit `text`, `json-summary`, `json`, and `html` reports. CI runs the full Vitest suite with coverage enabled and compares PR coverage against the base branch with `davelosert/vitest-coverage-report-action@v2`.
 - **Current floors (`vite.config.js`):** statements `69`, branches `70`, functions `69`, lines `69` overall, plus per-directory floors for `src/cli/**` (85/78/84/85, statements/branches/functions/lines) and `src/daemon/**` (82/78/82/82). They sit under the measured baseline with a CI/platform margin, not at one local run. Raise them intentionally as coverage improves; don't quietly lower them to get a PR green. (The earlier floors of 48/58/45/48 in this section were long out of date.)
 - **Scope:** enforce thresholds against `src/**/*.{js,jsx}` with tests and support helpers excluded. Do not expand the gate to docs, build scripts, or editor integrations unless a future issue explicitly asks for that.
 - **Tracked in:** #138.
@@ -434,8 +434,8 @@ sessions don't need conversation history to know them.
    This is a hard line; do not propose adding it.
 7. **React pinned to ^18.** Ink 4 is incompatible with React 19. Do not bump.
 8. **ESLint pinned to ^8.** ESLint 9+ requires flat config migration; out of V1 scope.
-9. **Vitest pinned to ^3.** Vitest 4.1.8 passes the suite but changes V8 coverage remapping enough to break the current coverage floors. Keep Vitest 3.x and use npm overrides for patched transitive Vite/esbuild until the coverage gate is intentionally recalibrated.
-10. **Coverage plugin version must track Vitest's line.** If Vitest stays on 3.x, `@vitest/coverage-v8` stays on 3.x too.
+9. **Vitest pinned to ^4.1.12** (authorized via #388 on 2026-12-26 to close the tinypool, vitest and @vitest/mocker advisories). Coverage-v8 4 remaps V8 coverage onto the source more precisely and measures lower than 3.x on the same tests; the floors were kept and cleared with new tests (`docs/bugs/388-vitest-4.md`), not lowered. Vitest 5 requires Node 22.12+, so it waits until the Node 20 floor (`engines`, CI's Test (Node 20) job) is dropped.
+10. **Coverage plugin version must track Vitest's line.** `@vitest/coverage-v8` stays on the same major/minor as Vitest (4.1 now).
 11. **User config examples must use TOML.** The runtime source of truth is `~/.config/lazyhub/lazyhub.toml`; do not document `settings.json` or root-level JSON config snippets as current behavior.
 12. **Default shell assumptions matter in docs/tests.** On default config, the app starts on `focus` and the active panes are `focus`, `prs`, `issues`, `branches`, `actions`, `notifications` unless a spec explicitly overrides them.
 13. **Fast and complete (D16).** Windowed rendering, page-by-page fetching, and no

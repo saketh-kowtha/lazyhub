@@ -198,8 +198,10 @@ log: `docs/bugs/` and, up to B-91, `docs/ARCHITECTURE.md` §21). Check each one 
     display-only view-model parsers or at render, and `inkSafe()` (width only) runs last.
 13. **Pinned versions — do not bump without an issue explicitly authorizing it:**
     React `^18` (Ink 4 is incompatible with React 19), ESLint `^8` (9+ needs flat
-    config migration, out of scope), Vitest `^3` (`@vitest/coverage-v8` must
-    track the same major/minor line — bumping breaks the coverage floors).
+    config migration, out of scope), Vitest `^4.1.12` (`@vitest/coverage-v8` must
+    track the same major/minor line). Vitest 4 was authorized via #388 on 2026-12-26 to
+    close the tinypool, vitest and @vitest/mocker advisories; Vitest 5 needs Node 22, so it
+    waits until the Node 20 floor is dropped.
 14. **Config is TOML only** (`~/.config/lazyhub/lazyhub.toml`). Never document or
     introduce JSON config as current behavior.
 15. **Default shell assumption:** app starts on `focus`; active panes are

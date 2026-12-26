@@ -57,7 +57,7 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@vitejs/plugin-react": "^6.3.1",
-    "@vitest/coverage-v8": "^3.2.7",
+    "@vitest/coverage-v8": "^4.1.12",
     "chalk": "^5.3.0",
     "esbuild": "^0.28.2",
     "eslint": "^8.57.1",
@@ -75,13 +75,9 @@
     "timeago.js": "^4.3.1",
     "typescript": "^6.0.3",
     "vite": "^8.4.4",
-    "vitest": "^3.2.6"
+    "vitest": "^4.1.12"
   },
   "overrides": {
-    "esbuild": "$esbuild",
-    "test-exclude": {
-      "glob": "^14.0.2",
-      "minimatch": "^11.0.8"
-    }
+    "esbuild": "$esbuild"
   }
 }
