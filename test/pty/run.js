@@ -810,6 +810,7 @@ await import('./layers.js') // WARM-GH gate (#597 V3): overlays and back-navigat
 await import('./alpha-journey.js') // Review Alpha gate (#295): the read-only maintainer journey, runs on import
 await import('./claims.js') // claims check (#361): fixture PR, every status with evidence, AI pass fails closed, hostile text
 await import('./sync-output.js') // synchronized output gate (#618): begin/end-sync always paired, runs on import
+await import('./echo.js') // key echo check (#295): no key is echoed into a frame once waitForRawMode resolves
 
 if (spawnSync('tmux', ['-V']).status === 0) {
   await runLazyhubFlow({ useTmux: true })

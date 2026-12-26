@@ -10,7 +10,8 @@
 //   empty/auth/rate   the queue's empty state and its two day-one failures, each with the cause
 //   hostile      GitHub text full of OSC 52 / OSC 8 / CSI / BEL / ESC reaches the terminal as none of them
 //
-// Waits are on screen text. The only fixed pause is the short gap between the keys of a chord or burst, which
+// Waits are on screen text. No key is written before the app has put the terminal in raw mode: in cooked mode the
+// kernel echoes it into whatever frame is being written (waitForRawMode). The only fixed pause is the short gap between the keys of a chord or burst, which
 // the app must receive as separate key events; a busy app can still read a burst as one chunk, so a key that must
 // arrive on its own after a burst waits for a probe key's effect first (s.settle). A negative assertion ("nothing happened") is ordered behind a
 // positive probe key whose effect proves the earlier keys were handled.
@@ -20,7 +21,7 @@ import { tmpdir } from 'os'
 import { delimiter, join } from 'path'
 import pty from 'node-pty'
 import { removeTempDir, stopTerminal } from './cleanup.js'
-import { nodePtyProblem, skipOrFail, TerminalScreen } from './fixtures.js'
+import { nodePtyProblem, skipOrFail, TerminalScreen, waitForRawMode } from './fixtures.js'
 import { installShim } from '../support/gh-shim/shim.mjs'
 import { makeRepo } from '../support/launch-harness.mjs'
 import { classifyGh } from '../../src/daemon/protocol.js'
@@ -87,6 +88,7 @@ function start({ cols = 100, rows = 30, env = {}, saved = true } = {}) {
    */
   s.ready = async () => {
     await s.waitFor(/Focus|Review requested/, 'the Focus screen')
+    await waitForRawMode(s.term, 'raw mode before the first key (a key echoed into the first frame widens it)')
     for (let attempt = 0; ; attempt += 1) {
       s.write('?')
       try { await waitUntil(s.showing(/Keyboard Reference/), 'help overlay', 2500); break } catch (error) { if (attempt >= 5) throw error }
@@ -167,6 +169,7 @@ async function runJourney({ cols, rows, label, ascii = false, firstRun = false }
       // First launch inside the repo, nothing named anywhere: the picker offers the launch directory's repository.
       await s.waitFor(/Pick a repository to open/, `${label}: the first-run repository list`)
       assert.match(s.text(), /acme\/platform\s+\(current directory\)/, `${label}: the picker offers the repository of the launch directory`)
+      await waitForRawMode(s.term, 'raw mode before the first key (a key echoed into the picker frame garbles it)')
       // Keys sent before Ink attaches its handler are dropped: re-send Enter until Focus shows.
       for (let attempt = 0; ; attempt += 1) {
         s.write('\r')
