@@ -361,6 +361,26 @@ describe('useInfiniteQuery', () => {
     expect(api.hasMore).toBe(true)
   })
 
+  it('truncate drops the later pages without refetching page 1; paging resumes from page 1', async () => {
+    const { calls, fetchPage } = makeSource()
+    let api
+    function View() {
+      api = useInfiniteQuery(['truncate'], fetchPage, { ...opts, client })
+      return <Text>{`loaded=${api.loaded}`}</Text>
+    }
+    const view = render(<View />)
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('loaded=4'))
+    api.fetchNextPage()
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('loaded=8'))
+    api.truncate()
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('loaded=4'))
+    await flush(20)
+    expect(calls).toEqual([0, 4])
+    api.fetchNextPage()
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('loaded=8'))
+    expect(calls).toEqual([0, 4, 4])
+  })
+
   it('a later page in flight when reset runs is dropped', async () => {
     const slow = defer()
     const fetchPage = async ({ cursor }) => (cursor == null ? { items: ['a'], total: 2, next: 1 } : slow.promise)
