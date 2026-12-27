@@ -9,9 +9,10 @@ import React, { useState, useCallback, useEffect, useRef } from 'react'
 import { openUrl, copyToClipboard } from '../../services/platform.js'
 import { useStdout } from 'ink'
 import { useKeymapInput } from '../../config/keymap.js'
-import { useGh } from '../../hooks/useGh.js'
+import { useGhPages } from '../../hooks/useGhPages.js'
 import { useListController } from '../../hooks/useListController.js'
 import { useMutation } from '../../hooks/useMutation.js'
+import { usePaneDialog, usePaneReport } from '../../hooks/usePaneReport.js'
 import { listIssuesPage, getIssueRow } from '../../executor.js'
 import { ghQueryKey } from '../../data/ghKeys.js'
 import { closeIssueMutation, createIssueMutation } from '../../data/mutations/issues.js'
@@ -43,42 +44,38 @@ export function IssueList({ repo, listHeight = 10, innerWidth, onSelectIssue, on
   const [filterState, setFilterStateRaw] = useState(() => rememberedIssueFilter(repo) || _cfg.defaultFilter)
   const setFilterState = (next) => { setFilterStateRaw(next); rememberIssueFilter(repo, next) }
   const [sortMode, setSortMode] = useState('default') // 'default' | 'oldest'
-  const { data: firstPage, loading, error, refetch: refetchFirst, isStale } = useGh(listIssuesPage, [repo, { state: filterState, limit: _cfg.pageSize, sort: sortMode }])
+  // Cursor paging on the query layer (R2 #480, R9 #487): page 1 is the same read `useGh` made (same
+  // key, disk seed and health report); later pages are fetched by cursor, appended and never refetched (D16).
+  const pageDeps = [repo, { state: filterState, limit: _cfg.pageSize, sort: sortMode }]
+  const pages = useGhPages(listIssuesPage, pageDeps, {
+    getNextCursor: page => (page?.hasNextPage ? page.endCursor : null),
+    getItems: page => page?.items || [],
+    getTotal: page => page?.totalCount ?? null,
+  })
+  const { loading, firstError: error, isStale, hasMore: hasNextPage, total: totalCount, loadingMore, pageError, fetchNextPage } = pages
 
-  // Later pages are fetched by cursor and appended; earlier pages are never refetched (D16).
   const pageKey = `${repo}|${filterState}|${sortMode}`
-  const emptyMore = (key) => ({ key, items: [], endCursor: null, hasNextPage: null, totalCount: null, loading: false, error: null })
-  const [more, setMore] = useState(() => emptyMore(pageKey))
-  const extra = more.key === pageKey ? more : emptyMore(pageKey)
   // Writes patch rows in place (number -> row, or null when it left this filter) and
   // prepend created issues, so a close or label edit at row 400 keeps every loaded page.
+  // A new filter/sort starts clean: the patches belong to the key they were made under.
   const [overlay, setOverlay] = useState({ key: pageKey, rows: {}, added: [] })
   const patches = overlay.key === pageKey ? overlay : { key: pageKey, rows: {}, added: [] }
-  const inFlight = useRef(false)
   const currentKey = useRef(pageKey)
   currentKey.current = pageKey
-  // A new filter/sort starts clean: no pages, cursor or in-flight request carried over.
-  useEffect(() => {
-    inFlight.current = false
-    setMore(emptyMore(pageKey))
-    setOverlay({ key: pageKey, rows: {}, added: [] })
-  }, [pageKey]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Explicit `r`: start over from page 1.
+  // Explicit `r`: start over from page 1 (the later pages and the row patches are dropped).
+  const { reset } = pages
   const refetch = useCallback(() => {
-    inFlight.current = false
-    setMore(emptyMore(pageKey))
     setOverlay({ key: pageKey, rows: {}, added: [] })
-    refetchFirst()
-  }, [pageKey, refetchFirst])
-  const [dialog, setDialog] = useState(null)
+    reset()
+  }, [pageKey, reset])
+  // Claims the dialog scope while one is open and reports it to the shell.
+  const [dialog, setDialog] = usePaneDialog(onPaneState)
 
-  const hasNextPage = extra.hasNextPage ?? firstPage?.hasNextPage ?? false
-  const endCursor = extra.endCursor ?? firstPage?.endCursor ?? null
-  const totalCount = extra.totalCount ?? firstPage?.totalCount ?? null
+  const pagedItems = pages.items
   const rawItems = React.useMemo(() => {
     const seen = new Set()
-    return [...(firstPage?.items || []), ...extra.items].filter(i => !seen.has(i.number) && seen.add(i.number))
-  }, [firstPage, extra.items])
+    return pagedItems.filter(i => !seen.has(i.number) && seen.add(i.number))
+  }, [pagedItems])
   const items = React.useMemo(() => {
     const seen = new Set()
     return [...patches.added, ...rawItems]
@@ -92,33 +89,6 @@ export function IssueList({ repo, listHeight = 10, innerWidth, onSelectIssue, on
   const marks = useRowMarks(pageKey)
   const list = useListController({ items, height: visibleHeight, getId: i => i.number })
   const { cursor } = list
-
-  const loadMore = useCallback(async () => {
-    if (inFlight.current || !endCursor) return
-    const requestKey = pageKey
-    inFlight.current = true
-    setMore(prev => ({ ...(prev.key === requestKey ? prev : emptyMore(requestKey)), loading: true, error: null }))
-    try {
-      const page = await listIssuesPage(repo, { state: filterState, limit: _cfg.pageSize, sort: sortMode, after: endCursor })
-      if (currentKey.current !== requestKey) return // filter changed meanwhile: drop the stale page
-      setMore(prev => ({
-        key: requestKey,
-        items: [...(prev.key === requestKey ? prev.items : []), ...page.items],
-        endCursor: page.endCursor, hasNextPage: page.hasNextPage, totalCount: page.totalCount,
-        loading: false, error: null,
-      }))
-    } catch (err) {
-      if (currentKey.current !== requestKey) return
-      setMore(prev => ({ ...(prev.key === requestKey ? prev : emptyMore(requestKey)), loading: false, error: err }))
-    } finally {
-      if (currentKey.current === requestKey) inFlight.current = false
-    }
-  }, [repo, filterState, sortMode, endCursor, pageKey]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Retry only the page that failed; the pages already loaded stay.
-  const retryPage = useCallback(() => {
-    setMore(prev => (prev.key === pageKey ? { ...prev, error: null } : prev))
-  }, [pageKey])
 
   // After a write, re-read just that issue and patch its row (or drop it when it no
   // longer matches the filter). Falls back to a full refetch only if that read fails.
@@ -142,26 +112,19 @@ export function IssueList({ repo, listHeight = 10, innerWidth, onSelectIssue, on
     }
   }, [repo, filterState, sortMode, pageKey, refetch])
 
-  // Fetch the next cursor page when the cursor nears the end of what is loaded.
+  // Fetch the next cursor page when the cursor nears the end of what is loaded. A failed page
+  // stops the walk until `r` retries it.
   useEffect(() => {
-    if (hasNextPage && !loading && !error && !extra.loading && !extra.error && cursor >= rawItems.length - 10) loadMore()
-  }, [cursor, rawItems.length, hasNextPage, loading, error, extra.loading, extra.error, loadMore])
+    if (hasNextPage && !loading && !error && !loadingMore && !pageError && cursor >= rawItems.length - 10) fetchNextPage()
+  }, [cursor, rawItems.length, hasNextPage, loading, error, loadingMore, pageError, fetchNextPage])
 
-  useEffect(() => {
-    if (onPaneState) onPaneState({ loading, error, count: items.length, isStale })
-  }, [loading, error, items.length, isStale]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  useKeyScope('dialog', !!dialog)
-  useEffect(() => {
-    if (onPaneState) onPaneState({ dialogHint: dialog || null })
-    return () => { if (onPaneState) onPaneState({ dialogHint: null }) }
-  }, [dialog]) // eslint-disable-line react-hooks/exhaustive-deps
+  usePaneReport(onPaneState, { loading, error, count: items.length, isStale })
 
   // Writes run through useMutation (#453): pending line, double-submit guard, sticky failure.
   // The mutations live here, not in the dialogs, because the dialogs unmount as soon as they close.
   // Declared writes (src/data/mutations/issues.js): close patches the cached row and rolls back on failure;
   // afterwards the view re-reads just that one issue (one gh call), never the list.
-  const firstPageKey = ghQueryKey(listIssuesPage, [repo, { state: filterState, limit: _cfg.pageSize, sort: sortMode }])
+  const firstPageKey = ghQueryKey(listIssuesPage, pageDeps)
   const closeM = useMutation(closeIssueMutation(repo, firstPageKey), { onSuccess: (_r, [number]) => refreshIssue(number) })
   const createM = useMutation(createIssueMutation(repo), {
     onSuccess: (created) => {
@@ -199,12 +162,13 @@ export function IssueList({ repo, listHeight = 10, innerWidth, onSelectIssue, on
     return false
   }
 
+  // yieldToModal: while a dialog (search, new issue, close, pickers) owns the keys this handler stays silent.
   useKeymapInput((input, key) => {
     if (statusMsg?.persist) { closeM.dismiss(); createM.dismiss(); setNotice(null) }
-    if (dialog) return
     if (list.handleKey(input, key)) return
 
-    if (matchesAction('list.refresh', input, key, _actions)) { if (extra.error) retryPage(); else refetch(); return }
+    // `r` retries a failed later page (the loaded pages stay); otherwise it starts over from page 1.
+    if (matchesAction('list.refresh', input, key, _actions)) { if (pageError) fetchNextPage(); else refetch(); return }
     if (matchesAction('list.search', input, key, _actions)) { setDialog('fuzzy'); return }
     if (matchesAction('issue.new', input, key, _actions)) { setDialog('new'); return }
 
@@ -265,7 +229,7 @@ export function IssueList({ repo, listHeight = 10, innerWidth, onSelectIssue, on
       openUrl(issue.url)
       return
     }
-  })
+  }, { yieldToModal: true })
 
   const selectedIssue = list.selected
 
@@ -300,7 +264,7 @@ export function IssueList({ repo, listHeight = 10, innerWidth, onSelectIssue, on
       width={paneWidth(innerWidth, stdout)}
       list={list}
       marked={marks.marked}
-      paging={{ hasMore: hasNextPage, total: totalCount, loadingMore: extra.loading, error: extra.error, cap: SEARCH_CAP }}
+      paging={{ hasMore: hasNextPage, total: totalCount, loadingMore, error: pageError, cap: SEARCH_CAP }}
     />
   )
 }

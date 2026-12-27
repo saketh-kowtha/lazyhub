@@ -579,13 +579,21 @@ const defaultItems = page => (Array.isArray(page) ? page : Array.isArray(page?.i
 /**
  * useInfiniteQuery(key, fetchPage, options): cursor-paged lists.
  *
- * `fetchPage({ cursor, signal })` returns one page; `getNextCursor(page)` returns the
- * cursor for the page after it, or null/undefined at the end. Pages are kept by cursor:
- * `fetchNextPage()` appends the next page and never refetches an earlier one, and
- * `refetch()` (the `r` key) refreshes page 1 only, leaving the later pages in place.
- * A refreshed page 1 is merged into the old one by identity (an identical page changes
- * nothing). Also returns `isLoading`/`isFetching`/`mode`/`skeletonDue` as `useQuery` does;
- * `loading` is `isLoading`.
+ * Page 1 is an ordinary `useQuery` under `key` itself, so a paged list gets everything a single
+ * read has: the synchronous memory and disk seed, `persist`, `keepPreviousData`, the
+ * `onSuccess`/`onError`/`onCleanup` hooks, optimistic patches written to `key`, and
+ * revalidation when a write invalidates a prefix of `key` (R2 #480, R9 #487).
+ *
+ * The later pages are kept by cursor under `['infinite', ...key]`: `fetchNextPage()` appends the
+ * next page and never refetches an earlier one; `refetch()` (and an invalidation) refreshes
+ * page 1 only and leaves the later pages in place; `reset()` drops the later pages and refetches
+ * page 1 (a user's explicit "start over"). Each later page is fetched under its own in-flight key,
+ * so concurrent identical requests share one promise.
+ *
+ * `fetchPage({ cursor, signal })` returns one page (`cursor` is null for page 1);
+ * `getNextCursor(page)` returns the cursor of the page after it, or null/undefined at the end.
+ * `error` is any failure (page 1 or a later page); `pageError` is a later page's failure alone,
+ * which keeps the loaded rows and is retried with `fetchNextPage()`.
  *
  * @template P
  * @param {unknown[]} key
@@ -598,156 +606,132 @@ const defaultItems = page => (Array.isArray(page) ? page : Array.isArray(page?.i
  * @param {number} [options.ttl]
  * @param {number} [options.staleTime] alias of `ttl`
  * @param {boolean} [options.enabled]
+ * @param {boolean} [options.keepPreviousData] page 1 of the previous key stays (as placeholder) until the new one lands
+ * @param {{ key: string, meta?: object }} [options.persist] disk-cache entry for page 1
+ * @param {(page: P) => void} [options.onSuccess] page 1 loaded
+ * @param {(error: unknown) => void} [options.onError] page 1 failed
+ * @param {() => void} [options.onCleanup]
  * @param {ReturnType<typeof createQueryClient>} [options.client]
  */
 export function useInfiniteQuery(key, fetchPage, options) {
-  const {
-    getNextCursor, getItems = defaultItems, getTotal, getCapped, enabled = true, client = queryClient,
-  } = options
-  const ttl = options.staleTime ?? options.ttl ?? DEFAULT_TTL
+  const { getNextCursor, getItems, getTotal, getCapped, enabled = true, client = queryClient, ttl, staleTime, keepPreviousData, persist, onSuccess, onError, onCleanup } = options
+  const pageRef = useRef(fetchPage)
+  pageRef.current = fetchPage
+  const first = useQuery(key, ({ signal }) => pageRef.current({ cursor: null, signal }), {
+    ttl, staleTime, enabled, keepPreviousData, persist, onSuccess, onError, onCleanup, client,
+  })
+  return useNextPages(key, first, fetchPage, { getNextCursor, getItems, getTotal, getCapped, client })
+}
+
+/**
+ * The later pages of a paged list whose page 1 is an existing query result (`useQuery`, or
+ * `useGh` for a gh read): `useInfiniteQuery` is `useNextPages(key, useQuery(key, ...), ...)`.
+ * `fetchPage` is only called with a cursor here.
+ * @param {unknown[]} key  the key page 1 is read under
+ * @param {{ data: any, error: any, isLoading?: boolean, loading?: boolean, isFetching?: boolean, isStale?: boolean, isPlaceholderData?: boolean, mode?: string, skeletonDue?: boolean, refetch: () => void }} first
+ * @param {(ctx: { cursor: any, signal: AbortSignal }) => Promise<any>} fetchPage
+ * @param {{ getNextCursor: (page: any) => any, getItems?: (page: any) => unknown[], getTotal?: (page: any) => number | null | undefined, getCapped?: (page: any) => boolean, client?: ReturnType<typeof createQueryClient> }} options
+ */
+export function useNextPages(key, first, fetchPage, { getNextCursor, getItems = defaultItems, getTotal, getCapped, client = queryClient }) {
+  const latest = useRef({})
+  latest.current = { fetchPage, getNextCursor, getItems, key }
   const keyStr = keyString(['infinite', ...key])
 
-  // Cache entry: { pages: [{ cursor, data }] }. Each page is fetched under its own
-  // in-flight key so concurrent identical page requests share one promise.
-  const readSeed = () => {
-    const mem = client.get(keyStr)
-    return mem ? { pages: mem.data, stale: Date.now() - mem.timestamp >= ttl } : null
-  }
-  const build = () => {
-    const seed = readSeed()
-    return {
-      keyStr,
-      pages: /** @type {Array<{ cursor: any, data: any }>} */ (seed ? seed.pages : []),
-      error: /** @type {any} */ (null),
-      isStale: Boolean(seed?.stale),
-      fetching: Boolean(enabled) && (!seed || seed.stale),
-      loadingMore: false,
-    }
-  }
+  // Pages 2..n: [{ cursor, data }], seeded synchronously from the cache.
+  const build = () => ({
+    keyStr,
+    rest: /** @type {Array<{ cursor: any, data: any }>} */ (client.get(keyStr)?.data || []),
+    pageError: /** @type {any} */ (null),
+    loadingMore: false,
+  })
   const [state, patch, replace] = useBag(build)
   let cur = state
   if (state.keyStr !== keyStr) { cur = build(); replace(cur) }
-  const { pages, error, isStale, fetching, loadingMore: more } = cur
-  const isLoading = pages.length === 0 && fetching
-  const skeletonDue = useSkeletonDue(isLoading, keyStr)
+  // A placeholder page 1 belongs to the previous key: its later pages are not shown.
+  const rest = first.isPlaceholderData ? EMPTY_PAGES : cur.rest
+  const { pageError, loadingMore } = cur
 
-  const mountedRef = useRef(true)
-  const tokenRef = useRef(0) // bumped on key change/unmount: drops every in-flight result of the old key
-  const firstRef = useRef(0)  // request token for page 1 refreshes
-  const moreRef = useRef(false)
-  const pagesRef = useRef(pages)
-  pagesRef.current = pages
+  // `token` is bumped on a key change, a reset and unmount: it drops every in-flight later page.
+  const [gate] = useState(() => ({ token: 0, mounted: true, more: false }))
+  const restRef = useRef(rest)
+  restRef.current = rest
+  const firstRef = useRef(first.data)
+  firstRef.current = first.isPlaceholderData ? null : first.data
   const releases = useRef(new Set())
-  const latest = useRef({})
-  latest.current = { fetchPage, getNextCursor }
 
   const commit = useCallback((next, extra = {}) => {
-    pagesRef.current = next
-    patch({ pages: next, ...extra })
+    restRef.current = next
+    patch({ rest: next, ...extra })
     client.set(keyStr, next)
   }, [client, keyStr, patch])
 
-  const request = useCallback((cursor, force) => {
-    const call = client.fetch(keyString([...JSON.parse(keyStr), { cursor: cursor ?? null }]),
-      ctx => latest.current.fetchPage({ cursor, signal: ctx.signal }), { force, store: false })
-    releases.current.add(call.release)
-    return call
-  }, [client, keyStr])
-
-  // Page 1 only: first load, a stale revisit, or `r`. Later pages stay as they are.
-  const loadFirst = useCallback(async (force) => {
-    if (!mountedRef.current) return
-    const epoch = tokenRef.current
-    const token = ++firstRef.current
-    const isCurrent = () => mountedRef.current && tokenRef.current === epoch && firstRef.current === token
-    const cached = client.get(keyStr)
-    if (!force && cached && Date.now() - cached.timestamp < ttl) {
-      patch({ pages: cached.data, fetching: false, error: null, isStale: false })
-      return
-    }
-    patch({ isStale: pagesRef.current.length > 0, fetching: true, error: null })
-    const call = request(null, force)
-    try {
-      const data = await call.promise
-      if (!isCurrent()) return
-      const old = pagesRef.current[0]
-      const shared = old ? replaceEqualDeep(old.data, data) : data
-      if (old && shared === old.data) {
-        // Nothing changed: keep the very same pages array (no re-render of the list), refresh the clock.
-        client.set(keyStr, pagesRef.current)
-        patch({ isStale: false, fetching: false })
-      } else {
-        commit([{ cursor: null, data: shared }, ...pagesRef.current.slice(1)], { isStale: false, fetching: false })
-      }
-    } catch (err) {
-      if (!isCurrent()) return
-      patch({ error: err, fetching: false })
-    } finally {
-      call.release()
-      releases.current.delete(call.release)
-    }
-  }, [client, keyStr, ttl, request, commit, patch])
-
   const fetchNextPage = useCallback(async () => {
-    const current = pagesRef.current
-    if (!mountedRef.current || moreRef.current || current.length === 0) return
-    const cursor = latest.current.getNextCursor(current[current.length - 1].data)
+    const pages = restRef.current
+    const last = pages.length > 0 ? pages[pages.length - 1].data : firstRef.current
+    if (!gate.mounted || gate.more || last == null) return
+    const cursor = latest.current.getNextCursor(last)
     if (cursor == null) return
-    const epoch = tokenRef.current
-    const count = current.length
-    moreRef.current = true
-    patch({ loadingMore: true, error: null })
-    const call = request(cursor, false)
+    const epoch = gate.token
+    const count = pages.length
+    gate.more = true
+    patch({ loadingMore: true, pageError: null })
+    const call = client.fetch(keyString([...latest.current.key, { cursor }]),
+      ctx => latest.current.fetchPage({ cursor, signal: ctx.signal }), { store: false })
+    releases.current.add(call.release)
     try {
       const data = await call.promise
-      // Drop if the key changed, or if the list was reshaped while this was in flight.
-      if (!mountedRef.current || tokenRef.current !== epoch || pagesRef.current.length !== count) return
-      commit([...pagesRef.current, { cursor, data }])
+      // Drop if the key changed, the list was reset, or it was reshaped while this was in flight.
+      if (!gate.mounted || gate.token !== epoch || restRef.current.length !== count) return
+      commit([...restRef.current, { cursor, data }])
     } catch (err) {
-      if (mountedRef.current && tokenRef.current === epoch) patch({ error: err })
+      if (gate.mounted && gate.token === epoch) patch({ pageError: err })
     } finally {
       call.release()
       releases.current.delete(call.release)
-      if (tokenRef.current === epoch) { moreRef.current = false; if (mountedRef.current) patch({ loadingMore: false }) }
+      if (gate.token === epoch) { gate.more = false; if (gate.mounted) patch({ loadingMore: false }) }
     }
-  }, [request, commit, patch])
+  }, [client, commit, patch, gate])
 
-  const refetch = useCallback(() => { loadFirst(true) }, [loadFirst])
+  const { refetch: refetchFirst } = first
+  const reset = useCallback(() => {
+    gate.token++
+    gate.more = false
+    commit(EMPTY_PAGES, { pageError: null, loadingMore: false })
+    refetchFirst()
+  }, [commit, refetchFirst, gate])
 
-  // A write invalidated this list: refresh page 1 in the background, keep later pages.
-  const enabledRef = useRef(enabled)
-  enabledRef.current = enabled
-  useEffect(() => client.subscribe(keyStr, () => {
-    if (mountedRef.current && enabledRef.current) loadFirst(false)
-  }), [client, keyStr, loadFirst])
-  // Mounted lists are watched, so the sweep never drops an entry that is on screen.
+  // Mounted lists are watched, so the sweep never drops their later pages while on screen.
   useEffect(() => client.watch(keyStr, () => {}), [client, keyStr])
-
   useEffect(() => {
-    mountedRef.current = true
-    moreRef.current = false
-    if (enabled) loadFirst(false)
-    else patch({ fetching: false })
+    gate.mounted = true
+    gate.more = false
+    const owned = releases.current
     return () => {
-      tokenRef.current++ // eslint-disable-line react-hooks/exhaustive-deps
-      mountedRef.current = false
-      for (const r of releases.current) r() // eslint-disable-line react-hooks/exhaustive-deps
-      releases.current.clear() // eslint-disable-line react-hooks/exhaustive-deps
+      gate.token++
+      gate.mounted = false
+      for (const r of owned) r()
+      owned.clear()
     }
-  }, [keyStr, enabled]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [keyStr, gate])
 
-  // Memoised on the pages array so an unchanged list hands back the very same `items`.
-  const items = useMemo(() => pages.flatMap(p => getItems(p.data)), [pages]) // eslint-disable-line react-hooks/exhaustive-deps
-  const pageData = useMemo(() => pages.map(p => p.data), [pages])
-  const lastPage = pages.length > 0 ? pages[pages.length - 1].data : null
-  const total = lastPage && getTotal ? (getTotal(lastPage) ?? null) : null
+  // Memoised on the pages, so an unchanged list hands back the very same `items`.
+  const firstData = first.data
+  const pageData = useMemo(() => (firstData == null ? [] : [firstData, ...rest.map(p => p.data)]), [firstData, rest])
+  const items = useMemo(() => pageData.flatMap(p => latest.current.getItems(p)), [pageData])
+  const lastPage = pageData.length > 0 ? pageData[pageData.length - 1] : null
+  const total = lastPage != null && getTotal ? (getTotal(lastPage) ?? null) : null
   const hasMore = lastPage != null && getNextCursor(lastPage) != null
-  const capped = Boolean(getCapped && pages.some(p => getCapped(p.data)))
-  const mode = deriveRenderMode({ data: pages.length > 0 ? items : null, error, isLoading, skeletonDue })
+  const capped = Boolean(getCapped && pageData.some(p => getCapped(p)))
+  const error = first.error ?? pageError
+  const firstLoading = Boolean(first.isLoading ?? first.loading)
 
   return {
     pages: pageData, items, loaded: items.length, total, hasMore, capped,
-    loading: isLoading, isLoading, isFetching: fetching, loadingMore: more, error, isStale, mode, skeletonDue,
-    fetchNextPage, refetch,
+    loading: firstLoading, isLoading: firstLoading, isFetching: Boolean(first.isFetching), loadingMore,
+    error, firstError: first.error ?? null, pageError, isStale: Boolean(first.isStale), isPlaceholderData: Boolean(first.isPlaceholderData),
+    mode: first.mode, skeletonDue: first.skeletonDue,
+    fetchNextPage, refetch: refetchFirst, reset,
   }
 }
+
+const EMPTY_PAGES = Object.freeze([])
