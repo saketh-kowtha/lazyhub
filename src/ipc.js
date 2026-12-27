@@ -73,6 +73,7 @@ import { ERR, issueSession } from './daemon/protocol.js'
 import { authorize, currentSession, deny, parseRequest, send } from './daemon/wire.js'
 import { IPC_ERR, errorResponse } from './ipc/errors.js'
 import { splitFrames } from './ipc/frames.js'
+import { createReads } from './ipc/reads.js'
 import { REGISTRY, capabilitiesOf, protocolOf, planRequest } from './ipc/registry.js'
 import {
   getPRStateForBranch as _defaultGetPRStateForBranch,
@@ -205,6 +206,7 @@ function methodContext(afterReply) {
   return {
     afterReply, // queue a side effect (a broadcast) to run once the reply is sent
     getState: _stateGetter,
+    reads: createReads(_stateGetter), // repo-bound GitHub reads for the read-only methods (P4a)
     navigate: _navigateHandler,
     prForBranch: _prForBranchHandler,
     reviewComments: _reviewCommentsHandler,

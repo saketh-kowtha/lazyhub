@@ -1,7 +1,7 @@
 {
   "protocol": {
     "major": 1,
-    "minor": 0
+    "minor": 1
   },
   "frame": {
     "v": 1,
@@ -19,6 +19,84 @@
   ],
   "methods": [
     {
+      "name": "checks",
+      "since": 1,
+      "write": false,
+      "params": {
+        "pr": {
+          "type": "int",
+          "required": true,
+          "min": 1,
+          "max": 2147483648
+        }
+      },
+      "limits": {
+        "maxRows": 2000
+      },
+      "response": [
+        "ok",
+        "data",
+        "error"
+      ]
+    },
+    {
+      "name": "claims",
+      "since": 1,
+      "write": false,
+      "params": {
+        "pr": {
+          "type": "int",
+          "required": true,
+          "min": 1,
+          "max": 2147483648
+        }
+      },
+      "limits": {},
+      "response": [
+        "ok",
+        "data",
+        "error"
+      ]
+    },
+    {
+      "name": "collisions",
+      "since": 1,
+      "write": false,
+      "params": {
+        "pr": {
+          "type": "int",
+          "required": false,
+          "min": 1,
+          "max": 2147483648
+        }
+      },
+      "limits": {},
+      "response": [
+        "ok",
+        "data",
+        "error"
+      ]
+    },
+    {
+      "name": "evidence",
+      "since": 1,
+      "write": false,
+      "params": {
+        "pr": {
+          "type": "int",
+          "required": true,
+          "min": 1,
+          "max": 2147483648
+        }
+      },
+      "limits": {},
+      "response": [
+        "ok",
+        "data",
+        "error"
+      ]
+    },
+    {
       "name": "invalidate",
       "since": 0,
       "write": false,
@@ -33,6 +111,72 @@
       "limits": {},
       "response": [
         "ok"
+      ]
+    },
+    {
+      "name": "issues-list",
+      "since": 1,
+      "write": false,
+      "params": {
+        "state": {
+          "type": "enum",
+          "required": false,
+          "values": [
+            "open",
+            "closed",
+            "all"
+          ]
+        },
+        "author": {
+          "type": "string",
+          "required": false,
+          "min": 1,
+          "max": 39,
+          "pattern": "^[A-Za-z0-9-]+$"
+        },
+        "assignee": {
+          "type": "string",
+          "required": false,
+          "min": 1,
+          "max": 39,
+          "pattern": "^[A-Za-z0-9-]+$"
+        },
+        "label": {
+          "type": "string",
+          "required": false,
+          "min": 1,
+          "max": 100
+        },
+        "sort": {
+          "type": "enum",
+          "required": false,
+          "values": [
+            "newest",
+            "oldest"
+          ]
+        },
+        "limit": {
+          "type": "int",
+          "required": false,
+          "min": 1,
+          "max": 100
+        },
+        "cursor": {
+          "type": "string",
+          "required": false,
+          "min": 1,
+          "max": 200,
+          "pattern": "^[A-Za-z0-9+/=_-]{1,200}$"
+        }
+      },
+      "limits": {
+        "maxLimit": 100,
+        "defaultLimit": 30
+      },
+      "response": [
+        "ok",
+        "data",
+        "error"
       ]
     },
     {
@@ -62,6 +206,25 @@
       "limits": {},
       "response": [
         "ok"
+      ]
+    },
+    {
+      "name": "notifications-list",
+      "since": 1,
+      "write": false,
+      "params": {
+        "all": {
+          "type": "bool",
+          "required": false
+        }
+      },
+      "limits": {
+        "maxRows": 1000
+      },
+      "response": [
+        "ok",
+        "data",
+        "error"
       ]
     },
     {
@@ -105,6 +268,68 @@
       ]
     },
     {
+      "name": "pr-diff",
+      "since": 1,
+      "write": false,
+      "params": {
+        "pr": {
+          "type": "int",
+          "required": true,
+          "min": 1,
+          "max": 2147483648
+        },
+        "path": {
+          "type": "string",
+          "required": true,
+          "min": 1,
+          "max": 1024
+        }
+      },
+      "limits": {
+        "maxPatchBytes": 262144
+      },
+      "response": [
+        "ok",
+        "data",
+        "error"
+      ]
+    },
+    {
+      "name": "pr-files",
+      "since": 1,
+      "write": false,
+      "params": {
+        "pr": {
+          "type": "int",
+          "required": true,
+          "min": 1,
+          "max": 2147483648
+        },
+        "limit": {
+          "type": "int",
+          "required": false,
+          "min": 1,
+          "max": 100
+        },
+        "cursor": {
+          "type": "string",
+          "required": false,
+          "min": 1,
+          "max": 200,
+          "pattern": "^[A-Za-z0-9+/=_-]{1,200}$"
+        }
+      },
+      "limits": {
+        "maxLimit": 100,
+        "defaultLimit": 100
+      },
+      "response": [
+        "ok",
+        "data",
+        "error"
+      ]
+    },
+    {
       "name": "pr-for-branch",
       "since": 0,
       "write": false,
@@ -128,6 +353,69 @@
         "prState",
         "ciStatus",
         "unresolvedThreads"
+      ]
+    },
+    {
+      "name": "prs-list",
+      "since": 1,
+      "write": false,
+      "params": {
+        "state": {
+          "type": "enum",
+          "required": false,
+          "values": [
+            "open",
+            "closed",
+            "merged",
+            "all"
+          ]
+        },
+        "scope": {
+          "type": "enum",
+          "required": false,
+          "values": [
+            "all",
+            "own",
+            "reviewing"
+          ]
+        },
+        "author": {
+          "type": "string",
+          "required": false,
+          "min": 1,
+          "max": 39,
+          "pattern": "^[A-Za-z0-9-]+$"
+        },
+        "sort": {
+          "type": "enum",
+          "required": false,
+          "values": [
+            "newest",
+            "oldest"
+          ]
+        },
+        "limit": {
+          "type": "int",
+          "required": false,
+          "min": 1,
+          "max": 100
+        },
+        "cursor": {
+          "type": "string",
+          "required": false,
+          "min": 1,
+          "max": 200,
+          "pattern": "^[A-Za-z0-9+/=_-]{1,200}$"
+        }
+      },
+      "limits": {
+        "maxLimit": 100,
+        "defaultLimit": 30
+      },
+      "response": [
+        "ok",
+        "data",
+        "error"
       ]
     },
     {
@@ -205,6 +493,130 @@
       ]
     },
     {
+      "name": "review-queue",
+      "since": 1,
+      "write": false,
+      "params": {
+        "limit": {
+          "type": "int",
+          "required": false,
+          "min": 1,
+          "max": 50
+        },
+        "afterReviewRequested": {
+          "type": "string",
+          "required": false,
+          "min": 1,
+          "max": 200,
+          "pattern": "^[A-Za-z0-9+/=_-]{1,200}$"
+        },
+        "afterAuthored": {
+          "type": "string",
+          "required": false,
+          "min": 1,
+          "max": 200,
+          "pattern": "^[A-Za-z0-9+/=_-]{1,200}$"
+        },
+        "allRepos": {
+          "type": "bool",
+          "required": false
+        }
+      },
+      "limits": {
+        "maxLimit": 50
+      },
+      "response": [
+        "ok",
+        "data",
+        "error"
+      ]
+    },
+    {
+      "name": "run-log-tail",
+      "since": 1,
+      "write": false,
+      "params": {
+        "run": {
+          "type": "int",
+          "required": true,
+          "min": 1,
+          "max": 2147483648
+        },
+        "attempt": {
+          "type": "int",
+          "required": false,
+          "min": 1,
+          "max": 1000
+        },
+        "lines": {
+          "type": "int",
+          "required": false,
+          "min": 1,
+          "max": 2000
+        }
+      },
+      "limits": {
+        "maxLines": 2000,
+        "defaultLines": 200,
+        "maxLineChars": 1000,
+        "maxBytes": 262144
+      },
+      "response": [
+        "ok",
+        "data",
+        "error"
+      ]
+    },
+    {
+      "name": "runs-list",
+      "since": 1,
+      "write": false,
+      "params": {
+        "branch": {
+          "type": "string",
+          "required": false,
+          "min": 1,
+          "max": 255,
+          "pattern": "^[A-Za-z0-9._/][A-Za-z0-9._/@+-]*$"
+        },
+        "workflow": {
+          "type": "string",
+          "required": false,
+          "min": 1,
+          "max": 200,
+          "pattern": "^[A-Za-z0-9._/][A-Za-z0-9._/ @+()-]*$"
+        },
+        "status": {
+          "type": "enum",
+          "required": false,
+          "values": [
+            "queued",
+            "in_progress",
+            "completed",
+            "requested",
+            "waiting",
+            "success",
+            "failure",
+            "cancelled",
+            "skipped",
+            "neutral",
+            "timed_out",
+            "action_required",
+            "stale",
+            "startup_failure"
+          ]
+        }
+      },
+      "limits": {
+        "maxRows": 30
+      },
+      "response": [
+        "ok",
+        "data",
+        "error"
+      ]
+    },
+    {
       "name": "state",
       "since": 0,
       "write": false,
@@ -212,6 +624,25 @@
       "limits": {},
       "response": [
         "state"
+      ]
+    },
+    {
+      "name": "story",
+      "since": 1,
+      "write": false,
+      "params": {
+        "pr": {
+          "type": "int",
+          "required": true,
+          "min": 1,
+          "max": 2147483648
+        }
+      },
+      "limits": {},
+      "response": [
+        "ok",
+        "data",
+        "error"
       ]
     },
     {
@@ -248,6 +679,33 @@
       "response": [
         "ok",
         "subscribed"
+      ]
+    },
+    {
+      "name": "why-red",
+      "since": 1,
+      "write": false,
+      "params": {
+        "pr": {
+          "type": "int",
+          "required": true,
+          "min": 1,
+          "max": 2147483648
+        },
+        "baseRuns": {
+          "type": "int",
+          "required": false,
+          "min": 1,
+          "max": 10
+        }
+      },
+      "limits": {
+        "maxBaseRuns": 10
+      },
+      "response": [
+        "ok",
+        "data",
+        "error"
       ]
     }
   ]
