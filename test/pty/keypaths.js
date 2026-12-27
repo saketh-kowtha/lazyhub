@@ -65,11 +65,11 @@ const PR_LIST = /⎇ {2}Pull Requests/
   try {
     await app.sendUntil(['g', 'p'], PR_LIST, 'the PR list')
     await app.sendUntil(['\r'], /Fixture body/, 'the PR detail')
-    app.term.write('c')
-    await app.waitFor(/\[Ctrl\+R\] re-run/, 'checks mode names Ctrl+R for re-run')
+    await app.sendUntil(['c'], /\[Ctrl\+R\] re-run/, 'checks mode names Ctrl+R for re-run')
     assert.doesNotMatch(app.screen.text(), /\[R\] rerun/, 'no hint names a bare R')
-    app.term.write('\x12') // Ctrl+R
-    await app.waitFor(/Re-run check/, 'Ctrl+R asks before re-running the check')
+    // Ctrl+R, resent until the confirm shows: on a slow runner the first key can arrive before checks
+    // mode owns the keyboard. Resending is safe, because nothing re-runs without the confirm.
+    await app.sendUntil(['\x12'], /Re-run check/, 'Ctrl+R asks before re-running the check')
     app.term.write('\x1b')
     await app.waitFor(/Re-run check/, 'Esc cancels the confirm', false)
     await app.waitFor(/\[Ctrl\+R\] re-run/, 'back in checks mode')
