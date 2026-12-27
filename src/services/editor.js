@@ -8,8 +8,8 @@
  * detected/configured editor. Non-blocking; fires and returns immediately.
  */
 
-import { existsSync } from 'fs'
-import { join, resolve } from 'path'
+import { existsSync, lstatSync, realpathSync } from 'fs'
+import { isAbsolute, join, relative, resolve, sep } from 'path'
 import { execa } from 'execa'
 
 // ─── Editor profiles ──────────────────────────────────────────────────────────
@@ -122,6 +122,64 @@ async function detectEditor() {
   return null
 }
 
+// ─── Inside a Neovim terminal ($NVIM) ─────────────────────────────────────────
+
+/**
+ * PURE. Is `file` strictly inside `root`? Both must already be resolved (realpath'd) absolute paths.
+ * @param {string} root
+ * @param {string} file
+ */
+export function isInsideRoot(root, file) {
+  const rel = relative(root, file)
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
+}
+
+/**
+ * PURE. argv for `nvim --server <socket> --remote <file>`: a fixed shape, one path, no `--remote-send` or
+ * `--remote-expr`. `--` is not needed: the file is an absolute path, so it cannot parse as an option.
+ * @param {string} socket
+ * @param {string} absFile
+ */
+export const nvimRemoteArgs = (socket, absFile) => ['--server', socket, '--remote', absFile]
+
+/**
+ * Facts: the socket named by `$NVIM`, only when it is an absolute path to an existing unix socket owned by the
+ * current user. Anything else (unset, relative, missing, someone else's, not a socket, Windows) is null.
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {string|null}
+ */
+export function trustedNvimSocket(env = process.env) {
+  const sock = env.NVIM
+  if (typeof sock !== 'string' || !isAbsolute(sock) || sock.includes('\0')) return null
+  if (typeof process.getuid !== 'function') return null
+  try {
+    const st = lstatSync(sock)
+    return st.isSocket() && st.uid === process.getuid() ? sock : null
+  } catch { return null }
+}
+
+/**
+ * Open `file` in the Neovim that hosts this terminal. Returns true when nvim accepted it, false to let the caller
+ * fall back to the normal editor logic. The file must exist and stay inside `root` after symlinks are resolved.
+ * @param {string} absFile
+ * @param {string} root
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {Promise<boolean>}
+ */
+export async function openInParentNvim(absFile, root, env = process.env) {
+  const sock = trustedNvimSocket(env)
+  if (!sock) return false
+  let real
+  try {
+    real = realpathSync(absFile)
+    if (!isInsideRoot(realpathSync(root), real)) return false
+  } catch { return false }
+  try {
+    const r = await execa('nvim', nvimRemoteArgs(sock, real), { reject: false, timeout: 3000, stdio: 'ignore' })
+    return r?.exitCode === 0
+  } catch { return false }
+}
+
 // ─── Public API ───────────────────────────────────────────────────────────────
 
 /**
@@ -133,17 +191,20 @@ async function detectEditor() {
  * @param {object} [cfg]        - config.editor section (optional)
  * @param {string} [cfg.command] - "auto" | editor key | "custom"
  * @param {string} [cfg.customCommand] - used when command is "custom"
+ * @param {string} [cfg.root] - repo root bounding the $NVIM open (default: cwd)
  * @returns {Promise<void>}
  */
 export async function openInEditor(file, line = 1, cfg = {}) {
+  // Absolute path: can never be parsed as an option (-x) or editor command (+cmd).
+  const absFile = resolve(file)
+  // Inside a Neovim terminal the default is the hosting Neovim; an explicitly configured editor still wins.
+  if ((!cfg.command || cfg.command === 'auto') && await openInParentNvim(absFile, cfg.root ?? process.cwd())) return
   const editorKey = (!cfg.command || cfg.command === 'auto')
     ? await detectEditor()
     : cfg.command
 
   if (!editorKey) return
 
-  // Absolute path: can never be parsed as an option (-x) or editor command (+cmd).
-  const absFile = resolve(file)
   let cmd, args
 
   if (editorKey === 'custom' && cfg.customCommand) {

@@ -127,7 +127,9 @@ Defaults live in [`src/config/defaultConfig.toml`](src/config/defaultConfig.toml
 
 ## Neovim / Vim
 
-The Neovim plugin lives in `integrations/nvim`. It opens lazyhub in a floating window, jumps to the PR for the current branch, and can load PR review comments as diagnostics. It needs Neovim 0.10 or newer and the `lazyhub` binary on your PATH.
+The Neovim plugin lives in `integrations/nvim`. It opens lazyhub in a floating window, jumps to the PR for the current branch, loads PR review comments as diagnostics, picks PRs, issues, checks and runs (snacks, telescope, fzf-lua or `vim.ui.select`), and reviews from a buffer: `:LazyHubDiff`, `:LazyHubComment`, `:LazyHubDraft` and `:LazyHubSubmit` draft comments and submit them as one review. `:LazyHubEvidence`, `:LazyHubStory` and `:LazyHubCollisions` show evidence marks, the PR story and collisions with other open PRs. A small shim gives plain Vim 8.2 and Vim 9 `:LazyHub`, `:LazyHubPR`, `:LazyHubBlame` and `:LazyHubQf`. It needs Neovim 0.10 or newer (the minimum) and the `lazyhub` binary on your PATH.
+
+Replying, resolving and submitting reviews are writes. They are refused unless `[ipc].allow_writes = true` in `lazyhub.toml`; `[ipc].write_methods` narrows which writes are allowed, and the plugin only offers the ones the app reports as allowed.
 
 With lazy.nvim or LazyVim:
 

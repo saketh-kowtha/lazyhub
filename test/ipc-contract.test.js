@@ -23,7 +23,7 @@ describe('ipc contract fixture', () => {
     expect(fixture.protocol).toEqual({ major: 1, minor: expect.any(Number) })
     expect(fixture.frame).toEqual({ v: 1, maxBytes: 1024 * 1024 })
     expect(fixture.errorCodes).toEqual([
-      'unknown_method', 'bad_params', 'unauthorized', 'writes_disabled', 'not_found', 'rate_limited', 'upstream', 'internal',
+      'unknown_method', 'bad_params', 'unauthorized', 'writes_disabled', 'not_found', 'rate_limited', 'stale', 'upstream', 'internal',
     ])
     const names = fixture.methods.map(m => m.name)
     expect(names).toEqual([...names].sort())

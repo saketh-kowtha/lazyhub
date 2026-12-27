@@ -12,11 +12,12 @@ local state = require('lazyhub.state')
 local config = require('lazyhub.core.config')
 local items = require('lazyhub.core.items')
 local sanitize = require('lazyhub.core.sanitize')
+local protocol = require('lazyhub.core.protocol')
 
 local WARN, INFO = vim.log.levels.WARN, vim.log.levels.INFO
 
 function M.say(msg, level)
-  vim.notify('[lazyhub] ' .. sanitize.oneline(msg, 300), level or INFO)
+  require('lazyhub.adapters.notify').notify(msg, level or INFO)
 end
 
 local function host()
@@ -225,9 +226,9 @@ end
 
 -- ─── Write actions (client confirmation is UX only; the server is the gate, D3.1) ─────
 
---- Confirm with vim.ui.select, then run fn().
+--- Confirm through the input adapter, then run fn().
 function M.confirm(prompt, fn)
-  vim.ui.select({ 'Yes', 'Cancel' }, { prompt = sanitize.oneline(prompt, 200) }, function(choice)
+  require('lazyhub.adapters.input').select({ 'Yes', 'Cancel' }, { prompt = prompt }, function(choice)
     if choice == 'Yes' then
       fn()
     end
@@ -236,6 +237,9 @@ end
 
 --- Send a write request and report the server's answer.
 function M.write(msg, done_text)
+  if not protocol.write_allowed(ipc.status().write_methods, msg.type) then
+    return M.report({ code = 'writes_disabled' })
+  end
   ipc.request(msg, function(resp, err)
     if err then
       return M.report(err)

@@ -18,6 +18,7 @@ M.ERROR_CODES = {
   writes_disabled = true,
   not_found = true,
   rate_limited = true,
+  stale = true,
   upstream = true,
   internal = true,
 }
@@ -48,6 +49,15 @@ M.CLIENT_METHODS = {
   ['reply-thread'] = { since = 0 },
   ['resolve-thread'] = { since = 0 },
 }
+
+--- PURE. May the client offer write method `type_`? `write_methods` is the set from `ping`
+--- (nil for an older app: the server gate stays authoritative, so allow the attempt).
+function M.write_allowed(write_methods, type_)
+  if write_methods == nil then
+    return true
+  end
+  return write_methods[type_] == true
+end
 
 function M.is_write(type_)
   return M.WRITE_TYPES[type_] == true
@@ -138,7 +148,7 @@ function M.frame_error(frame)
 end
 
 --- Handshake verdict for a ping response (D2 client rule).
---- Returns { ok, legacy, level, side, msg, minor, capabilities (set|nil), writes, repo, version }.
+--- Returns { ok, legacy, level, side, msg, minor, capabilities (set|nil), write_methods (set|nil), writes, repo, version }.
 ---   level: 'ok' | 'legacy' | 'major' | 'invalid'
 --- A server older than the handshake (no `protocol` key) is `legacy`: usable, no gating.
 function M.compat(ping, supported_major)
@@ -164,9 +174,19 @@ function M.compat(ping, supported_major)
       end
     end
   end
+  local write_methods
+  if type(ping.writeMethods) == 'table' then
+    write_methods = {}
+    for _, name in ipairs(ping.writeMethods) do
+      if type(name) == 'string' then
+        write_methods[name] = true
+      end
+    end
+  end
   local out = {
     ok = true,
     level = 'ok',
+    write_methods = write_methods,
     minor = tonumber(proto.minor) or 0,
     capabilities = caps,
     writes = ping.writes == true,

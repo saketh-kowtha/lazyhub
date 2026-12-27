@@ -10,9 +10,16 @@ local PREFERENCE = { 'snacks', 'toggleterm' }
 
 --- PURE. Pick the first available backend in preference order; `float` is the fallback.
 --- @param available table<string, boolean>  e.g. { snacks = true, toggleterm = false }
+--- @param preferred? string  honoured only when installed (`float` always is)
 --- @return string  'snacks' | 'toggleterm' | 'float'
-function M.detect(available)
+function M.detect(available, preferred)
   available = available or {}
+  if preferred == 'float' then
+    return 'float'
+  end
+  if preferred and available[preferred] == true then
+    return preferred
+  end
   for _, name in ipairs(PREFERENCE) do
     if available[name] == true then
       return name
@@ -38,7 +45,8 @@ function M.toggle(s)
   if not ok then
     return nil, err
   end
-  local name = M.detect(M.probe())
+  local cfg = require('lazyhub.state').get('config') or {}
+  local name = M.detect(M.probe(), cfg.terminal ~= 'auto' and cfg.terminal or nil)
   local adapter = require('lazyhub.adapters.terminal.' .. name)
   return adapter.toggle(s)
 end

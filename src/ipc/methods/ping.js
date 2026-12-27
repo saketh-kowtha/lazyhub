@@ -17,7 +17,7 @@ export default {
   write: false,
   params: {},
   limits: {},
-  response: ['pong', 'pid', 'version', 'protocol', 'capabilities', 'writes', 'writesEnabled', 'repo'],
+  response: ['pong', 'pid', 'version', 'protocol', 'capabilities', 'writes', 'writesEnabled', 'writeMethods', 'repo'],
   run: (_params, ctx) => ({
     pong: true,
     pid: process.pid,
@@ -26,6 +26,7 @@ export default {
     capabilities: ctx.capabilities,
     writes: ctx.writesEnabled,
     writesEnabled: ctx.writesEnabled,
+    writeMethods: ctx.writeMethods,
     repo: repoInfo(ctx.getState(), ctx.root),
   }),
 }

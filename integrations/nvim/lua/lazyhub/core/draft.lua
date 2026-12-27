@@ -39,10 +39,21 @@ function M.new(pr)
 end
 
 local function copy(d)
-  local out = { version = d.version, pr = d.pr, event = d.event, body = d.body, comments = {} }
+  local out = { version = d.version, pr = d.pr, event = d.event, body = d.body, head_sha = d.head_sha, comments = {} }
   for i, c in ipairs(d.comments) do
     out.comments[i] = c
   end
+  return out
+end
+
+--- Record the PR head the draft was written against. Only the first one sticks (the draft's
+--- creation head) and only a 40-hex SHA is accepted; anything else returns the draft unchanged.
+function M.set_head_sha(d, sha)
+  if d.head_sha ~= nil or type(sha) ~= 'string' or not sha:match('^%x+$') or #sha ~= 40 then
+    return d
+  end
+  local out = copy(d)
+  out.head_sha = sha:lower()
   return out
 end
 
@@ -176,7 +187,7 @@ function M.to_submit_payload(d)
   if #d.comments > M.COMMENTS_MAX then
     return nil, 'too_many_comments'
   end
-  local out = { pr = d.pr, event = d.event }
+  local out = { pr = d.pr, event = d.event, headSha = d.head_sha }
   if not body:match('^%s*$') then
     out.body = body
   end
@@ -207,7 +218,14 @@ end
 
 --- JSON text for the on-disk draft.
 function M.encode(d)
-  local payload = { version = d.version, pr = d.pr, event = d.event, body = d.body, comments = d.comments }
+  local payload = {
+    version = d.version,
+    pr = d.pr,
+    event = d.event,
+    body = d.body,
+    head_sha = d.head_sha,
+    comments = d.comments,
+  }
   if #d.comments == 0 then
     payload.comments = vim.empty_dict()
   end
@@ -235,7 +253,7 @@ function M.decode(text, pr)
   if not with_body then
     return nil, 'body_too_long'
   end
-  d = with_body
+  d = M.set_head_sha(with_body, raw.head_sha)
   if type(raw.comments) == 'table' then
     for _, c in ipairs(raw.comments) do
       local nd, err = M.add_comment(d, c)

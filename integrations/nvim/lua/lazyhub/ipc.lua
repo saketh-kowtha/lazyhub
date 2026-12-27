@@ -653,6 +653,7 @@ function M.status()
     version = v.version,
     minor = v.minor,
     writes = v.writes,
+    write_methods = v.write_methods,
     legacy = v.legacy,
     repo_root = s.repo_root,
     level = v.level,

@@ -9,6 +9,7 @@ local state = require('lazyhub.state')
 local config = require('lazyhub.core.config')
 local sanitize = require('lazyhub.core.sanitize')
 local view = require('lazyhub.core.reviewview')
+local protocol = require('lazyhub.core.protocol')
 
 local WARN, INFO, ERROR = vim.log.levels.WARN, vim.log.levels.INFO, vim.log.levels.ERROR
 M.WARN, M.INFO, M.ERROR = WARN, INFO, ERROR
@@ -19,7 +20,7 @@ end
 
 --- One sanitised, single-line notification.
 function M.say(msg, level)
-  vim.notify('[lazyhub] ' .. sanitize.oneline(msg, 300), level or INFO)
+  require('lazyhub.adapters.notify').notify(msg, level or INFO)
 end
 
 --- Report a classified error.
@@ -35,6 +36,11 @@ function M.call(type_, params, cb, opts)
   if caps ~= nil and caps[type_] ~= true then
     return vim.schedule(function()
       cb(nil, { code = 'unknown_method', message = type_ })
+    end)
+  end
+  if protocol.is_write(type_) and not protocol.write_allowed(ipc.status().write_methods, type_) then
+    return vim.schedule(function()
+      cb(nil, { code = 'writes_disabled', message = type_ })
     end)
   end
   local msg = vim.tbl_extend('force', {}, params or {}, { type = type_ })

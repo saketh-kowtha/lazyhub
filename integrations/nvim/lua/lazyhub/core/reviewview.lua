@@ -46,6 +46,8 @@ function M.error_text(e, what)
     return 'writes are disabled: set allow_writes = true under [ipc] in lazyhub.toml, restart lazyhub, then retry'
   elseif code == 'rate_limited' then
     return 'rate limited by lazyhub (30 writes per minute): wait a minute and retry'
+  elseif code == 'stale' then
+    return 'the PR changed since the draft was started: review the new commits, then discard the draft (:LazyHubDraftDiscard) or re-add your comments'
   elseif code == 'timeout' then
     return what .. ' timed out'
   elseif code == 'repo_mismatch' or code == 'disconnected' then

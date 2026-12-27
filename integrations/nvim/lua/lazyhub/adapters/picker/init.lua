@@ -5,7 +5,7 @@
 --
 -- Enter runs the `default` action (or the first action by name); <C-a> opens a chooser of
 -- every action. The backend is auto-detected (snacks -> telescope -> fzf-lua -> select) and
--- can be forced with `vim.g.lazyhub_picker` ('snacks'|'telescope'|'fzf_lua'|'select').
+-- can be forced with the `picker` option, or `vim.g.lazyhub_picker`, ('snacks'|'telescope'|'fzf_lua'|'select').
 -- No business logic here (D4): features build the spec.
 local M = {}
 
@@ -90,23 +90,32 @@ function M.choose(spec, item)
   end)
 end
 
+--- PURE. The backend to prefer: a concrete `picker` setting wins, 'auto'/nil falls back to
+--- `vim.g.lazyhub_picker` (global), else nil.
+function M.preferred(cfg_picker, g_picker)
+  if type(cfg_picker) == 'string' and cfg_picker ~= 'auto' then
+    return cfg_picker
+  end
+  return type(g_picker) == 'string' and g_picker or nil
+end
+
 --- Open `spec` in the best available picker.
 function M.pick(spec)
   local bad = M.validate(spec)
   if bad then
-    vim.notify('[lazyhub] ' .. bad, vim.log.levels.ERROR)
+    require('lazyhub.adapters.notify').notify(bad, vim.log.levels.ERROR)
     return
   end
-  local preferred = vim.g.lazyhub_picker
-  local name = M.detect(available(), type(preferred) == 'string' and preferred or nil)
+  local cfg = require('lazyhub.state').get('config') or {}
+  local name = M.detect(available(), M.preferred(cfg.picker, vim.g.lazyhub_picker))
   local ok, backend = pcall(require, 'lazyhub.adapters.picker.' .. name)
   if not ok then
     name, backend = M.FALLBACK, require('lazyhub.adapters.picker.select')
   end
   local run_ok, err = pcall(backend.pick, spec, M)
   if not run_ok and name ~= M.FALLBACK then
-    vim.notify(
-      '[lazyhub] ' .. name .. ' picker failed, using vim.ui.select: ' .. tostring(err):sub(1, 150),
+    require('lazyhub.adapters.notify').notify(
+      name .. ' picker failed, using vim.ui.select: ' .. tostring(err):sub(1, 150),
       vim.log.levels.WARN
     )
     require('lazyhub.adapters.picker.select').pick(spec, M)

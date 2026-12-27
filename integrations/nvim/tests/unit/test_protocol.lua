@@ -118,4 +118,26 @@ T['is_write: gating set'] = function()
   eq(pr.is_write('ping'), false)
 end
 
+T['compat: ping.writeMethods becomes a set; write_allowed gates on it'] = function()
+  local v = pr.compat({
+    protocol = { major = 1, minor = 3 },
+    capabilities = { 'ping' },
+    writes = true,
+    writeMethods = { 'review-submit', 5 },
+  })
+  eq(v.write_methods, { ['review-submit'] = true })
+  eq(pr.write_allowed(v.write_methods, 'review-submit'), true)
+  eq(pr.write_allowed(v.write_methods, 'reviewers-request'), false)
+  local off = pr.compat({ protocol = { major = 1, minor = 3 }, writes = false, writeMethods = {} })
+  eq(pr.write_allowed(off.write_methods, 'review-submit'), false)
+  -- an older app does not report the list: the server gate decides
+  local old = pr.compat({ protocol = { major = 1, minor = 2 }, writes = true })
+  eq(old.write_methods, nil)
+  eq(pr.write_allowed(old.write_methods, 'review-submit'), true)
+end
+
+T['error codes include stale'] = function()
+  eq(pr.ERROR_CODES.stale, true)
+end
+
 return T

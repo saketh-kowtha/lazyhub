@@ -28,6 +28,10 @@ M.defaults = {
   statusline = false, -- start the statusline poller (opt-in)
   debug = false, -- redacted frame logging via vim.notify at DEBUG
 
+  -- Adapter overrides ('auto' detects the best installed backend)
+  picker = 'auto', -- auto | snacks | telescope | fzf_lua | select
+  terminal = 'auto', -- auto | snacks | toggleterm | float
+
   -- Opt-in keymaps: action -> lhs (false to leave unmapped). Empty by default.
   keymaps = {},
 
@@ -69,9 +73,23 @@ M.schema = {
   diagnostics_severity = { 'string' },
   statusline = { 'boolean' },
   debug = { 'boolean' },
+  picker = { 'string' },
+  terminal = { 'string' },
   keymaps = { 'table' },
   features = { 'table' },
 }
+
+M.PICKERS = { 'auto', 'snacks', 'telescope', 'fzf_lua', 'select' }
+M.TERMINALS = { 'auto', 'snacks', 'toggleterm', 'float' }
+
+local function one_of(list, v)
+  for _, x in ipairs(list) do
+    if x == v then
+      return true
+    end
+  end
+  return false
+end
 
 local SEVERITIES = { ERROR = true, WARN = true, INFO = true, HINT = true }
 
@@ -153,6 +171,12 @@ function M.validate(cfg)
   end
   if type(cfg.diagnostics_severity) == 'string' and not SEVERITIES[cfg.diagnostics_severity] then
     err('diagnostics_severity must be ERROR, WARN, INFO or HINT')
+  end
+  if type(cfg.picker) == 'string' and not one_of(M.PICKERS, cfg.picker) then
+    err('picker must be one of ' .. table.concat(M.PICKERS, ', '))
+  end
+  if type(cfg.terminal) == 'string' and not one_of(M.TERMINALS, cfg.terminal) then
+    err('terminal must be one of ' .. table.concat(M.TERMINALS, ', '))
   end
   if type(cfg.gh_host) == 'string' and not cfg.gh_host:match('^[%w%.%-]+$') then
     err('gh_host must be a bare host name')

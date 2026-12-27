@@ -17,6 +17,7 @@ export const IPC_ERR = Object.freeze({
   WRITES_DISABLED: 'writes_disabled',
   NOT_FOUND: 'not_found',
   RATE_LIMITED: 'rate_limited',
+  STALE: 'stale',
   UPSTREAM: 'upstream',
   INTERNAL: 'internal',
 })

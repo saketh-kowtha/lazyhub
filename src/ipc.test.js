@@ -414,6 +414,14 @@ describe.skipIf(!posix)('IPC session token (#491)', () => {
       repo: { owner: 'o', name: 'r', root: expect.any(String) },
     })
     expect(reply.capabilities).toEqual(expect.arrayContaining(['ping', 'state', 'reply-thread']))
+    expect(reply.writeMethods).toEqual([])
+  })
+
+  it('ping reports the effective write list: allow-list when writes are on', async () => {
+    const { path } = await start({ allowWrites: true, writeMethods: ['review-submit', 'bogus'] })
+    const reply = await request(path, { id: 1, v: 1, auth: readToken(path), type: 'ping' })
+    expect(reply.writeMethods).toEqual(['review-submit'])
+    expect(reply.protocol).toEqual({ major: 1, minor: 3 })
   })
 
   it('answers an unknown method and bad params with the uniform error shape', async () => {

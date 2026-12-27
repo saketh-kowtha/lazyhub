@@ -71,4 +71,12 @@ T['select backend: Enter runs the only action; several actions ask which'] = fun
   vim.ui.select = orig
 end
 
+T['preferred: a concrete option wins, auto falls back to vim.g'] = function()
+  eq(picker.preferred('telescope', 'snacks'), 'telescope')
+  eq(picker.preferred('auto', 'snacks'), 'snacks')
+  eq(picker.preferred(nil, 'select'), 'select')
+  eq(picker.preferred('auto', nil), nil)
+  eq(picker.preferred('auto', 5), nil)
+end
+
 return T

@@ -274,14 +274,23 @@ function M.diff(arg, bang)
         )
         return vim.cmd('copen')
       end
-      vim.ui.select(files, {
-        prompt = ('PR #%d changed files'):format(pr),
-        format_item = label,
-      }, function(choice)
-        if choice then
-          M.open_file(pr, choice.path)
-        end
-      end)
+      local rows = {}
+      for _, f in ipairs(files) do
+        local text = label(f)
+        rows[#rows + 1] = { text = text, ordinal = text, payload = f }
+      end
+      require('lazyhub.adapters.picker').pick({
+        title = ('PR #%d changed files'):format(pr),
+        items = rows,
+        preview = function(it)
+          return { it.text }
+        end,
+        actions = {
+          default = function(it)
+            M.open_file(pr, it.payload.path)
+          end,
+        },
+      })
     end)
   end)
 end

@@ -10,6 +10,8 @@ Before you start:
 2. The `lazyhub` binary on your PATH: `npm install -g lazyhub`.
 3. Optional: the `gh` CLI, signed in with `gh auth login`.
 
+Neovim 0.10 is the minimum; older versions are not supported.
+
 After install, run `:checkhealth lazyhub`. See `:help lazyhub` for every
 option and command, or `integrations/nvim/doc/lazyhub.txt` in the repository.
 
@@ -24,6 +26,11 @@ Snippets use `version = '*'` or a release tag. They do not track `main`.
   cmd = {
     'LazyHub', 'LazyHubPR', 'LazyHubBlame', 'LazyHubDiag', 'LazyHubState',
     'LazyHubReview', 'LazyHubReviewRefresh', 'LazyHubReviewDetach',
+    'LazyHubPRs', 'LazyHubQueue', 'LazyHubIssues', 'LazyHubChecks',
+    'LazyHubNotifs', 'LazyHubReviewers', 'LazyHubRuns', 'LazyHubQf',
+    'LazyHubDiff', 'LazyHubComment', 'LazyHubDraft', 'LazyHubDraftDiscard',
+    'LazyHubSubmit', 'LazyHubEvidence', 'LazyHubEvidenceClear',
+    'LazyHubStory', 'LazyHubCollisions',
   },
   opts = {},
   config = function(plugin, opts)
@@ -48,6 +55,11 @@ return {
     cmd = {
       'LazyHub', 'LazyHubPR', 'LazyHubBlame', 'LazyHubDiag', 'LazyHubState',
       'LazyHubReview', 'LazyHubReviewRefresh', 'LazyHubReviewDetach',
+      'LazyHubPRs', 'LazyHubQueue', 'LazyHubIssues', 'LazyHubChecks',
+      'LazyHubNotifs', 'LazyHubReviewers', 'LazyHubRuns', 'LazyHubQf',
+      'LazyHubDiff', 'LazyHubComment', 'LazyHubDraft', 'LazyHubDraftDiscard',
+      'LazyHubSubmit', 'LazyHubEvidence', 'LazyHubEvidenceClear',
+      'LazyHubStory', 'LazyHubCollisions',
     },
     opts = {},
     config = function(plugin, opts)
@@ -79,6 +91,11 @@ return {
     cmd = {
       'LazyHub', 'LazyHubPR', 'LazyHubBlame', 'LazyHubDiag', 'LazyHubState',
       'LazyHubReview', 'LazyHubReviewRefresh', 'LazyHubReviewDetach',
+      'LazyHubPRs', 'LazyHubQueue', 'LazyHubIssues', 'LazyHubChecks',
+      'LazyHubNotifs', 'LazyHubReviewers', 'LazyHubRuns', 'LazyHubQf',
+      'LazyHubDiff', 'LazyHubComment', 'LazyHubDraft', 'LazyHubDraftDiscard',
+      'LazyHubSubmit', 'LazyHubEvidence', 'LazyHubEvidenceClear',
+      'LazyHubStory', 'LazyHubCollisions',
     },
     opts = {},
     config = function(plugin, opts)
@@ -103,6 +120,11 @@ require('lazy').setup({
     cmd = {
       'LazyHub', 'LazyHubPR', 'LazyHubBlame', 'LazyHubDiag', 'LazyHubState',
       'LazyHubReview', 'LazyHubReviewRefresh', 'LazyHubReviewDetach',
+      'LazyHubPRs', 'LazyHubQueue', 'LazyHubIssues', 'LazyHubChecks',
+      'LazyHubNotifs', 'LazyHubReviewers', 'LazyHubRuns', 'LazyHubQf',
+      'LazyHubDiff', 'LazyHubComment', 'LazyHubDraft', 'LazyHubDraftDiscard',
+      'LazyHubSubmit', 'LazyHubEvidence', 'LazyHubEvidenceClear',
+      'LazyHubStory', 'LazyHubCollisions',
     },
     opts = {},
     config = function(plugin, opts)
@@ -179,3 +201,31 @@ ln -s /path/to/lazyhub/integrations/nvim ~/.config/nvim/pack/lazyhub/start/lazyh
 ```
 
 Then call `require('lazyhub').setup({})` in your config.
+
+## Commands
+
+Every command is also listed in `:help lazyhub-commands`.
+
+| Command | What it does |
+| --- | --- |
+| `:LazyHub`, `:LazyHubPR`, `:LazyHubBlame` | open lazyhub, on the branch PR, or on the PR of the line under the cursor |
+| `:LazyHubDiag`, `:LazyHubState` | review comments as diagnostics; show the app state |
+| `:LazyHubReview`, `:LazyHubReviewRefresh`, `:LazyHubReviewDetach` | inline review overlay |
+| `:LazyHubPRs [open\|mine\|review]`, `:LazyHubQueue`, `:LazyHubIssues [assigned\|mentioned\|created]`, `:LazyHubChecks`, `:LazyHubNotifs`, `:LazyHubRuns` | pickers (snacks, telescope, fzf-lua or `vim.ui.select`) |
+| `:LazyHubReviewers` | request reviewers (a write) |
+| `:LazyHubQf {checks\|why-red\|claims\|comments} [pr]` | fill the quickfix list |
+| `:LazyHubDiff[!] [pr]` | pick a changed file and open it as a diff (`!` fills quickfix) |
+| `:LazyHubComment [suggestion]`, `:LazyHubDraft`, `:LazyHubDraftDiscard`, `:LazyHubSubmit approve\|request\|comment` | review from a buffer: draft comments, submit them as one review (a write) |
+| `:LazyHubEvidence`, `:LazyHubEvidenceClear`, `:LazyHubStory`, `:LazyHubCollisions` | evidence marks, PR story, collisions with other open PRs |
+
+Replying to or resolving threads, submitting a review, requesting reviewers,
+re-running failed jobs and marking notifications read are writes. The app refuses
+them unless `[ipc].allow_writes = true` in `lazyhub.toml`. `[ipc].write_methods`
+(a list of method names, default all) narrows the allowed writes. The plugin reads
+the effective list from the app and does not offer a write the app would refuse.
+
+## Vim 8.2 and Vim 9
+
+The same folder works in plain Vim through a small shim (`plugin/lazyhub.vim`). It
+defines `:LazyHub`, `:LazyHubPR`, `:LazyHubBlame` and `:LazyHubQf {checks|why-red}`;
+the other commands need Neovim.

@@ -166,4 +166,41 @@ T['checkhealth: runs, reports, and never prints the token'] = function()
   vim.cmd('bwipeout!')
 end
 
+T['setup defines highlight groups and every default keymap action exists'] = function()
+  local lh = require('lazyhub')
+  lh.setup({ keymaps = lh.default_keymaps })
+  eq(vim.api.nvim_get_hl(0, { name = 'LazyHubPass', link = true }).link, 'DiffAdd')
+  for _, action in ipairs({ 'diff', 'submit', 'evidence', 'prs' }) do
+    local m = vim.fn.maparg(lh.default_keymaps[action], 'n', false, true)
+    eq(type(m.desc) == 'string' and m.desc ~= '', true)
+  end
+  for action in pairs(lh.default_keymaps) do
+    eq(type(action), 'string')
+  end
+  eq(
+    require('lazyhub.core.config').validate(require('lazyhub.core.config').merge({ keymaps = lh.default_keymaps })),
+    true
+  )
+end
+
+T['setup registers the which-key group once'] = function()
+  local calls = 0
+  package.loaded['which-key'] = {
+    add = function(spec)
+      calls = calls + 1
+      eq(spec[1][1], '<leader>gh')
+    end,
+  }
+  local lh = require('lazyhub')
+  lh.setup({})
+  lh.setup({})
+  package.loaded['which-key'] = nil
+  eq(calls, 1)
+end
+
+T['setup rejects an unknown picker'] = function()
+  local ok = pcall(require('lazyhub').setup, { picker = 'fzf' })
+  eq(ok, false)
+end
+
 return T

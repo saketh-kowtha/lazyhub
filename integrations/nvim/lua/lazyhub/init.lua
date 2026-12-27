@@ -11,13 +11,17 @@
 --   :LazyHubDiag          load PR review comments as diagnostics
 --   :LazyHubState         show the running app's state
 --   :LazyHubReview[Refresh|Detach]   inline review overlay
+--   :LazyHubPRs :LazyHubQueue :LazyHubIssues :LazyHubChecks :LazyHubNotifs :LazyHubReviewers
+--   :LazyHubRuns :LazyHubQf :LazyHubDiff :LazyHubComment :LazyHubDraft[Discard] :LazyHubSubmit
+--   :LazyHubEvidence[Clear] :LazyHubStory :LazyHubCollisions   (feature modules)
 --
 -- Options (all optional; see lazyhub.core.config for the schema and validation):
 --   width, height = 0.9, border = 'rounded', close_key = '<C-q>'
 --   cmd = nil (argv list), allow_npx = false, npx_version = nil
 --   socket = nil, request_timeout_ms = 10000, gh_host = 'github.com'
 --   auto_diagnostics = false, diagnostics_severity = 'INFO', statusline = false, debug = false
---   keymaps = {} (action -> lhs: open, pr, blame, diag, state, review), features = {} (name -> false)
+--   picker = 'auto', terminal = 'auto'
+--   keymaps = {} (action -> lhs; see M.default_keymaps for every action), features = {} (name -> false)
 
 local M = {}
 
@@ -135,6 +139,45 @@ local KEYMAP_ACTIONS = {
   diag = { 'LazyHubDiag', 'Load PR review comments as diagnostics' },
   state = { 'LazyHubState', 'Show lazyhub IPC state' },
   review = { 'LazyHubReview', 'Attach review overlay' },
+  prs = { 'LazyHubPRs', 'Pick a pull request' },
+  queue = { 'LazyHubQueue', 'Pick a PR from the review queue' },
+  issues = { 'LazyHubIssues', 'Pick an issue' },
+  checks = { 'LazyHubChecks', 'Pick a CI check' },
+  notifs = { 'LazyHubNotifs', 'Pick a notification' },
+  reviewers = { 'LazyHubReviewers', 'Request reviewers' },
+  runs = { 'LazyHubRuns', 'Pick a workflow run' },
+  qf = { 'LazyHubQf', 'Fill quickfix' },
+  diff = { 'LazyHubDiff', 'Pick a changed file of the PR' },
+  comment = { 'LazyHubComment', 'Comment on the cursor line' },
+  draft = { 'LazyHubDraft', 'Show the review draft' },
+  submit = { 'LazyHubSubmit', 'Submit the review draft' },
+  evidence = { 'LazyHubEvidence', 'Show evidence for the PR' },
+  story = { 'LazyHubStory', 'Show the PR story' },
+  collisions = { 'LazyHubCollisions', 'Show file collisions' },
+}
+
+--- Suggested mappings, all under <leader>gh. Opt-in: `keymaps = require('lazyhub').default_keymaps`.
+M.default_keymaps = {
+  open = '<leader>gho',
+  pr = '<leader>ghp',
+  blame = '<leader>ghb',
+  diag = '<leader>ghd',
+  state = '<leader>ghs',
+  review = '<leader>ghr',
+  prs = '<leader>ghP',
+  queue = '<leader>ghq',
+  issues = '<leader>ghi',
+  checks = '<leader>ghc',
+  notifs = '<leader>ghn',
+  runs = '<leader>ghR',
+  qf = '<leader>ghf',
+  diff = '<leader>ghD',
+  comment = '<leader>ghC',
+  draft = '<leader>ghT',
+  submit = '<leader>ghS',
+  evidence = '<leader>ghe',
+  story = '<leader>ghy',
+  collisions = '<leader>ghx',
 }
 
 local function register_keymaps(cfg)
@@ -165,15 +208,15 @@ local function load_features(cfg)
       if type(mod) == 'table' and type(mod.setup) == 'function' then
         local sok, serr = pcall(mod.setup, cfg)
         if not sok then
-          vim.notify(
-            ('[lazyhub] feature %s failed to start: %s'):format(f.name, tostring(serr):sub(1, 200)),
+          require('lazyhub.adapters.notify').notify(
+            ('feature %s failed to start: %s'):format(f.name, tostring(serr):sub(1, 200)),
             vim.log.levels.WARN
           )
         end
       end
     elseif not features.is_missing(mod, f.module) then
-      vim.notify(
-        ('[lazyhub] feature %s failed to load: %s'):format(f.name, tostring(mod):sub(1, 200)),
+      require('lazyhub.adapters.notify').notify(
+        ('feature %s failed to load: %s'):format(f.name, tostring(mod):sub(1, 200)),
         vim.log.levels.WARN
       )
     end
@@ -202,8 +245,15 @@ function M.setup(opts)
   end)
   require('lazyhub.float')._config = cfg
 
+  require('lazyhub.adapters.highlights').setup()
   M.register_commands()
   register_keymaps(cfg)
+  if not state.get('whichkey_done') then
+    state.update('whichkey_done', function()
+      return true
+    end)
+    require('lazyhub.adapters.whichkey').register()
+  end
 
   local group = vim.api.nvim_create_augroup('lazyhub_auto_diag', { clear = true })
   if cfg.auto_diagnostics then

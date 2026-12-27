@@ -187,6 +187,7 @@ local function anchor_here(r1, r2, cb)
       start_line = first ~= last and first or nil,
       line = last,
       texts = texts,
+      head_sha = info.entry.file.headSha,
     })
   end
   -- A normal file buffer: the repo-relative path, RIGHT side, checked against the PR's patch.
@@ -213,7 +214,15 @@ local function anchor_here(r1, r2, cb)
       if not ok then
         return cb(nil, 'line ' .. r2 .. ' is not part of the PR diff (' .. tostring(reason) .. ')')
       end
-      cb({ pr = pr, path = rel, side = 'RIGHT', start_line = start_line, line = r2, texts = texts })
+      cb({
+        pr = pr,
+        path = rel,
+        side = 'RIGHT',
+        start_line = start_line,
+        line = r2,
+        texts = texts,
+        head_sha = entry.file.headSha,
+      })
     end)
   end)
 end
@@ -265,6 +274,7 @@ function M.comment(r1, r2, suggestion)
             ctx.WARN
           )
         end
+        nd = draft.set_head_sha(nd, anchor.head_sha)
         if store(anchor.pr, nd, file) then
           ctx.say(('comment added to the draft (%d pending)'):format(#nd.comments))
         end
@@ -343,6 +353,14 @@ function M.submit(word)
           or ('draft is not valid (' .. tostring(perr) .. ')')
         return ctx.say(msg, ctx.WARN)
       end
+      if
+        not require('lazyhub.core.protocol').write_allowed(
+          require('lazyhub.ipc').status().write_methods,
+          'review-submit'
+        )
+      then
+        return ctx.fail({ code = 'writes_disabled', message = '' }, 'submit')
+      end
       ctx.repo_info(function(repo)
         local sum = draft.summary(with_event)
         local prompt = ('%s %s#%d: %d comment%s in %d file%s%s?'):format(
@@ -355,7 +373,7 @@ function M.submit(word)
           sum.files == 1 and '' or 's',
           sum.body_chars > 0 and (', body of ' .. sum.body_chars .. ' characters') or ''
         )
-        vim.ui.select({ 'Submit', 'Cancel' }, { prompt = sanitize.oneline(prompt, 200) }, function(choice)
+        require('lazyhub.adapters.input').select({ 'Submit', 'Cancel' }, { prompt = prompt }, function(choice)
           if choice ~= 'Submit' then
             return ctx.say('submit cancelled')
           end
@@ -387,7 +405,7 @@ function M.discard_draft(arg)
       if not d or #d.comments == 0 and d.body == '' then
         return ctx.say('the draft is already empty')
       end
-      vim.ui.select(
+      require('lazyhub.adapters.input').select(
         { 'Discard', 'Keep' },
         { prompt = ('discard the draft of PR #%d (%d comments)?'):format(pr, #d.comments) },
         function(c)

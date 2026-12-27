@@ -95,11 +95,11 @@ describe('registry dispatch (planRequest)', () => {
 })
 
 describe('registry shape', () => {
-  it('reports sorted capabilities and a protocol whose minor is the highest since', () => {
+  it('reports sorted capabilities and a protocol whose minor is the highest since (floor 3)', () => {
     expect(capabilitiesOf(REGISTRY)).toEqual([...REGISTRY.keys()].sort())
-    expect(protocolOf(REGISTRY)).toEqual({ major: 1, minor: 2 })
-    const bumped = buildRegistry([{ name: 'a', since: 3, write: false, params: {}, limits: {}, response: [], run() {} }])
-    expect(protocolOf(bumped).minor).toBe(3)
+    expect(protocolOf(REGISTRY)).toEqual({ major: 1, minor: 3 })
+    const bumped = buildRegistry([{ name: 'a', since: 4, write: false, params: {}, limits: {}, response: [], run() {} }])
+    expect(protocolOf(bumped).minor).toBe(4)
   })
 
   it('keeps the legacy method set (since 0), adds the P4a reads (since 1), the P4b writes (since 2) and flags only the six write methods', () => {

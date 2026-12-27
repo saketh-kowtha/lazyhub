@@ -260,18 +260,22 @@ function M.resolve()
   if thread.resolved then
     return ctx.say('thread is already resolved')
   end
-  vim.ui.select({ 'Yes', 'No' }, { prompt = ('Resolve thread by @%s?'):format(thread.user) }, function(choice)
-    if choice ~= 'Yes' then
-      return
-    end
-    ctx.call('resolve-thread', { threadId = thread.threadId, prNumber = get().active_pr }, function(_, err)
-      if err then
-        return ctx.fail(err, 'resolve')
+  require('lazyhub.adapters.input').select(
+    { 'Yes', 'No' },
+    { prompt = ('Resolve thread by @%s?'):format(thread.user) },
+    function(choice)
+      if choice ~= 'Yes' then
+        return
       end
-      mark_resolved(thread.threadId)
-      ctx.say('thread resolved')
-    end, { raw = true })
-  end)
+      ctx.call('resolve-thread', { threadId = thread.threadId, prNumber = get().active_pr }, function(_, err)
+        if err then
+          return ctx.fail(err, 'resolve')
+        end
+        mark_resolved(thread.threadId)
+        ctx.say('thread resolved')
+      end, { raw = true })
+    end
+  )
 end
 
 -- ─── Navigation ──────────────────────────────────────────────────────────────
