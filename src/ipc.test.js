@@ -360,7 +360,37 @@ describe.skipIf(!posix)('IPC session token (#491)', () => {
     const closed = new Promise(resolve => sock.once('close', resolve))
     sock.on('error', () => {})
     sock.resume()
-    sock.write('x'.repeat(70 * 1024))
+    sock.write('x'.repeat(1024 * 1024 + 1024))
     await closed
+  })
+
+  it('answers a frame between 64 KiB and 1 MiB (the cap is 1 MiB)', async () => {
+    const { path } = await start()
+    const big = 'y'.repeat(200 * 1024)
+    expect(await request(path, { id: 1, v: 1, auth: readToken(path), type: 'ping', note: big })).toMatchObject({ id: 1, ok: false, error: { code: 'bad_params' } })
+    expect(await request(path, { id: 2, v: 1, auth: readToken(path), type: 'ping' })).toMatchObject({ id: 2, pong: true })
+  })
+
+  it('ping is the handshake: version, protocol, capabilities, write gate, repo', async () => {
+    const { path } = await start({ getState: () => ({ repo: 'o/r' }) })
+    const reply = await request(path, { id: 1, v: 1, auth: readToken(path), type: 'ping' })
+    expect(reply).toMatchObject({
+      id: 1,
+      pong: true,
+      version: expect.stringMatching(/^\d+\.\d+\.\d+/),
+      protocol: { major: 1, minor: expect.any(Number) },
+      writes: false,
+      writesEnabled: false,
+      repo: { owner: 'o', name: 'r', root: expect.any(String) },
+    })
+    expect(reply.capabilities).toEqual(expect.arrayContaining(['ping', 'state', 'reply-thread']))
+  })
+
+  it('answers an unknown method and bad params with the uniform error shape', async () => {
+    const { path } = await start()
+    const auth = readToken(path)
+    expect(await request(path, { id: 1, v: 1, auth, type: 'merge-pr' })).toEqual({ id: 1, ok: false, error: { code: 'unknown_method', message: 'unknown method' } })
+    expect(await request(path, { id: 2, v: 1, auth, type: 'navigate', prNumber: 'x' })).toEqual({ id: 2, ok: false, error: { code: 'bad_params', message: 'invalid param: prNumber' } })
+    expect(await request(path, { id: 3, v: 1, auth, type: 'state', extra: 1 })).toMatchObject({ ok: false, error: { code: 'bad_params' } })
   })
 })
