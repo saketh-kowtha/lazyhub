@@ -103,9 +103,11 @@ return {
       statusline = true, -- start the statusline poller (expose the component to lualine below)
     },
 
-    config = function(plugin, opts)
-      -- The Neovim plugin is in a monorepo subdirectory: put it on the runtimepath.
+    -- init runs at startup, so :checkhealth lazyhub and :help lazyhub work before the plugin loads.
+    init = function(plugin)
       vim.opt.rtp:append(plugin.dir .. '/integrations/nvim')
+    end,
+    config = function(_, opts)
       require('lazyhub').setup(opts)
     end,
   },

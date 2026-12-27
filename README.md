@@ -138,8 +138,11 @@ With lazy.nvim or LazyVim:
   'saketh-kowtha/lazyhub',
   version = '*',
   opts = {},
-  config = function(plugin, opts)
+  -- init runs at startup, so :checkhealth lazyhub and :help lazyhub work before the plugin loads.
+  init = function(plugin)
     vim.opt.rtp:append(plugin.dir .. '/integrations/nvim')
+  end,
+  config = function(_, opts)
     require('lazyhub').setup(opts)
   end,
 }

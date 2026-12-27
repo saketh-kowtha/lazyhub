@@ -33,8 +33,11 @@ Snippets use `version = '*'` or a release tag. They do not track `main`.
     'LazyHubStory', 'LazyHubCollisions',
   },
   opts = {},
-  config = function(plugin, opts)
+  -- init runs at startup, so :checkhealth lazyhub and :help lazyhub work before the plugin loads.
+  init = function(plugin)
     vim.opt.rtp:append(plugin.dir .. '/integrations/nvim')
+  end,
+  config = function(_, opts)
     require('lazyhub').setup(opts)
   end,
 }
@@ -62,8 +65,11 @@ return {
       'LazyHubStory', 'LazyHubCollisions',
     },
     opts = {},
-    config = function(plugin, opts)
+    -- init runs at startup, so :checkhealth lazyhub and :help lazyhub work before the plugin loads.
+    init = function(plugin)
       vim.opt.rtp:append(plugin.dir .. '/integrations/nvim')
+    end,
+    config = function(_, opts)
       require('lazyhub').setup(opts)
     end,
   },
@@ -98,8 +104,11 @@ return {
       'LazyHubStory', 'LazyHubCollisions',
     },
     opts = {},
-    config = function(plugin, opts)
+    -- init runs at startup, so :checkhealth lazyhub and :help lazyhub work before the plugin loads.
+    init = function(plugin)
       vim.opt.rtp:append(plugin.dir .. '/integrations/nvim')
+    end,
+    config = function(_, opts)
       require('lazyhub').setup(opts)
     end,
   },
@@ -127,8 +136,11 @@ require('lazy').setup({
       'LazyHubStory', 'LazyHubCollisions',
     },
     opts = {},
-    config = function(plugin, opts)
+    -- init runs at startup, so :checkhealth lazyhub and :help lazyhub work before the plugin loads.
+    init = function(plugin)
       vim.opt.rtp:append(plugin.dir .. '/integrations/nvim')
+    end,
+    config = function(_, opts)
       require('lazyhub').setup(opts)
     end,
   },
