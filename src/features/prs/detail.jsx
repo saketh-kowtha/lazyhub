@@ -30,7 +30,7 @@ import { LogViewer } from '../../components/dialogs/LogViewer.jsx'
 import { AppContext } from '../../context.js'
 import { useKeyScope } from '../../keyscope.js'
 import { useTheme } from '../../theme.js'
-import { sanitize, sanitizePath, sanitizeRaw, TextInput } from '../../utils.js'
+import { sanitize, sanitizeRaw } from '../../utils.js'
 import { Spinner } from '../../components/Spinner.jsx'
 import { FailureNotice } from '../../components/FailureNotice.jsx'
 import { classifyGhFailure, getFailedLog } from '../../executor.js'
@@ -53,6 +53,7 @@ import { PRDetailHeader } from './detail/Header.jsx'
 import { buildContentRows } from './detail/content-rows.jsx'
 import { sortChecks } from './detail/Checks.jsx'
 import { ClaimsView } from './ClaimsView.jsx'
+import { BaseBranchDialog, DetailSearchBar } from './detail/inputs.jsx'
 import { EvidenceView } from './EvidenceView.jsx'
 
 const _editorCfg = loadConfig().editor
@@ -83,8 +84,6 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
   const [rerunCheck, setRerunCheck] = useState(null) // check awaiting re-run confirmation
   const [searching, setSearching] = useState(false)
   const [searchText, setSearchText] = useState('')
-  // Typed characters (search text, base branch) must never trigger actions.
-  useKeyScope('input', searching || dialog === 'base')
   const resolveAction = useActionResolver(['global', 'pr-detail'])
   const resolveChecksAction = useActionResolver(['pr-checks'])
   const [statusMsg, setStatusMsg] = useState(null)
@@ -113,11 +112,14 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
   // Tell the footer which actions can run for this PR (registry preconditions).
   const hasChecks = allChecksForNav.length > 0
   const hasFailingChecks = allChecksForNav.some(c => /failure|error|timed_out/i.test(c.conclusion || c.status || c.state || ''))
+  const hasPR = Boolean(pr)
+  const prOpen = pr?.state === 'OPEN'
+  const prDraft = Boolean(pr?.isDraft)
   React.useEffect(() => {
-    if (!onPaneState || !pr) return undefined
-    onPaneState({ actionCtx: { prOpen: pr.state === 'OPEN', isDraft: !!pr.isDraft, hasChecks, hasFailingChecks } })
+    if (!onPaneState || !hasPR) return undefined
+    onPaneState({ actionCtx: { prOpen, isDraft: prDraft, hasChecks, hasFailingChecks } })
     return () => onPaneState({ actionCtx: undefined })
-  }, [onPaneState, pr?.state, pr?.isDraft, hasChecks, hasFailingChecks]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [onPaneState, hasPR, prOpen, prDraft, hasChecks, hasFailingChecks])
 
   const filteredRows = useMemo(() => {
     if (!searchText) return contentRows
@@ -212,23 +214,10 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
     }
   }) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // yieldToModal: while a dialog, the base-branch box or the `/` search box owns the keys this
+  // handler stays silent (each box handles its own Enter and Esc), so there is no `if (dialog) return`.
   useKeymapInput((input, key) => {
     if (statusMsg?.persist) { setStatusMsg(null) }
-
-    // Search mode captures all typing
-    if (searching) {
-      if (key.escape) { setSearching(false); setSearchText(''); return }
-      if (key.return) { setSearching(false); return }
-      if (key.backspace || key.delete) { setSearchText(s => s.slice(0, -1)); return }
-      if (input && !key.ctrl && !key.meta) { setSearchText(s => s + input); return }
-      return
-    }
-
-    if (dialog === 'base') {
-      if (key.escape) { setDialog(null); setBaseInput(''); return }
-      return
-    }
-    if (dialog) return
 
     // ── Checks navigation mode ─────────────────────────────────────────────
     const activeCheckCursor = checkCursor ?? checkCursorRef.current
@@ -328,7 +317,8 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
       if (checksRow >= 0) setScrollY(Math.min(checksRow, maxScroll))
       return
     }
-    if (id === 'list.search') { setSearching(true); setSearchText(''); return }
+    // `/` edits the kept filter (the box opens on its text); Esc in the box clears it.
+    if (id === 'list.search') { setSearching(true); return }
     if (id === 'pr.merge' && open) {
       // The picker is built from repoInfo (allowed methods, admin rights): never open it before that loads.
       if (!repoInfo) { showStatus('Loading repository settings… try again in a moment'); return }
@@ -346,7 +336,7 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
     if (id === 'cursor.bottom') { setScrollY(maxScroll); return }
     if (id === 'cursor.down') { setScrollY(s => Math.min(maxScroll, s + 1)); return }
     if (id === 'cursor.up')   { setScrollY(s => Math.max(0, s - 1)); return }
-  })
+  }, { yieldToModal: true })
 
   // ── Loading / Error ────────────────────────────────────────────────────────
 
@@ -492,33 +482,23 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
 
   if (dialog === 'base') {
     return (
-      <Box flexDirection="column" flexGrow={1} paddingX={2} paddingY={1}>
-        <Text color={t.ui.selected} bold>Change base branch</Text>
-        <Text color={t.ui.dim}>Current: {sanitizePath(pr.baseRefName)}</Text>
-        <Box marginTop={1} gap={1}>
-          <Text color={t.ui.muted}>New base: </Text>
-          <TextInput
-            value={baseInput}
-            onChange={setBaseInput}
-            placeholder={sanitizePath(pr.baseRefName)}
-            focus={true}
-            onEnter={async () => {
-              const newBase = baseInput.trim()
-              if (!newBase || newBase === pr.baseRefName) { setDialog(null); return }
-              setDialog(null)
-              await runWrite(`Changing base of #${pr.number}`, async () => {
-                try {
-                  await editPRBaseDeclared(repo, pr.number, newBase)
-                  showStatus(`✓ Base branch changed to ${newBase}`)
-                } catch (err) { showStatus(`✗ Failed: ${err.message}`, true) }
-              })
-            }}
-          />
-        </Box>
-        <Box marginTop={1}>
-          <Text color={t.ui.dim}>[Enter] confirm  [Esc] cancel</Text>
-        </Box>
-      </Box>
+      <BaseBranchDialog
+        current={pr.baseRefName}
+        value={baseInput}
+        onChange={setBaseInput}
+        onCancel={() => { setDialog(null); setBaseInput('') }}
+        onSubmit={async () => {
+          const newBase = baseInput.trim()
+          if (!newBase || newBase === pr.baseRefName) { setDialog(null); return }
+          setDialog(null)
+          await runWrite(`Changing base of #${pr.number}`, async () => {
+            try {
+              await editPRBaseDeclared(repo, pr.number, newBase)
+              showStatus(`✓ Base branch changed to ${newBase}`)
+            } catch (err) { showStatus(`✗ Failed: ${err.message}`, true) }
+          })
+        }}
+      />
     )
   }
 
@@ -606,14 +586,13 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
 
       {/* ── Search bar ── */}
       {(searching || searchText) && (
-        <Box paddingX={1} gap={1}>
-          <Text color={t.ui.dim}>/</Text>
-          <Text color={t.ui.selected}>{searchText}</Text>
-          {searching && <Text color={t.ui.dim}>█  [Enter] apply  [Esc] cancel</Text>}
-          {!searching && searchText && (
-            <Text color={t.ui.dim}>  [/] edit  [Esc / q] clear filter</Text>
-          )}
-        </Box>
+        <DetailSearchBar
+          text={searchText}
+          typing={searching}
+          onChange={text => { setSearchText(text); setScrollY(0) }}
+          onAccept={() => setSearching(false)}
+          onCancel={() => { setSearching(false); setSearchText(''); setScrollY(0) }}
+        />
       )}
 
       {/* ── Scrollable content ── */}
