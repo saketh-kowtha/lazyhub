@@ -372,13 +372,27 @@ the overriding constraint, C is the fallback and can grow into B later.
 
 ## Open questions for the maintainer
 
+Status as of 2026-12-27 (#201): answers come from the maintainer's decisions (2026-10-22 and 2026-12-27)
+or from shipped behaviour (26.7.0); `docs/mockups/review-journey.md` section 11 has the summary.
+
 1. Footer shows no write verbs in the queue (per #177 reconciliation), but #312 budgets
    "approve from the queue in 3 keys or fewer". Which wins? This mockup assumes the
    read-only queue and `g p` as the labelled exit; the budget then applies to the
    management list.
+   **Answered (maintainer, 2026-10-22):** the queue stays read-only; approve happens from PR detail
+   (Enter, `a`, confirm) and the #312 budget is measured from the queue through PR detail. The labelled
+   exit is `[Enter] manage` from the evidence view, not `g p` (confirmed 2026-12-27).
 2. Should `Enter` on a PR open PR detail (#201 layout) directly, or the existing
    `detail.jsx`? This mockup assumes the new layout.
+   **Answered (shipped, confirmed 2026-12-27):** Enter opens the read-only evidence view; `[Enter] manage`
+   there opens the existing `detail.jsx`. Its variant A redesign is not Alpha scope (#688).
 3. Is "involves me" (author, reviewer, assignee, mentioned) the right default query, or
    only review-requested plus authored?
+   **Shipped:** review requested of you (directly or through a team) plus PRs you opened. **Still open
+   for the maintainer:** confirm, or ask for the wider query.
 4. Do saved repository sets live in TOML (`[scopes.work]`) or in the persisted state?
+   **Answered (shipped):** in TOML, as `[queue.sets]` (`src/features/queue/scope.js`); only the last
+   scope used is persisted state (`[state] queueScope`).
 5. Group order: is CI failing above or below needs my review for you?
+   **Shipped:** below (Needs my review, then CI failing; the Start here ranking puts PRs that need you
+   first). **Still open for the maintainer:** confirm, or reorder.

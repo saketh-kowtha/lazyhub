@@ -3,7 +3,8 @@
 Reached from PR detail with `e`, or opened by the review queue (#177) with a return target.
 Full-screen, read-only, like the claims check. Variant chosen in an unattended run because it
 matches the variant A reading order of `pr-detail-github-layout.md` (revision first) and the
-existing dialog views; rationale in the PR body.
+existing dialog views; rationale in the PR body. The maintainer confirmed the shipped layout, the
+read-only diff and `[Enter] manage` on 2026-12-27 (#201, `review-journey.md` section 11).
 
 ```
  Evidence  acme/web#1031                                                 OPEN  read-only

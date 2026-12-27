@@ -306,6 +306,27 @@ export function freshnessMark({ loading, failure, hasRows, fetchedAtMs, now, ttl
 }
 
 /**
+ * Fit the queue header: title, scope text and the freshness cell on one line of `width` columns,
+ * with at least `gap` columns between the scope text and the freshness cell. The freshness cell is
+ * kept whole while it fits next to the title; the scope text is cut with an ellipsis first (the
+ * scope line under the header repeats the scope), so the two never run into each other.
+ * @param {{title: string, scope: string, fresh: string, width: number, gap?: number}} input
+ * @returns {{scope: string, fresh: string}}
+ */
+export function fitQueueHeader({ title, scope, fresh, width, gap = 2 }) {
+  const fit = (/** @type {string} */ text, /** @type {number} */ max) => {
+    if (displayWidth(text) <= max) return text
+    return max >= 2 ? cutTo(text, max) : ''
+  }
+  const room = Math.max(0, width - displayWidth(title))
+  const freshText = fresh ? fit(fresh, room - gap) : ''
+  const scopeRoom = room - (freshText ? displayWidth(freshText) + gap : 0)
+  // A scope cut to its leading spaces and an ellipsis says nothing: leave it out.
+  const scopeText = fit(scope, scopeRoom)
+  return { scope: scopeText.trim() === '…' ? '' : scopeText, fresh: freshText }
+}
+
+/**
  * The exact next step after a failed read: the fix command, else GitHub's own hint (a reset
  * time), else a retry.
  * @param {{fix?: string|null, notes?: string[]}|null} failure classified error

@@ -5,7 +5,8 @@ transition and the labelled way into management, before the review screens were 
 variants were committed earlier (#335) and the screens have since shipped (26.7.0, 2026-12-26). This
 document ties them together. It records what the maintainer selected, shows the shipped frames in that
 direction, maps each frame to the acceptance criteria of #177, #127 and #175 and to the #295 flow tests,
-and lists what still needs the maintainer's confirmation. It adds no new screen.
+and records the maintainer's decisions of 2026-12-27 (section 11). It adds no new screen; the one change it
+asked for, the first-run transition T2, is a footer hint on Focus.
 
 Frames marked **shipped** are captured from `dist/lazyhub.js` (26.7.0 tree) on the review fixture
 (`test/support/gh-shim/alpha.mjs`), with fictional data and `NO_COLOR`. Rows that are blank in the
@@ -20,17 +21,21 @@ terminal are elided as `⋮` in 120-column frames. Frames marked **variant** are
 | Keys | Pane jumps on `g` chords; `1`-`4` switch sections inside detail views; digits still jump panes from list views | Maintainer, 2026-10-22 | `keymap-canonical.md` |
 | Queue writes | The queue stays read-only; approve happens from PR detail (Enter, `a`, confirm) | Maintainer, 2026-10-22 | #201 comment, #177 |
 | Day-one messages and empty states | Accepted as proposed | Maintainer, 2026-10-22 | `day-one-errors.md` |
-| Evidence view layout | Revision-first rows, then GitHub-named sections, `[Enter] manage` as the way into management | Unattended run, extending PR detail variant A (rationale in #588, #661, #686) | `review-evidence.md` |
-| Read-only diff | The ordinary diff with every write, comment and AI key refused, titled `Files changed`, one evidence line under the header | Unattended run (#661, #686) | `review-evidence.md` |
+| Evidence view layout | Revision-first rows, then GitHub-named sections, as shipped (section 4) | Maintainer confirmed, 2026-12-27 (built in #588, #661, #686 as an extension of PR detail variant A) | `review-evidence.md` |
+| Read-only diff | The ordinary diff with every write, comment and AI key refused, titled `Files changed`, one evidence line under the header, as shipped (section 5) | Maintainer confirmed, 2026-12-27 (built in #661, #686) | `review-evidence.md` |
+| Way into management | `[Enter] manage` in the evidence footer opens the management PR detail (section 6); replaces the `g m` proposed in `pr-detail-github-layout.md` | Maintainer confirmed, 2026-12-27 | this document, section 6 |
+| First run to the queue | T2: the Focus footer names the queue (`g q queue`); Focus stays the landing screen | Maintainer, 2026-12-27 | this document, section 2 |
+| Management PR detail redesign | Variant A for `detail.jsx` is **not Alpha scope**; tracked in #688 | Maintainer, 2026-12-27 | #688 |
 | Queue ranking, find, row keys | Start here (section headings); find box on the notes line; badges plus `sig` words | Unattended runs (#657, #687, #690) | `review-queue-start-here.md`, `review-queue-find-and-states.md`, `review-queue-row-keys-and-signals.md` |
 | Queue as start view | Opt-in `[app] default_pane = "queue"`; Focus stays the default | Maintainer, 2026-12-26 (#687 follow-up) | `review-queue-row-keys-and-signals.md`, AGENTS.md invariant 15 |
 
-The rows chosen in unattended runs extend a maintainer-selected direction; none of them was confirmed by the
-maintainer as its own decision. They are listed under "Pending confirmation" (section 11).
+The queue ranking, find and row-key rows were chosen in unattended runs extending queue variant B and have
+not been confirmed as decisions of their own; they were never on the #201 confirmation list. Every other row
+above is a maintainer decision.
 
 ## 2. First run to the queue
 
-### Shipped: first run, then Focus, then `g q` (80x24)
+### Shipped: first run, then Focus with the queue named in the footer (T2, 80x24)
 
 The first interactive run (no `lazyhub.toml` yet) shows the picker. Inside a clone, the launch directory's
 repository is first and selected, so one Enter opens it and writes the config.
@@ -50,8 +55,9 @@ repository is first and selected, so one Enter opens it and writes the config.
  / search │ j/k move │ Ente…
 ```
 
-Enter lands on Focus. The queue is one chord away (`g q`); `g` alone opens the which-key popup that
-lists `q  queue`, and `?` lists it under global keys. The Focus footer does not name it.
+Enter lands on Focus. The footer names the queue (`g q queue`, transition T2), so the way to it is on the
+screen every first run lands on; `g` alone still opens the which-key popup that lists `q  queue`, and `?`
+lists it under global keys.
 
 ```
 ╭───────────────────────╭──────────────────────────────────────────────────────╮
@@ -76,29 +82,39 @@ lists `q  queue`, and `?` lists it under global keys. The Focus footer does not 
 ╰───────────────────────╰──────────────────────────────────────────────────────╯
  ✦  focus  ·  acme/platform
 ────────────────────────────────────────────────────────────────────────────────
- j/k nav  ┊  Enter open │ o browser  ┊  ] section │ Tab pane           │ ? help
+ j/k nav  ┊  Enter open │ g q queue  ┊  ] section │ Tab pane           │ ? help
 ```
+
+At 100 columns and wider both hints show: `Enter open │ o browser │ g q queue`. As the terminal narrows,
+`, settings` and `r refresh` go first, then `o browser`, then `g q queue`, and only then the navigation
+hints. The key and label come from the action registry (`go.queue`), so a rebind shows the bound key and
+an unbound action shows no hint. The hint is on the Focus footer at every launch, so returning users see it
+too; no key, start view or config write changes (`[app] default_pane` keeps its meaning, invariant 15).
+Code: `FOOTER_EXTRA` and `FOOTER_SHED` in `src/ui/actions.js`, the `shed` rank in
+`src/components/FooterKeys.jsx`. Tests: `src/ui/focus-footer.test.jsx` (the exact 80-column line above),
+`src/review-queue.e2e.test.jsx` (the named chord opens the queue), and the `first launch 100x30` and
+`narrow 80x24` flows in `test/pty/alpha-journey.js`.
 
 Scope after a first run: a repository picked in the first-run flow does not narrow the queue (#643), so
 the first `g q` is account-wide. From the next launch inside the clone, the queue starts on that repository.
 
-### First-run transition variants (for the maintainer to choose)
+### First-run transition variants (maintainer chose T2 on 2026-12-27)
 
-The #201 reconciliation asks for an explicit first-run to queue transition. The shipped path relies on
-`g q` being found in help or the which-key popup. Three directions, none built:
+The #201 reconciliation asks for an explicit first-run to queue transition. Before T2 the path relied on
+`g q` being found in help or the which-key popup. The three directions, kept for the record:
 
-**Variant T1 (shipped as is).** Keep Focus as the landing screen; the queue stays behind `g q`.
+**Variant T1 (shipped in 26.7.0, superseded).** Keep Focus as the landing screen; the queue stays behind `g q`.
 Cheapest, and consistent with invariant 15 (Focus is the default). Risk: a first-time user may never
 find the queue.
 
-**Variant T2: name the queue in the Focus footer.** Same landing screen; the footer gains one hint,
-dropped first at narrow widths after `o browser`:
+**Variant T2: name the queue in the Focus footer (selected, built).** Same landing screen; the footer
+gains one hint, dropped at narrow widths right after `o browser`:
 
 ```
  j/k nav  ┊  Enter open │ g q queue  ┊  ] section │ Tab pane           │ ? help
 ```
 
-**Variant T3: offer the start view at the end of the first run.** One extra line in the picker, with
+**Variant T3: offer the start view at the end of the first run (not chosen).** One extra line in the picker, with
 the default unchanged. Choosing `q` writes `[app] default_pane = "queue"`; Enter keeps Focus.
 
 ```
@@ -107,7 +123,7 @@ the default unchanged. Choosing `q` writes `[app] default_pane = "queue"`; Enter
 │ Start on: Focus (Enter) · review queue (q)                                   │
 ```
 
-Recommendation: T2. It needs no new config write in the first run (the first run promises to write only
+Why T2 (the recommendation the maintainer took): it needs no new config write in the first run (the first run promises to write only
 the picked repository), it keeps the default shell, and it makes the queue visible on the screen every
 first run lands on. T3 is the better fit if the pilot (#286) shows users who never leave Focus.
 
@@ -117,7 +133,7 @@ Variant B chrome. At 80 columns the status groups are chips; the strip under the
 cursor row (`rank`, `sig`, `why`). Read-only is on the scope line at every width.
 
 ```
-╭──────────────────────╮ Review queue  account @octocat · githu⟳ updated just …
+╭──────────────────────╮ Review queue  account @octocat · …  ⟳ updated just now
 │ ⌂ lazyhub            │ scope: account · read-only
 │ acme/platform        │ [◆ Start 3+]  ◔ Review 2+   ✗ CI 1+   ▲ Changes 0+   …
 │ ──────────────────── │   NEEDS YOU 2
@@ -165,8 +181,9 @@ At 120 columns, launched inside the clone (return launch):
  j/k nav │ Enter open │ o browser │ ] group │ s scope │ / search │ + more │ r refresh │ q / Esc back │ S story │ ? help
 ```
 
-Known rough edge at 80 columns: the header's scope text and freshness cell both truncate, and they can
-touch (`githu⟳ updated just …`). Nothing wraps and both stay readable, but it is a polish item (section 11).
+At 80 columns the header's scope text is cut with an ellipsis and keeps a two-column gap before the
+freshness cell, which stays whole (fixed in #201; before, both were cut and ran together as
+`githu⟳ updated just …`). Bug log: `docs/bugs/201-queue-header-overlap.md`.
 
 ## 4. Evidence (shipped)
 
@@ -313,9 +330,9 @@ existing screen whose write keys (`a approve`, `m merge`, …) each confirm firs
 
 (Fixture note: the generic fixture answers every PR detail read with its #186, so the number differs from
 the queue row; with real data it is the same PR.) Esc from that detail returns to the queue on the row
-the review started from. The management detail is today's `detail.jsx`; the variant A redesign of it
-(GitHub-named sections and a next-step bar for the management screen) has no implementation issue yet
-(section 11).
+the review started from. The maintainer confirmed this exit and its label on 2026-12-27. The management
+detail is today's `detail.jsx`. Its variant A redesign (GitHub-named sections and a next-step bar for the
+management screen) is **not Alpha scope**; it is tracked in #688.
 
 ### Navigation contract between the screens (shipped)
 
@@ -366,7 +383,7 @@ itself, and a cached evidence record is never used to authorize anything (D1, `d
 
 | Frame | #177 / #127 / #175 criterion | #295 flow (`test/pty/alpha-journey.js`) |
 |---|---|---|
-| First run, Focus, `g q` | #177: queue reachable from Focus without a new top-level category | `first launch 100x30` (picker -> Focus -> `g q`) |
+| First run, Focus, `g q` (T2) | #177: queue reachable from Focus without a new top-level category; #201: explicit first-run transition | `first launch 100x30` (picker -> Focus footer names `g q queue` -> `g q`); `narrow 80x24` (the hint at 80 columns) |
 | Queue, repo scope | #177 A1: launched in a repo it starts filtered, account one key away | `narrow 80x24`, `ascii 120x30` (scope repo, `s` to account); `outside a checkout` |
 | Queue rows, strip | #177 2-3: each row explained; needs review vs waiting; no score | all journey flows (row reason, `why`, `rank`, `sig`) |
 | Queue states | #177 6, A5, A6: empty/failed/partial/rate-limited/offline with next action | `empty queue`, `auth failure`, `rate limit`, `SSO not authorized`, `GHES not signed in`; partial in `view.test.jsx` |
@@ -379,15 +396,22 @@ itself, and a cached evidence record is never used to authorize anything (D1, `d
 | Start view | #177 row 1: queue as the start screen (opt-in) | `start on the queue` |
 | 80/120 columns, ASCII, hostile text | #177/#127 readable at 80/120; display safety | `narrow 80x24`, `ascii 120x30`, `display safety` |
 
-## 11. Pending confirmation (maintainer)
+## 11. Maintainer decisions of 2026-12-27, and what is still open
 
-1. **First-run transition:** choose T1, T2 or T3 (section 2). Nothing is built beyond T1.
-2. **Evidence view and read-only diff layouts:** chosen in unattended runs as extensions of PR detail
-   variant A. Confirm them, or ask for variants.
-3. **`[Enter] manage` as the labelled exit.** `pr-detail-github-layout.md` proposed `g m`; the shipped
-   label is Enter `manage` in the evidence footer. Confirm.
-4. **Management PR detail redesign (variant A for `detail.jsx`).** Selected on 2026-10-22, not built,
-   and no implementation issue exists. Decide whether it is Alpha scope; if so it needs its own issue.
-5. **Open questions still unanswered** in `review-queue-account-wide.md` (default query, group order) and
-   `pr-detail-github-layout.md` (stale-approval caveat, commits list only).
-6. **Polish:** the 80-column queue header where scope text and freshness touch (section 3).
+Decided (recorded in section 1):
+
+1. **First-run transition: T2.** Built: the Focus footer names `g q queue` (section 2).
+2. **Evidence view, read-only diff and `[Enter] manage`: confirmed as shipped** (sections 4, 5 and 6). The
+   `g m` key proposed in `pr-detail-github-layout.md` is superseded by Enter `manage`.
+3. **Management PR detail redesign (variant A for `detail.jsx`): not Alpha scope**, tracked in #688. The
+   questions in `pr-detail-github-layout.md` that only concern that screen move there with it.
+4. **Polish:** the 80-column queue header no longer runs the scope text into the freshness cell
+   (section 3, `docs/bugs/201-queue-header-overlap.md`).
+
+Open questions in the earlier mockups, as answered by these decisions or by shipped behaviour, are marked
+in place in `review-queue-account-wide.md` and `pr-detail-github-layout.md`. Still with the maintainer:
+
+- Queue default query (`review-queue-account-wide.md` question 3): shipped as review requested of you plus
+  PRs you opened, not the wider "involves me". Confirm, or ask for the wider query.
+- Queue group order (question 5): shipped with Needs my review above CI failing (`GROUPS` in
+  `src/features/queue/model.js`; the Start here ranking puts PRs that need you first). Confirm, or reorder.

@@ -165,6 +165,17 @@ describe('review queue in the app (#177)', () => {
   })
   afterEach(() => { disarmPrefix(); resetTabSelection(); resetQueueMemory(); resetQueueSelection(); cleanup() })
 
+  it('the Focus footer names g q queue, and the key it names opens the queue (T2, #201)', async () => {
+    const view = renderWithProviders(<App repo="owner/repo" />)
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Review requested'))
+    await flush(30)
+    const footer = view.lastFrame().split('\n').filter(Boolean).at(-1)
+    const [, chord] = footer.match(/(g q)\s+queue/) || []
+    expect(chord).toBe('g q')
+    await press(chord.split(' ').map(k => key(k)))
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Review queue'))
+  })
+
   it('g q opens the queue and each row says why it is there', async () => {
     const view = await openQueue()
     expect(rowLine(view, 'Retry in webhook sender')).toContain('review requested of you')
