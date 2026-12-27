@@ -1,5 +1,41 @@
 # Changelog
 
+## v27.0.1
+
+# lazyhub v27.0.1
+
+The Neovim and Vim integration (#716): review, triage and fix PRs without leaving the editor.
+
+### New
+
+- **Install that works:** the lazy.nvim / LazyVim spec loads the plugin from `integrations/nvim` (no `subdir`). Snippets for lazy.nvim, LazyVim, AstroNvim, NvChad, kickstart, packer, vim-plug, mini.deps and native packages in `docs/nvim/INSTALL.md`, plus `:help lazyhub`. Neovim 0.10 or newer.
+- **`:checkhealth lazyhub`:** binary, Neovim version, `gh` sign-in, socket, protocol and backends. It never prints the token.
+- **Pickers** on snacks, telescope, fzf-lua or `vim.ui.select`: `:LazyHubPRs`, `:LazyHubQueue`, `:LazyHubIssues`, `:LazyHubChecks`, `:LazyHubNotifs`, `:LazyHubReviewers`, `:LazyHubRuns`, and `:LazyHubQf` for checks, why-red and claims in the quickfix list.
+- **Review from the buffer:** `:LazyHubDiff` (native diff, or diffview.nvim), `:LazyHubComment` on a line or range with suggestion blocks, a local draft (`:LazyHubDraft`) sent as one review with `:LazyHubSubmit approve|request|comment`, plus `:LazyHubEvidence`, `:LazyHubCollisions`, `:LazyHubStory` and live updates.
+- **Native look:** uses your terminal (Snacks, toggleterm or a float), notifications, input and which-key; colours link to your colorscheme; statusline components for lualine, heirline, mini and NvChad. `picker` and `terminal` options in `setup()`.
+- **Inside Neovim's terminal**, opening a file from lazyhub opens it in that Neovim.
+- **Vim 8.2 / 9:** `:LazyHub`, `:LazyHubPR`, `:LazyHubBlame` and `:LazyHubQf`.
+
+### Security
+
+- Editor writes stay off unless `[ipc] allow_writes = true`; `[ipc] write_methods` narrows them, and writes are limited to 30 a minute. Merge, close and push are never available to the editor.
+- Every IPC request is validated against a declared schema with size limits; a review draft is refused if the PR head moved since it was started.
+- GitHub text is cleaned of escape and control characters before it reaches any buffer, diagnostic, picker or statusline.
+
+### Fixed
+
+- `[ipc] allow_writes = true` in `lazyhub.toml` now reaches the IPC server; before, replying to and resolving threads from the editor could never be enabled.
+
+### Internal
+
+- IPC protocol 1.3 with a contract file checked by both the Node and the Lua tests.
+- Lua unit, shell and headless end-to-end tests, and a weekly LazyVim / AstroNvim install check in CI.
+- Two load-sensitive UI tests now wait for the settled frame instead of a fixed delay.
+
+**Full Changelog:** [`v27.0.0...v27.0.1`](https://github.com/saketh-kowtha/lazyhub/compare/v27.0.0...v27.0.1)
+
+---
+
 ## v27.0.0
 
 # lazyhub v27.0.0
