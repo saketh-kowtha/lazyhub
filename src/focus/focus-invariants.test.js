@@ -61,7 +61,6 @@ const RAW_INPUT = /import\s*\{[^}]*\buseInput\b[^}]*\}\s*from\s*['"]ink['"]/
 const RAW_INPUT_OWNER = 'src/hooks/useSafeInput.js'
 const GUARD_BASELINE = {
   'src/features/prs/detail.jsx': 1,
-  'src/features/prs/list.jsx': 1,
   'src/features/prs/diff/state.js': 1,
   'src/features/actions/index.jsx': 1,
   'src/features/issues/detail.jsx': 1,

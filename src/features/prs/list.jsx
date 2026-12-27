@@ -20,6 +20,7 @@ import { useKeymapInput } from '../../config/keymap.js'
 import { useKeyScope } from '../../keyscope.js'
 import { useGh } from '../../hooks/useGh.js'
 import { useListController } from '../../hooks/useListController.js'
+import { usePaneDialog, usePaneReport } from '../../hooks/usePaneReport.js'
 import { seedGh } from '../../data/ghKeys.js'
 import { usePrefetchPRDiff } from './diff/prefetch.js'
 import { listPRsPage, getPR, getPRRow, getPRPreview, getRepoInfo, searchOwnsState } from '../../executor.js'
@@ -165,15 +166,14 @@ export function PRList({ repo, listHeight = 10, innerWidth, onSelectPR, onOpenDi
   const setSortMode = (v) => { setSortModeRaw(v); setSavedState({ sortMode: v }) }
   const setAuthorFilter = (v) => { setAuthorFilterRaw(v); setSavedState({ authorFilter: v }) }
   const setSearchText = (v) => { setSearchTextRaw(v); setSavedState({ searchText: v }) }
-  const [dialog, setDialog] = useState(null)
+  // Claims the dialog scope while one is open and reports it to the shell (footer, global keys).
+  const [dialog, setDialog] = usePaneDialog(onPaneState)
   const [mergeOptions, setMergeOptions] = useState(null)
   const [statusMsg, setStatusMsg] = useState(null)
   // Preview panel: shown beside the list for the focused row when the terminal is wide
   // enough (and [layout].preview_panel is on). Esc dismisses it and it stays dismissed
   // while the cursor moves; `p` toggles it again.
   const [popoverDismissed, setPopoverDismissed] = useState(_appConfig.layout?.previewPanel === false)
-  const lastKeyRef   = useRef(null)
-  const lastKeyTimer = useRef(null)
 
   const hasNextPage = extra.hasNextPage ?? firstPage?.hasNextPage ?? false
   const endCursor = extra.endCursor ?? firstPage?.endCursor ?? null
@@ -287,19 +287,8 @@ export function PRList({ repo, listHeight = 10, innerWidth, onSelectPR, onOpenDi
   // Filter keys from config (defaults: O=open, C=closed, M=merged)
   const FK = _cfg.keys
 
-  // Notify parent of loading/error/count — cursor/scrollOffset stay local
-  useEffect(() => {
-    if (onPaneState) onPaneState({ loading: isLoading ?? loading, error, count: items.length, isStale })
-  }, [isLoading, loading, error, items.length, isStale]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Notify App when dialog opens/closes so global keys are suppressed + footer updates
-  useKeyScope('dialog', !!dialog)
-  useEffect(() => {
-    if (onPaneState) onPaneState({ dialogHint: dialog || null })
-    return () => { if (onPaneState) onPaneState({ dialogHint: null }) }
-  }, [dialog]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => () => { clearTimeout(lastKeyTimer.current) }, [])
+  // Tell the shell loading/error/count; the cursor and scroll stay local.
+  usePaneReport(onPaneState, { loading: isLoading ?? loading, error, count: items.length, isStale })
 
   const showStatus = (msg, isError = false, sticky = false) => {
     setStatusMsg({ msg: sanitize(msg), isError, persist: isError })
@@ -329,9 +318,9 @@ export function PRList({ repo, listHeight = 10, innerWidth, onSelectPR, onOpenDi
     return false
   }
 
+  // yieldToModal: while a dialog (search, pickers, merge, new PR...) owns the keys this handler stays silent.
   useKeymapInput((input, key) => {
     if (statusMsg?.persist) { setStatusMsg(null) }
-    if (dialog) return
 
     if (list.handleKey(input, key)) return
     if (matchesAction('list.refresh', input, key, _actions)) { if (extra.error) retryPage(); else refetch(); return }
@@ -419,8 +408,7 @@ export function PRList({ repo, listHeight = 10, innerWidth, onSelectPR, onOpenDi
       openUrl(pr.url)
       return
     }
-
-  })
+  }, { yieldToModal: true })
 
   // ── Dialogs ───────────────────────────────────────────────────────────────
 
