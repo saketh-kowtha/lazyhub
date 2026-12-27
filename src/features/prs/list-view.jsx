@@ -85,14 +85,14 @@ export function PRListView({
           <>
             <Text color={t.ui.dim}>·</Text>
             <Text color={t.ci.pending}>@{authorFilter}</Text>
-            <Text color={t.ui.dim}> [@] change</Text>
+            <Text color={t.ui.dim}>{` [${firstActionKey('pr.author-filter', '@')}] change`}</Text>
           </>
         )}
         {searchText && (
           <>
             <Text color={t.ui.dim}>·</Text>
             <Text color={t.ci.pending} wrap="truncate">/ {sanitize(searchText)}</Text>
-            <Text color={t.ui.dim}> [/] change</Text>
+            <Text color={t.ui.dim}>{` [${firstActionKey('list.search', '/')}] change`}</Text>
           </>
         )}
         <FetchCell active={fetching} />
@@ -107,7 +107,7 @@ export function PRListView({
             // The preview panel is not showing: keep the focused PR's full title readable here.
             ? <Text color={t.ui.muted} wrap="truncate">#{selectedPR.number} {sanitize(selectedPR.title)}</Text>
             : <Text color={t.ui.dim} wrap="truncate">
-              {termCols >= 100 ? `[${filterKeys.filterOpen}]open [${filterKeys.filterClosed}]closed [${filterKeys.filterMerged}]merged ` : ''}[s]scope [@]author
+              {termCols >= 100 ? `[${filterKeys.filterOpen}]open [${filterKeys.filterClosed}]closed [${filterKeys.filterMerged}]merged ` : ''}{`[${firstActionKey('pr.scope-cycle', 's')}]scope [${firstActionKey('pr.author-filter', '@')}]author`}
             </Text>
         }
         {panelFits && <Text color={t.ui.dim}> [{firstActionKey('pr.preview', 'p')}]review</Text>}

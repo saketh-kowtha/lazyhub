@@ -129,6 +129,9 @@ export function createFocusRouter({ onError = reportContained, now = Date.now } 
     /** The scope the status bar names: activeScope, looking through text-field claims to a dialog or overlay. */
     badgeScope,
 
+    /** True while a focused text box holds its own `input` claim, even under a dialog or overlay claim (#485). */
+    hasTextField: hasField,
+
     /**
      * Subscribe to stack changes (the React provider re-renders on them).
      * @param {() => void} listener called after every change

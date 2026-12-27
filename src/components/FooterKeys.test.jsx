@@ -33,6 +33,21 @@ describe('fitFooterKeys', () => {
     expect(help.key).toBe('?')
   })
 
+  it('drops hints with a shed rank first, highest first, then from the end (#201)', () => {
+    const keys = [
+      { key: 'a', label: 'one', group: 1 },
+      { key: 'b', label: 'two', group: 2, shed: 1 },
+      { key: 'c', label: 'three', group: 2, shed: 2 },
+      { key: 'd', label: 'four', group: 1 },
+      { key: '?', label: 'help' },
+    ]
+    const kept = width => fitFooterKeys(keys, width).regular.map(k => k.key).join('')
+    expect(kept(200)).toBe('abcd')
+    expect(kept(37)).toBe('abd')
+    expect(kept(29)).toBe('ad')
+    expect(kept(20)).toBe('a')
+  })
+
   it('ellipsizes a lone hint instead of overflowing', () => {
     const { regular } = fitFooterKeys([{ key: 'Enter', label: 'a very long label indeed' }], 14)
     expect(regular[0].label.endsWith('…')).toBe(true)

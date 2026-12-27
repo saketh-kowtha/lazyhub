@@ -2,13 +2,14 @@
  * src/features/actions/index.jsx — Actions / workflow runs pane
  */
 
-import React, { useState, useCallback, useEffect, memo } from 'react'
+import React, { useState, useCallback, memo } from 'react'
 import { Box, Text, useStdout } from 'ink'
 import { format } from 'timeago.js'
 import { useKeymapInput } from '../../config/keymap.js'
 import { useGh } from '../../hooks/useGh.js'
 import { useListController } from '../../hooks/useListController.js'
 import { useMutation } from '../../hooks/useMutation.js'
+import { usePaneDialog, usePaneReport } from '../../hooks/usePaneReport.js'
 import { listRuns } from '../../executor.js'
 import { ghQueryKey } from '../../data/ghKeys.js'
 import { rerunRunMutation, cancelRunMutation } from '../../data/mutations/actions.js'
@@ -72,21 +73,13 @@ export function ActionList({ repo, listHeight = 10, innerWidth, onPaneState, ini
   const [branchFilter, setBranchFilter] = useState(initialBranch)
   const query = useGh(listRuns, [repo, branchFilter ? { branch: branchFilter } : {}])
   const { data: runs, loading, error, refetch, isStale } = query
-  const [dialog, setDialog] = useState(null) // null | 'logs' | 'cancel' | 'rerun' | 'fuzzy'
+  // null | 'logs' | 'failed-logs' | 'cancel' | 'rerun' | 'fuzzy'; claims the dialog scope while open.
+  const [dialog, setDialog] = usePaneDialog(onPaneState)
   const [logRun, setLogRun] = useState(null)
 
   const items = runs || []
   const list = useListController({ items, height: visibleHeight, getId: r => r.databaseId })
-
-  useEffect(() => {
-    if (onPaneState) onPaneState({ loading, error, count: items.length, isStale })
-  }, [loading, error, items.length, isStale]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  useKeyScope('dialog', !!dialog)
-  useEffect(() => {
-    if (onPaneState) onPaneState({ dialogHint: dialog || null })
-    return () => { if (onPaneState) onPaneState({ dialogHint: null }) }
-  }, [dialog]) // eslint-disable-line react-hooks/exhaustive-deps
+  usePaneReport(onPaneState, { loading, error, count: items.length, isStale })
 
   // Pending guard, status line and refetch-after-write live in useMutation (#453).
   // Declared writes (src/data/mutations/actions.js): the row is patched at once, rolled back on failure,
@@ -106,9 +99,9 @@ export function ActionList({ repo, listHeight = 10, innerWidth, onPaneState, ini
     setDialog(/failure|timed_out/i.test(run.conclusion || '') ? 'failed-logs' : 'logs')
   }, [list.selected])
 
+  // yieldToModal: while a dialog (search, log viewer, confirm) owns the keys this handler stays silent.
   useKeymapInput((input, key) => {
     if (status?.persist) { rerun.dismiss(); cancel.dismiss() }
-    if (dialog) return
     if (list.handleKey(input, key)) return
     if (matchesAction('list.refresh', input, key)) { refetch(); return }
     if (matchesAction('list.search', input, key)) { if (items.length > 0) setDialog('fuzzy'); return }
@@ -128,7 +121,7 @@ export function ActionList({ repo, listHeight = 10, innerWidth, onPaneState, ini
       if (list.selected) setDialog('cancel')
       return
     }
-  })
+  }, { yieldToModal: true })
 
   if (dialog === 'fuzzy') {
     return (

@@ -83,6 +83,26 @@ describe('frozen default copies (#475)', () => {
     expect(config.actions['pr.labels'].scope).toBe('pr-list,pr-detail')
   })
 
+  it('the 2026-12-27 key moves reach a config that froze the old defaults; custom keys are kept (#485)', () => {
+    const old = [
+      '[actions."conflict.abort"]', 'keys = ["A"]', 'hint = "A"', '',
+      '[actions."settings.save"]', 'keys = ["s"]', 'hint = "s"', 'description = "Save the form (Ctrl+G also saves)"', '',
+      '[actions."issue.sort-cycle"]', 'keys = ["s"]', 'hint = "s"', '',
+    ].join('\n')
+    writeFileSync(configPath, old)
+    let config = loadConfig({ configPath, platform: 'linux' })
+    expect(config.actions['conflict.abort'].keys).toEqual(['X'])
+    // s no longer saves settings; Ctrl+G (dialog.submit) does.
+    expect(config.actions['settings.save'].keys).toEqual([])
+    expect(config.actions['issue.sort-cycle'].keys).toEqual(['S'])
+
+    // A key the user chose (not one lazyhub shipped) survives the move.
+    writeFileSync(configPath, '[actions."conflict.abort"]\nkeys = ["Q"]\n\n[actions."issue.sort-cycle"]\nkeys = ["o"]\n')
+    config = loadConfig({ configPath, platform: 'linux' })
+    expect(config.actions['conflict.abort'].keys).toEqual(['Q'])
+    expect(config.actions['issue.sort-cycle'].keys).toEqual(['o'])
+  })
+
   it('an unknown action id warns once and is dropped', () => {
     writeFileSync(configPath, '[keymaps.pr-list]\n"z" = "pr.nonexistent"\n')
     const config = loadConfig({ configPath, platform: 'linux' })

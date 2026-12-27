@@ -114,6 +114,8 @@ describe('enableAutoMerge', () => {
 
 **Tool:** `ink-testing-library` is already installed. Use `render()` from it.
 
+**Key delivery in App e2e suites:** keep `src/test/input-bus.js`. Every App e2e suite mounts the real `FocusProvider`, so the real focus router decides who handles each key; the bus only stands in for Ink's raw stdin listener and flushes each key inside `act()` (#291). Swapping it for ink-testing-library's stdin would drop that flushing for no routing gain. Decided by the maintainer on 2026-12-27 (#485, accepting the #698 rationale); real-stdin coverage comes from the PTY suites (`npm run test:pty`, `test/pty/keypaths.js`).
+
 ### States to test for every list pane (PRs, Issues, Branches, Actions, Notifications)
 
 ```

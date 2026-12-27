@@ -37,3 +37,18 @@ describe('status bar for the review queue', () => {
     expect(frame).not.toMatch(/focus|ago|just now/)
   })
 })
+
+describe('status bar: a truncated left zone never runs into the right zone (#201)', () => {
+  const el = <StatusBar repo="a-very-long-organisation/a-very-long-repository-name" pane="prs" count={1234} filterState="author:@me label:bug sort:updated" scopeIndicator="mine" ghHealth={getGhHealthSnapshot()} />
+  for (const width of [80, 120]) {
+    it(`keeps a gap before the right zone at ${width} columns`, () => {
+      const view = renderWithProviders(el)
+      Object.defineProperty(view.stdout, 'columns', { value: width, configurable: true })
+      view.rerender(el)
+      const frame = view.lastFrame()
+      expect(frame).toContain('…')
+      expect(frame).toMatch(/… {2,}\[mine\]/)
+      expect([...frame.trimEnd()].length).toBeLessThanOrEqual(width)
+    })
+  }
+})

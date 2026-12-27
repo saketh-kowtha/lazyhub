@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Changed keys (#485, decided 2026-12-27)
+
+- **Conflict view:** abort the merge is now `X` (was `A`).
+- **Settings:** `s` no longer saves the AI provider form; `Ctrl+G` saves.
+- **Issue list:** cycle the sort order with `S` (was `s`).
+- **`Ctrl+A`:** inside a focused text box it moves to the start of the line; everywhere else it still opens the AI assistant, as does `Space a`.
+- **Diff `A`** stays AI review (assignees `A` is on the list and detail screens only).
+- **`g m`** (manage) will not be added: `Enter` (`[Enter] manage` in the evidence view) is the way into management.
+
+A `lazyhub.toml` that still holds an old default key (for example a copy written by an older release) moves to the new key automatically; a key you chose yourself is kept.
+
 ## v26.7.0
 
 # lazyhub v26.7.0

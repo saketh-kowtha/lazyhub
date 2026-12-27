@@ -622,7 +622,7 @@ Try each: `my branch`, `my~branch`, `my:branch`, `my?branch`, `my[branch`, `..hi
 
 #### T-392 — AI Provider editor: Anthropic / OpenAI / Ollama / OpenAI-compatible
 - [ ] Each cycle shows the correct fields and helper text for the selected mode.
-- [ ] `s` saves; `Esc` cancels.
+- [ ] `Ctrl+G` saves (`s` no longer does, #485); `Esc` cancels.
 - [ ] API key fields masked on display.
 
 ---

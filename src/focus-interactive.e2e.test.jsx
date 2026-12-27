@@ -177,6 +177,11 @@ describe('Focus dashboard is interactive (#279)', () => {
     expect(execaSpy).not.toHaveBeenCalled()
   })
 
+  it('the footer names the review queue (first-run transition T2, #201)', async () => {
+    const view = await mount()
+    expect(view.lastFrame()).toMatch(/g q\s+queue/)
+  })
+
   it('the footer and ? help list the keys that work', async () => {
     const view = await mount()
     const footer = view.lastFrame()

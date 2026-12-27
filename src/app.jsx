@@ -21,7 +21,7 @@ import { useFocusGlobals } from './focus/FocusProvider.js'
 import { ThemeProvider, useTheme, readRawThemeCfg } from './theme.js'
 import { terminalStdout } from './theme/terminal.js'
 import { vitals } from './perf/vitals.js'
-import { KeyScopeProvider, useBadgeScope, useKeyScope, isModalScope, isViewScope, liveScope } from './keyscope.js'
+import { KeyScopeProvider, useBadgeScope, useKeyScope, isModalScope, isViewScope, liveScope, textFieldFocused } from './keyscope.js'
 import { getArmedPrefix } from './config/keymap.js'
 import { useChords } from './shell/useChords.js'
 import { prefixContinuations, registeredPrefixes } from './ui/actions.js'
@@ -257,8 +257,10 @@ export function App({ repo, onSwitchRepo }) {
       setImmediate(() => { throw new Error('LAZYHUB_CRASH_TEST crash') })
       return
     }
-    // Ctrl+A: open AI assistant (always fires regardless of scope)
-    if (matchesAction('app.ai-assistant', input, key, _config.toml)) { setShowAI(true); return }
+    // Ctrl+A: open the AI assistant from any scope, except that a focused text box wins: there
+    // Ctrl+A is readline start of line, which the field already handled (decided 2026-12-27, #485).
+    // Space a (app.leader-ai) still opens the assistant.
+    if (!textFieldFocused() && matchesAction('app.ai-assistant', input, key, _config.toml)) { setShowAI(true); return }
     if (matchesAction('debug.dump-state', input, key, _config.toml)) { dumpDebugState(); return }
 
     // Dismiss sticky error toasts on any key
