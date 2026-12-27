@@ -5,6 +5,7 @@ import { renderWithProviders } from '../../test/test-helpers.jsx'
 import { PRRow, PRDetailPopoverContentMemo, previewHint } from './list-row.jsx'
 import { DEFAULT_CONFIG } from '../../config/schema.js'
 import { resolveTheme } from '../../theme.js'
+import { displayWidth } from '../../utils.js'
 
 afterEach(cleanup)
 const t = resolveTheme('github-dark')
@@ -13,6 +14,24 @@ const pr = {
   author: { login: 'a&amp;b' }, headRefName: 'head&amp;branch', baseRefName: 'base&amp;branch',
   labels: [{ name: 'label&amp;name' }], reviewRequests: [{ login: 'review&amp;name' }],
 }
+
+// R10 (#488): the PR row is on the shared width contract (fitCell), like every other list row.
+describe('PR row width contract', () => {
+  // eslint-disable-next-line no-control-regex
+  const plain = s => s.replace(/\u001b\[[0-9;]*m/g, '')
+  const row = title => plain(renderWithProviders(<PRRow pr={{ ...pr, title, labels: [], reviewRequests: [] }} isSelected={false} t={t} titleWidth={12} />).lastFrame())
+
+  it('a long, wide-character or short title takes exactly its planned columns', () => {
+    const widths = ['short', 'a much longer title than twelve columns', '漢字のタイトルがとても長い', '🚀 emoji title here'].map(title => displayWidth(row(title)))
+    expect(new Set(widths).size, widths.join(',')).toBe(1)
+  })
+
+  it('cuts a long title with an ellipsis, never wraps it', () => {
+    const frame = row('a much longer title than twelve columns')
+    expect(frame.split('\n')).toHaveLength(1)
+    expect(frame).toContain('a much long…')
+  })
+})
 
 describe('PR list API text', () => {
   it('sanitizes author, branch, label and reviewer text in expanded rows', () => {
