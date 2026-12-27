@@ -5,6 +5,7 @@ import { saveState } from '../../config.js'
 import { useGh } from '../../hooks/useGh.js'
 import { listPRsPage, getPRRow, getPRPreview, reviewPR, closePR } from '../../executor.js'
 import { sendInput } from '../../test/input-bus.js'
+import { queryClient } from '../../data/queryClient.js'
 import { cleanup, flush, renderWithProviders, waitForExpectation } from '../../test/test-helpers.jsx'
 
 // A narrow terminal keeps the preview panel out of the paging tests; the dismissal test widens it.
@@ -35,6 +36,7 @@ let previewOpts
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r }); return { promise, resolve } }
 beforeEach(() => {
   saveState({ prFilters: {} }) // the remembered filter (#314) must not leak between tests
+  queryClient.reset() // later PR pages live in the real query cache (useGhPages): no test sees another's
   term.columns = 60
   vi.clearAllMocks(); listPRsPage.mockReset(); getPRRow.mockReset(); reviewPR.mockReset(); closePR.mockReset()
   listPRsPage.mockResolvedValue({ items: [], hasNextPage: false, endCursor: null, totalCount: 0 })
@@ -307,5 +309,22 @@ describe('PR list "/" searches GitHub (#508)', () => {
     for (let i = 0; i < 3; i++) await sendInput('', { backspace: true })
     await sendInput('', { return: true })
     await waitForExpectation(() => expect(view.lastFrame()).not.toContain('/ foo'))
+  })
+})
+
+describe('PR list pages on the query layer (R2 #480, R9 #487)', () => {
+  it('a later page stays cached for the key: leaving the list and coming back shows it again with no gh call', async () => {
+    listPRsPage.mockResolvedValueOnce({ items: rows(31, 60), hasNextPage: true, endCursor: 'c2', totalCount: 75 })
+    const first = mount()
+    await waitForExpectation(() => expect(first.lastFrame()).toContain('30 of 75'))
+    await flush(20)
+    await sendInput('G')
+    await waitForExpectation(() => expect(first.lastFrame()).toContain('60 of 75'))
+    expect(listPRsPage).toHaveBeenCalledTimes(1)
+    first.unmount()
+    const again = mount()
+    await waitForExpectation(() => expect(again.lastFrame()).toContain('60 of 75'))
+    await flush(30)
+    expect(listPRsPage).toHaveBeenCalledTimes(1)
   })
 })

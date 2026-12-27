@@ -19,6 +19,7 @@ import { useStdout } from 'ink'
 import { useKeymapInput } from '../../config/keymap.js'
 import { useKeyScope } from '../../keyscope.js'
 import { useGh } from '../../hooks/useGh.js'
+import { useGhPages } from '../../hooks/useGhPages.js'
 import { useListController } from '../../hooks/useListController.js'
 import { usePaneDialog, usePaneReport } from '../../hooks/usePaneReport.js'
 import { seedGh } from '../../data/ghKeys.js'
@@ -51,7 +52,6 @@ const SEARCH_CAP = 1000
 const PAGE_SIZE = Math.max(1, Math.min(Number(_cfg.pageSize) || 50, 100))
 const PREVIEW_DELAY_MS = 150
 const noop = () => {}
-const emptyMore = (key) => ({ key, items: [], endCursor: null, hasNextPage: null, totalCount: null, loading: false, error: null })
 
 export { canToggleAutoMergeFromList } from './list-row.jsx'
 
@@ -117,33 +117,39 @@ export function PRList({ repo, listHeight = 10, innerWidth, onSelectPR, onOpenDi
   const pageKey = JSON.stringify([repo, pageFilter])
   // A filter, scope, author, search or sort change keeps the previous rows on screen (flagged
   // `isPlaceholderData`) until the new first page lands; the fetch shows in the header cell only.
-  const { data: firstPage, loading, isLoading, isFetching, skeletonDue, isPlaceholderData, error, refetch: refetchFirst, isStale } = useGh(listPRsPage, [repo, pageFilter], { keepPreviousData: true })
-  const placeholder = Boolean(isPlaceholderData)
+  // Cursor paging on the query layer (R2 #480, R9 #487): page 1 is the same `useGh` read as before
+  // (key, disk seed, keepPreviousData); the later pages are fetched by cursor, appended and never
+  // refetched, and stay cached for the key, so a back-navigation finds them again.
+  const pages = useGhPages(listPRsPage, [repo, pageFilter], {
+    keepPreviousData: true,
+    getNextCursor: page => (page?.hasNextPage ? page.endCursor : null),
+    getItems: page => page?.items || [],
+    getTotal: page => page?.totalCount ?? null,
+  })
+  const { loading, isLoading, isFetching, skeletonDue, firstError: error, isStale, hasMore, loadingMore, pageError, fetchNextPage } = pages
+  const placeholder = Boolean(pages.isPlaceholderData)
+  const firstPage = pages.pages[0] ?? null
   const { data: repoInfo } = useGh(getRepoInfo, [repo], { ttl: 300_000 })
-  const [more, setMore] = useState(() => emptyMore(pageKey))
-  const extra = more.key === pageKey ? more : emptyMore(pageKey)
   // Writes patch rows in place (number -> fresh row) so an approve or label edit keeps every loaded page.
   // `removed` lists rows a write moved out of this filter (merge, close), so the total stays honest.
   const emptyOverlay = (key) => ({ key, rows: {}, removed: [] })
   const [overlay, setOverlay] = useState(() => emptyOverlay(pageKey))
   const patches = overlay.key === pageKey ? overlay : emptyOverlay(pageKey)
-  const inFlight = useRef(false)
-  // Every start-over bumps the token; a response only applies if its token is still current.
+  // Every start-over bumps the token; a row re-read only applies if its token is still current.
   // (A key check alone would let a stale A response land after A -> B -> A.)
   const pageToken = useRef(0)
-  const resetPaging = useCallback((key, { keepOverlay = false } = {}) => {
+  const startOver = useCallback((key, { keepOverlay = false } = {}) => {
     pageToken.current += 1
-    inFlight.current = false
-    setMore(emptyMore(key))
     if (!keepOverlay) setOverlay(emptyOverlay(key))
   }, [])
-  // A new filter, scope, author or sort starts clean: no pages, cursor or in-flight request carried over.
-  useEffect(() => { resetPaging(pageKey) }, [pageKey, resetPaging])
-  // Explicit `r`: start over from page 1.
+  // A new filter, scope, author or sort starts clean: no row patches carried over.
+  useEffect(() => { startOver(pageKey) }, [pageKey, startOver])
+  // Explicit `r`: start over from page 1 (the later pages and row patches are dropped).
+  const { reset: resetPages, truncate: truncatePages } = pages
   const refetch = useCallback(() => {
-    resetPaging(pageKey)
-    refetchFirst()
-  }, [pageKey, refetchFirst, resetPaging])
+    startOver(pageKey)
+    resetPages()
+  }, [pageKey, resetPages, startOver])
   // The first page was revalidated into a different page 1 (new rows, new endCursor): the cursor
   // pages already appended hang off the old one and could leave gaps, so drop them and re-page.
   const firstAnchor = firstPage ? `${firstPage.endCursor}|${firstPage.items[0]?.number}|${firstPage.items.at(-1)?.number}|${firstPage.totalCount}` : null
@@ -151,8 +157,9 @@ export function PRList({ repo, listHeight = 10, innerWidth, onSelectPR, onOpenDi
   useEffect(() => {
     if (lastAnchor.current === firstAnchor) return
     lastAnchor.current = firstAnchor
-    resetPaging(pageKey, { keepOverlay: true })
-  }, [firstAnchor, pageKey, resetPaging])
+    startOver(pageKey, { keepOverlay: true })
+    truncatePages()
+  }, [firstAnchor, pageKey, startOver, truncatePages])
 
   // Wrap setters to also persist to pane state map
   const setFilterStates = (updater) => {
@@ -175,23 +182,23 @@ export function PRList({ repo, listHeight = 10, innerWidth, onSelectPR, onOpenDi
   // while the cursor moves; `p` toggles it again.
   const [popoverDismissed, setPopoverDismissed] = useState(_appConfig.layout?.previewPanel === false)
 
-  const hasNextPage = extra.hasNextPage ?? firstPage?.hasNextPage ?? false
-  const endCursor = extra.endCursor ?? firstPage?.endCursor ?? null
-  const baseTotal = firstPage?.exactTotal === false ? null : (extra.totalCount ?? firstPage?.totalCount ?? null)
+  const hasNextPage = hasMore
+  const baseTotal = firstPage?.exactTotal === false ? null : pages.total
   const totalCount = baseTotal == null ? null : Math.max(0, baseTotal - patches.removed.length)
-  const rawLoaded = (firstPage?.items.length || 0) + extra.items.length
+  const pagedItems = pages.items
+  const rawLoaded = pagedItems.length
   // GitHub search stops at 1,000 results without saying more exist: "no next page" is the end of
   // the list only when fewer than that were loaded and the total agrees.
   const capped = !hasNextPage && rawLoaded > 0 && (rawLoaded >= SEARCH_CAP || (baseTotal != null && baseTotal > rawLoaded))
   const items = React.useMemo(() => {
     const seen = new Set()
-    return [...(firstPage?.items || []), ...extra.items]
+    return pagedItems
       .filter(pr => pr && pr.number && !seen.has(pr.number) && seen.add(pr.number))
       .map(pr => patches.rows[pr.number] || pr)
       // A search that names its own state decides what is listed; otherwise the state filter applies.
       // The previous key's rows are shown as they are until the new page lands: filtering them by the new states would blank them.
       .filter(pr => placeholder || searchOwnsState(searchText) || filterStates.has((pr.state || '').toLowerCase()))
-  }, [firstPage, extra.items, patches, filterStatesArr, searchText, placeholder]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pagedItems, patches, filterStatesArr, searchText, placeholder]) // eslint-disable-line react-hooks/exhaustive-deps -- filterStates is rebuilt from filterStatesArr each render
   const itemsRef = useRef(items)
   itemsRef.current = items
   // Rows marked with `v` for one read action (`y` copies their links, #314). A new filter, scope,
@@ -227,34 +234,6 @@ export function PRList({ repo, listHeight = 10, innerWidth, onSelectPR, onOpenDi
     list.jumpTop()
   }, [firstPage, placeholder]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const loadMore = useCallback(async () => {
-    if (inFlight.current || !endCursor) return
-    const token = pageToken.current
-    const requestKey = pageKey
-    inFlight.current = true
-    setMore(prev => ({ ...(prev.key === requestKey ? prev : emptyMore(requestKey)), loading: true, error: null }))
-    try {
-      const page = await listPRsPage(repo, { ...pageFilter, after: endCursor })
-      if (pageToken.current !== token) return // started over meanwhile: drop the stale page
-      setMore(prev => ({
-        key: requestKey,
-        items: [...(prev.key === requestKey ? prev.items : []), ...page.items],
-        endCursor: page.endCursor, hasNextPage: page.hasNextPage, totalCount: page.totalCount,
-        loading: false, error: null,
-      }))
-    } catch (err) {
-      if (pageToken.current !== token) return
-      setMore(prev => ({ ...(prev.key === requestKey ? prev : emptyMore(requestKey)), loading: false, error: err }))
-    } finally {
-      if (pageToken.current === token) inFlight.current = false
-    }
-  }, [repo, pageKey, endCursor]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Retry only the page that failed; the pages already loaded stay.
-  const retryPage = useCallback(() => {
-    setMore(prev => (prev.key === pageKey ? { ...prev, error: null } : prev))
-  }, [pageKey])
-
   // After a write, re-read just that PR and patch its row (approve, merge, labels...).
   // If the re-read fails the old row stays and a status line says so; it never resets the pages.
   const statusRef = useRef(null)
@@ -280,9 +259,10 @@ export function PRList({ repo, listHeight = 10, innerWidth, onSelectPR, onOpenDi
   }, [repo, pageKey, filterStatesArr]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fetch the next cursor page when the cursor nears the end of what is loaded.
+  // A failed page stops the walk until `r` retries it.
   useEffect(() => {
-    if (hasNextPage && !placeholder && !error && !extra.loading && !extra.error && cursor >= items.length - 10) loadMore()
-  }, [cursor, items.length, hasNextPage, placeholder, error, extra.loading, extra.error, loadMore])
+    if (hasNextPage && !placeholder && !error && !loadingMore && !pageError && cursor >= items.length - 10) fetchNextPage()
+  }, [cursor, items.length, hasNextPage, placeholder, error, loadingMore, pageError, fetchNextPage])
 
   // Filter keys from config (defaults: O=open, C=closed, M=merged)
   const FK = _cfg.keys
@@ -323,7 +303,7 @@ export function PRList({ repo, listHeight = 10, innerWidth, onSelectPR, onOpenDi
     if (statusMsg?.persist) { setStatusMsg(null) }
 
     if (list.handleKey(input, key)) return
-    if (matchesAction('list.refresh', input, key, _actions)) { if (extra.error) retryPage(); else refetch(); return }
+    if (matchesAction('list.refresh', input, key, _actions)) { if (pageError) fetchNextPage(); else refetch(); return }
     if (matchesAction('list.search', input, key, _actions)) { openDialog('search'); return }
     if (matchesAction('pr.preview', input, key, _actions)) { setPopoverDismissed(d => !d); return }
 
@@ -476,7 +456,7 @@ export function PRList({ repo, listHeight = 10, innerWidth, onSelectPR, onOpenDi
       termRows={termRows}
       selectedPR={selectedPR}
       dialog={dialog}
-      paging={{ hasMore: hasNextPage, total: totalCount, loadingMore: extra.loading, error: extra.error, cap: SEARCH_CAP, capped, search: Boolean(searchText) }}
+      paging={{ hasMore: hasNextPage, total: totalCount, loadingMore, error: pageError, cap: SEARCH_CAP, capped, search: Boolean(searchText) }}
       previewWidth={_appConfig.layout?.previewWidth}
       popoverDismissed={popoverDismissed}
       setPopoverDismissed={marks.marked.size > 0 ? noop : setPopoverDismissed}
