@@ -94,7 +94,7 @@ Other ways in: `lazyhub owner/repo#123` (also `'#123'`, `123` or a PR/issue URL)
 
 ### AI (optional)
 
-- `A` in the diff runs an AI review; `Ctrl+A` opens a read-only assistant. AI output is labelled as AI and is never posted to GitHub automatically.
+- `A` in the diff runs an AI review; `Ctrl+A` (or `Space a`) opens a read-only assistant. Inside a text box `Ctrl+A` moves to the start of the line instead. AI output is labelled as AI and is never posted to GitHub automatically.
 - Providers: Claude Code, Codex, Gemini CLI, the Anthropic API, or an OpenAI-compatible endpoint (`[defaults] ai_provider`).
 - **Existing subscriptions.** For Claude Code run `claude setup-token` and export `CLAUDE_CODE_OAUTH_TOKEN`. For Codex, `lazyhub ai login enable codex` (asks for consent first) uses its own subscription login, and `lazyhub ai login disable codex` revokes it at once. `lazyhub ai status` shows each provider and why one is unavailable. Login mode for Gemini CLI is not implemented yet.
 - **MCP server:** `lazyhub --mcp` serves GitHub reads over stdio to MCP clients. It is read-only: every model- or agent-originated write is disabled. Besides PR, issue and check reads it offers the review tools `review_queue`, `pr_evidence`, `why_ci_red`, `claims_check`, `collisions` and `review_story`, with versioned JSON (see `docs/CONTRACT.md`). GitHub text comes back cleaned and marked as untrusted data.
@@ -108,7 +108,7 @@ Press `?` in any view for the authoritative list. `Space` is the leader key; `:`
 
 | Where | Keys |
 |---|---|
-| Everywhere | `?` help, `:` palette, `,` settings, `Tab`/`Shift+Tab` next/previous pane, `1`-`9` jump to pane (list views), `g h/p/i/b/a/n/q` go to Focus/PRs/Issues/Branches/Actions/Notifications/queue, `q` back (quits at the root), `Esc` back (never quits), `Ctrl+A` AI assistant |
+| Everywhere | `?` help, `:` palette, `,` settings, `Tab`/`Shift+Tab` next/previous pane, `1`-`9` jump to pane (list views), `g h/p/i/b/a/n/q` go to Focus/PRs/Issues/Branches/Actions/Notifications/queue, `q` back (quits at the root), `Esc` back (never quits), `Ctrl+A` / `Space a` AI assistant (`Ctrl+A` is start of line inside a text box) |
 | Lists | `j`/`k` move, `gg`/`G` top/bottom, `/` search, `r` refresh, `Enter` open |
 | PR list | `d` diff, `a` approve, `x` request changes, `c` comment, `m` merge, `X` close, `l` labels, `A` assignees, `R` reviewers, `b` checkout, `v` mark row, `y` copy URL (every marked one), `o` browser, `f` cycle state filter, `O`/`C`/`M` open/closed/merged, `s` cycle scope, `@` author, `p` preview, `n` new PR |
 | Review queue | `Enter` evidence, `/` find, `S` story, `f` why red, `K` collisions, `o` browser, `]`/`[` group, `s` scope, `+` more, `r` refresh |
@@ -118,7 +118,7 @@ Press `?` in any view for the authoritative list. `Space` is the leader key; `:`
 | Checks | `Enter` log, `o` browser, `Ctrl+R` re-run, `Esc` back |
 | Diff | `]`/`[` file, `}`/`{` thread, `t` file jump, `T` tree, `w` split/unified, `n`/`N` match, `g l` go to line, `c` comment, `e` edit, `Ctrl+X` delete, `A` AI review, `v` comments, `E` editor |
 | Comments | `c` reply, `e` edit, `Ctrl+X` delete, `z` resolve, `f` filter, `J` jump to diff |
-| Issues | `n` new, `X` close, `l` labels, `A` assignees, `f` filter, `O`/`C` open/closed, `s` sort, `v` mark row, `y` copy URL (every marked one), `o` browser; in detail `c` reply, `Q` quote, `e` edit, `n` show new comments |
+| Issues | `n` new, `X` close, `l` labels, `A` assignees, `f` filter, `O`/`C` open/closed, `S` sort, `v` mark row, `y` copy URL (every marked one), `o` browser; in detail `c` reply, `Q` quote, `e` edit, `n` show new comments |
 | Branches | `Enter` checkout, `n` new, `p` push, `Ctrl+X` delete |
 | Actions | `Enter`/`l` logs, `Ctrl+R` re-run, `X` cancel, `F` clear branch filter |
 | Notifications | `Enter` open, `u` mark read, `U` mark all |

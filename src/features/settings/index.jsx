@@ -365,7 +365,7 @@ function AIProviderEditor({ ai, onSave, onCancel }) {
     <Box flexDirection="column" borderStyle="round" borderColor={t.ui.selected} paddingX={2} paddingY={1}>
       <Box marginBottom={1} justifyContent="space-between">
         <Text color={t.ui.selected} bold>AI Provider Settings</Text>
-        <Text color={t.ui.dim}>[s / Ctrl+G] save  [Esc] cancel</Text>
+        <Text color={t.ui.dim}>[Ctrl+G] save  [Esc] cancel</Text>
       </Box>
 
       {fields.map((field, i) => {
@@ -396,7 +396,7 @@ function AIProviderEditor({ ai, onSave, onCancel }) {
       )}
 
       <Box marginTop={1} borderStyle="single" borderTop={true} borderBottom={false} borderLeft={false} borderRight={false} borderColor={t.ui.border}>
-        <Text color={t.ui.dim}>[j/k] navigate  [Enter] cycle/edit  [s] save  [Esc] cancel</Text>
+        <Text color={t.ui.dim}>[j/k] navigate  [Enter] cycle/edit  [Ctrl+G] save  [Esc] cancel</Text>
       </Box>
     </Box>
   )

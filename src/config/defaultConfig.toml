@@ -146,7 +146,7 @@ orgs = []
 keys = ["Ctrl+A"]
 hint = "Ctrl+A"
 label = "AI assistant"
-description = "Open the AI assistant overlay"
+description = "Open the AI assistant overlay (in a focused text field Ctrl+A is start of line)"
 scope = "global"
 group = "global"
 
@@ -775,8 +775,8 @@ scope = "issue-list"
 group = "filter"
 
 [actions."issue.sort-cycle"]
-keys = ["s"]
-hint = "s"
+keys = ["S"]
+hint = "S"
 label = "sort"
 description = "Cycle issue sort order"
 scope = "issue-list"
@@ -1352,10 +1352,10 @@ scope = "settings"
 group = "action"
 
 [actions."settings.save"]
-keys = ["s"]
-hint = "s"
+keys = []
+hint = "Ctrl+G"
 label = "save"
-description = "Save the form (Ctrl+G also saves)"
+description = "Save the form (Ctrl+G, the shared submit key, saves it; s no longer does)"
 scope = "settings"
 group = "action"
 
@@ -1392,8 +1392,8 @@ scope = "conflict"
 group = "action"
 
 [actions."conflict.abort"]
-keys = ["A"]
-hint = "A"
+keys = ["X"]
+hint = "X"
 label = "abort"
 description = "Abort the merge (confirms)"
 scope = "conflict"

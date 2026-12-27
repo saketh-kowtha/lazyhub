@@ -85,7 +85,7 @@ describe('ConflictView double submit (#453)', () => {
     )
     await waitForExpectation(() => expect(view.lastFrame()).toContain('a.js'))
     await flush(20)
-    view.stdin.write('A')
+    view.stdin.write('X') // abort moved from A to X (decided 2026-12-27, #485)
     await waitForExpectation(() => expect(view.lastFrame()).toContain('Abort merge?'))
     await flush(20)
     view.stdin.write('y')

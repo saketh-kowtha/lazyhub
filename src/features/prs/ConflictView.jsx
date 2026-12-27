@@ -576,7 +576,7 @@ export function ConflictView({ pr, repo, onBack, onResolved }) {
           ? <Text color={statusMsg.isError ? t.ci.fail : t.ci.pass}>{sanitizeRaw(statusMsg.msg)}</Text>
           : !allStaged
             ? <Text color={t.ui.dim}>
-                [e/Enter] open editor  [Space] stage/unstage  [r] refresh  [c] commit  [A] abort  [o] browser
+                [e/Enter] open editor  [Space] stage/unstage  [r] refresh  [c] commit  [X] abort  [o] browser
               </Text>
             : null
         }

@@ -28,7 +28,7 @@ vi.mock('./ipc.js', () => ({ emitIPC: () => {}, startIPC: () => '/tmp/lazyhub.so
 
 import { App } from './app.jsx'
 import { TextInput } from './utils.js'
-import { KeyScopeProvider, isModalScope, liveScope, useBadgeScope, useKeyScope } from './keyscope.js'
+import { KeyScopeProvider, isModalScope, liveScope, textFieldFocused, useBadgeScope, useKeyScope } from './keyscope.js'
 import { focusRouter } from './focus/router.js'
 import { sendInput } from './test/input-bus.js'
 import { cleanup, renderWithProviders, waitForExpectation } from './test/test-helpers.jsx'
@@ -128,6 +128,45 @@ describe('typing g in a text box never opens the which-key popup (#689)', () => 
       expect(statusBar(view)).toBe(pane)
     })
   }
+})
+
+// Ctrl+A (decided 2026-12-27, #485): inside a focused text box it is readline start of line;
+// everywhere else it opens the AI assistant, and Space a always does.
+describe('Ctrl+A: a focused text box wins, elsewhere it opens the AI assistant (#485)', () => {
+  const CTRL_A = { input: 'a', key: { ctrl: true } }
+  const openPRList = async () => {
+    const view = renderWithProviders(<App repo="owner/repo" />)
+    await settle(view)
+    await press('2')
+    await waitForExpectation(() => expect(plain(view)).toMatch(/\d+ items/), { timeout: 3000 })
+    await settle(view)
+    return view
+  }
+
+  it('in the PR list, with no text box focused, Ctrl+A opens the AI assistant', async () => {
+    const view = await openPRList()
+    expect(plain(view)).not.toContain('AI Assistant')
+    await press(CTRL_A)
+    await waitForExpectation(() => expect(plain(view)).toContain('AI Assistant'), { timeout: 3000 })
+  })
+
+  it('in the PR search box (a field inside a dialog), Ctrl+A moves to the start of the line and opens nothing', async () => {
+    const view = await openPRList()
+    await press('/')
+    await waitForExpectation(() => expect(plain(view)).toMatch(/search/i), { timeout: 3000 })
+    await settle(view)
+    expect(textFieldFocused()).toBe(true)
+    await press('q', 'z', CTRL_A, 'x')
+    await settle(view)
+    expect(plain(view)).toContain('xqz')
+    expect(plain(view)).not.toContain('AI Assistant')
+  })
+
+  it('Space a still opens the AI assistant', async () => {
+    const view = await openPRList()
+    await press(' ', 'a')
+    await waitForExpectation(() => expect(plain(view)).toContain('AI Assistant'), { timeout: 3000 })
+  })
 })
 
 // Files that render a TextInput the e2e table above cannot reach with the canned fixtures.

@@ -12,6 +12,24 @@ queue -> PR detail (`Enter`, `a`, confirm = 3). Sections marked **(implemented)*
 live in the registry (`defaultConfig.toml` `[actions.*]`, read through
 `src/ui/actions.js`); the rest is the remaining plan.
 
+**Decided 2026-12-27 (#485, R7):** the last deferred keys are settled. Each item is marked
+**(decided 2026-12-27)** where it appears below:
+1. diff `A` stays AI review: an accepted overlap with assignees `A`, because they are on
+   different screens and the diff has no assignees action (`ACCEPTED_OVERLAPS` in
+   `src/config/key-ownership.test.js`);
+2. ConflictView abort moves from `A` to `X`;
+3. Settings: `s` no longer saves; `Ctrl+G` (the submit key) is the save key;
+4. issue list sort moves from `s` to `S` (`S` is free in the issue list);
+5. `Ctrl+A`: a focused text box wins. Inside a `TextInput` (the `input` claim made by
+   `useTextFieldScope`) it is start of line; everywhere else it opens the AI assistant, and
+   `Space a` also opens it;
+6. `g m` is dropped: `[Enter] manage` in the evidence view is the one way into management mode;
+7. `test/input-bus.js` stays: every App e2e suite already routes keys through the real focus
+   manager, and the bus only stands in for Ink's stdin and flushes `act()` (#291).
+
+User configs that froze the old default keys move to the new ones (`legacy-defaults.js`, #475);
+keys a user chose are kept.
+
 ## 1. Inventory: how keys are bound today
 
 Measured with `grep -rn "input === '" src` and `grep -rn "matchesAction(" src` (tests excluded), refreshed 2026-11-07 (R0 #478).
@@ -84,7 +102,7 @@ keep their existing confirmation dialogs.
 | Sections / groups | `1`-`4` (PR detail), `1`-`5` (queue groups) | digits jump panes from list views only (`app.jump-pane`); the #201 sections need another key | pane jumps are `g` chords or digits |
 | Prev / next item | `[` `]` | queue group, diff file | same verb: step one unit |
 | Prev / next thread | `{` `}` | **(implemented)** was `N` / `n` in diff. `n` / `N` stay as next / previous search match in the diff only (no "new" verb exists there) | frees `n` for "new" in lists |
-| Go to (prefix) | `g` then `h` Home, `p` PRs, `i` issues, `b` branches, `a` actions, `n` inbox, `l` line (diff only) | **(implemented)** `g h` replaces `g f`; `g m` (manage) is not built; `:` stays the palette only | which-key popup lists the continuations valid in the current view |
+| Go to (prefix) | `g` then `h` Home, `p` PRs, `i` issues, `b` branches, `a` actions, `n` inbox, `l` line (diff only) | **(implemented)** `g h` replaces `g f`; **(decided 2026-12-27)** `g m` is dropped: `[Enter] manage` in the evidence view is the one way into management; `:` stays the palette only | which-key popup lists the continuations valid in the current view |
 | Find / filter | `/` | none | |
 | Find file | `t` | **(implemented)** diff `f` (file jump) merges into `t`; tree toggle becomes `T` | GitHub's `t` |
 | Palette | `:` or `Space Space` | diff go-to-line leaves `:` | |
@@ -99,16 +117,17 @@ keep their existing confirmation dialogs.
 | Request changes | `x` | issue close leaves `x`; clear-filter leaves `x` | |
 | Resolve conversation | `z` | **(implemented)** was `R` in comments | GitHub's word, no GitHub key exists |
 | Merge | `m` | **(implemented)** notifications mark-read leaves `m` (now `u`). **Deferred:** `M` auto-merge is still bound; it needs the merge-picker option first | |
-| Close / cancel | `X` | **(implemented)** issue close `x` becomes `X`. **Deferred:** ConflictView abort `A` -> `X` (view not migrated) | one verb: stop this thing |
+| Close / cancel | `X` | **(implemented)** issue close `x` becomes `X`. **(decided 2026-12-27, implemented)** ConflictView abort `A` -> `X` | one verb: stop this thing |
 | Draft / ready | `D` | **(implemented)** branch delete leaves `D` (now `Ctrl+X`) | |
-| Labels / assignees / reviewers | `l` / `A` / `R` | `R` rerun leaves; ConflictView `A`, diff `A` leave | |
+| Labels / assignees / reviewers | `l` / `A` / `R` | `R` rerun leaves; ConflictView `A` leaves (abort is `X`). **(decided 2026-12-27)** diff `A` stays AI review, an accepted overlap | |
 | Re-run checks | `Ctrl+R` | **(implemented)** was `R` | in checks mode and the Actions pane |
 | Checkout PR branch | `b` | **(implemented)** was `c` | |
 | Copy URL | `y` | none | |
-| Scope / sort | `s` / `S` | **(implemented)** diff split `s` becomes `w`. **Deferred:** Settings save `s` removal (view not migrated); `S` -> sort | |
+| Scope / sort | `s` / `S` | **(implemented)** diff split `s` becomes `w`. **(decided 2026-12-27, implemented)** Settings `s` no longer saves (`Ctrl+G` saves); issue sort `s` -> `S` | |
 | Mark read / all read | `u` / `U` | **(implemented)** was `m` / `M` | |
-| AI review | `Space a` stays; diff `A` leaves | **Deferred:** diff `A` stays as `diff.ai-review` because it has no other key; it is the one remaining `A` collision (assignees elsewhere) | |
-| Submit / editor in compose | `Ctrl+G` / `Ctrl+E` | none | readline wins inside text fields (see open questions) |
+| AI review | diff `A` | **(decided 2026-12-27)** diff `A` stays `diff.ai-review`. It is an accepted overlap with assignees `A`: a different screen, and the diff has no assignees action. `Space a` opens the AI assistant, not the review | |
+| Submit / editor in compose | `Ctrl+G` / `Ctrl+E` | none | readline wins inside text fields |
+| AI assistant | `Ctrl+A`, `Space a` | **(decided 2026-12-27, implemented)** a focused text box wins: in a `TextInput` `Ctrl+A` is start of line; everywhere else it opens the assistant. `Space a` always opens it | |
 | Edit config | palette only | **(implemented)** global `E` removed | detail/diff `E` keeps "open in editor" |
 
 Net effect: every key in the conflict table ends with one verb, except the modal or
@@ -121,8 +140,8 @@ Any prefix key (`g`, `Space`, and user-defined prefixes) opens a small overlay l
 the valid continuations, drawn from the registry. It uses `bg.overlay`, `border.focused`
 and `accent.secondary` for the key letters; it times out after 1.5 s as the leader does
 today, or closes on `Esc`. It overlays rather than reflows (principle 2). Contents are
-contextual: in the queue it omits `g m` and `g l`; in PR detail it adds `g m` (manage),
-and in Files changed it adds `g l` (go to line).
+contextual: in the queue it omits `g l`, and in Files changed it adds `g l` (go to line).
+There is no `g m` (dropped 2026-12-27: `[Enter] manage` in the evidence view is the way into management).
 
 ```
 ╭──────────────────────────────────────────────────────────────────────────────╮
@@ -162,7 +181,7 @@ Queue (read-only review context)
  j/k │ Enter review │ d files │ o web │ s scope │ [ ] group │ / find │ ? help
 
 PR detail, Conversation (read-only)
- 1-4 section │ j/k │ Enter open │ d diff │ o web │ Esc queue │ g m manage │ ?
+ 1-4 section │ j/k │ d diff │ o web │ Enter manage │ Esc queue │ ?
 
 PR detail, Checks (cursor on a failing check)
  1-4 section │ j/k │ Enter log │ o web │ Ctrl+R rerun* │ Esc queue │ ? help
@@ -170,7 +189,7 @@ PR detail, Checks (cursor on a failing check)
 Files changed (diff)
  j/k │ ] [ file │ } { thread │ t files │ w split │ / find │ Esc back │ ? help
 
-Files changed, after g m (manage on)
+Files changed, management side (after Enter manage)
  c comment │ a approve │ x request changes │ m merge │ Esc review │ ? help
 
 Compose dialog (comment, approve body)
@@ -188,7 +207,7 @@ Compose dialog (comment, approve body)
 │ OPEN      Enter open   d diff   o browser   y copy URL   t find file         │
 │ GO        g p PRs   g i issues   g b branches   g a actions   g n inbox      │
 │ READ-ONLY (this context)  no write keys are listed or reachable here         │
-│ MANAGE    g m turns on: a approve  x request changes  m merge  z resolve     │
+│ MANAGE    Enter manage: a approve  x request changes  m merge  z resolve     │
 │ META      / search   : palette   r refresh   , settings   ? this help        │
 │                                                                              │
 │ Only actions that work here are listed. Rebind any of them in                │
@@ -235,8 +254,8 @@ them with measured values. Typed text is excluded and shown as "+ text".
 | 10 | Find a PR by text anywhere in scope | `2`, `/`, text, `Enter` (repo only; account-wide not possible today) | 3 + text | 2 + text | `/`, text, `Enter` |
 
 \* Task 1 depends on the open question below: the read-only queue shows no write verbs.
-If writes stay behind `g m`, the budget applies to the management list and the path is
-`g p`, `s`, `a`, `Enter` (4).
+Writes stay on the management side (reached with `Enter manage`, or the PR list `g p`), so the
+budget applies there; `g m` was dropped on 2026-12-27.
 
 Test shape (from #312): one PTY flow per row at 80 and 120 columns that sends the
 proposed keys against a fixture and fails if the app needs more than the budget to
@@ -255,7 +274,9 @@ matches are gone, 81 remain), enforcing a duplicate-binding guard test as each f
 Resolved 2026-10-22: 1 (queue is read-only; approve is measured queue -> detail) and 2
 (digits retired from pane jumps in favour of `g` chords; no compatibility alias; reversed 2026-10-31: digits jump panes again, from list views only).
 Answered in the implementation: 3 (`Ctrl+X`, see Delete), 5 (breaking changes are listed
-in the #312 PR for release notes; no alias shipped). Still open: 4 and 6.
+in the #312 PR for release notes; no alias shipped). Decided 2026-12-27: 4 (a focused text box
+wins: `Ctrl+A` is start of line there and opens the assistant everywhere else; `Space a` too).
+Still open: 6.
 
 1. Queue and writes: #177 says the review context has no reachable write shortcut,
    #312 budgets "approve from the queue in 3 keys". Which holds? Proposed: queue is

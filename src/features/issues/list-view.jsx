@@ -24,7 +24,7 @@ export function IssueListView({ items, query, filterState, sortMode, statusMsg, 
           {sortMode === 'oldest' && <Text color={t.ci.pending} bold> ↑ oldest</Text>}
           {marked.size > 0
             ? <Text color={t.ui.selected} bold>  {marked.size} marked<Text color={t.ui.dim} bold={false}> [{firstActionKey('issue.copy-url', 'y', actions)}] copy links{clearMarksHint(actions) ? ` [${clearMarksHint(actions)}] clear` : ''}</Text></Text>
-            : <Text color={t.ui.dim}>  [{FK.filterOpen}] open  [{FK.filterClosed}] closed  [s] sort  [n] new</Text>}
+            : <Text color={t.ui.dim}>  [{FK.filterOpen}] open  [{FK.filterClosed}] closed  [{firstActionKey('issue.sort-cycle', 'S', actions)}] sort  [n] new</Text>}
           {statusMsg && (
             <Text color={statusMsg.isError ? t.ci.fail : t.ci.pass}> {sanitizeRaw(statusMsg.msg)}{statusMsg.persist ? ' [any key]' : ''}</Text>
           )}
