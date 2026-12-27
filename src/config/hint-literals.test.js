@@ -22,7 +22,6 @@ const BASELINE = {
   'src/components/AIReviewPane.jsx': 5,
   'src/components/CustomPane.jsx': 3,
   'src/components/ErrorBoundary.jsx': 1,
-  'src/features/branches/index.jsx': 1,
   'src/features/issues/detail-view.jsx': 2,
   'src/features/issues/list-view.jsx': 1,
   'src/features/logs/index.jsx': 2,
