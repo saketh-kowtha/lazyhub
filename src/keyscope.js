@@ -45,6 +45,16 @@ export function liveScope() {
 }
 
 /**
+ * True while a focused text box holds its own `input` claim (`useTextFieldScope`), also when the
+ * dialog or overlay around it claimed later. Readline keys the field handles (Ctrl+A start of
+ * line) must then not also fire a global action (#485).
+ * @returns {boolean} whether a text field has focus
+ */
+export function textFieldFocused() {
+  return focusRouter.hasTextField()
+}
+
+/**
  * KeyScopeProvider — kept under its old name; it is the focus manager's provider.
  *
  * @param {{ children: import('react').ReactNode }} props - React children
