@@ -1,7 +1,7 @@
 {
   "protocol": {
     "major": 1,
-    "minor": 1
+    "minor": 2
   },
   "frame": {
     "v": 1,
@@ -206,6 +206,26 @@
       "limits": {},
       "response": [
         "ok"
+      ]
+    },
+    {
+      "name": "notification-mark-read",
+      "since": 2,
+      "write": true,
+      "params": {
+        "notificationId": {
+          "type": "string",
+          "required": true,
+          "min": 1,
+          "max": 20,
+          "pattern": "^[0-9]+$"
+        }
+      },
+      "limits": {},
+      "response": [
+        "ok",
+        "data",
+        "error"
       ]
     },
     {
@@ -532,6 +552,119 @@
       ]
     },
     {
+      "name": "review-submit",
+      "since": 2,
+      "write": true,
+      "params": {
+        "pr": {
+          "type": "int",
+          "required": true,
+          "min": 1,
+          "max": 2147483648
+        },
+        "event": {
+          "type": "enum",
+          "required": true,
+          "values": [
+            "APPROVE",
+            "REQUEST_CHANGES",
+            "COMMENT"
+          ]
+        },
+        "body": {
+          "type": "string",
+          "required": false,
+          "min": 0,
+          "max": 65536
+        },
+        "comments": {
+          "type": "array",
+          "required": false,
+          "max": 100,
+          "items": {
+            "type": "object",
+            "required": true,
+            "fields": {
+              "path": {
+                "type": "string",
+                "required": true,
+                "min": 1,
+                "max": 1024
+              },
+              "line": {
+                "type": "int",
+                "required": true,
+                "min": 1,
+                "max": 2147483648
+              },
+              "side": {
+                "type": "enum",
+                "required": true,
+                "values": [
+                  "LEFT",
+                  "RIGHT"
+                ]
+              },
+              "startLine": {
+                "type": "int",
+                "required": false,
+                "min": 1,
+                "max": 2147483648
+              },
+              "body": {
+                "type": "string",
+                "required": true,
+                "min": 1,
+                "max": 65536
+              }
+            }
+          }
+        }
+      },
+      "limits": {
+        "maxBodyChars": 65536,
+        "maxComments": 100
+      },
+      "response": [
+        "ok",
+        "data",
+        "error"
+      ]
+    },
+    {
+      "name": "reviewers-request",
+      "since": 2,
+      "write": true,
+      "params": {
+        "pr": {
+          "type": "int",
+          "required": true,
+          "min": 1,
+          "max": 2147483648
+        },
+        "reviewers": {
+          "type": "array",
+          "required": true,
+          "max": 15,
+          "items": {
+            "type": "string",
+            "required": true,
+            "min": 1,
+            "max": 39,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*$"
+          }
+        }
+      },
+      "limits": {
+        "maxReviewers": 15
+      },
+      "response": [
+        "ok",
+        "data",
+        "error"
+      ]
+    },
+    {
       "name": "run-log-tail",
       "since": 1,
       "write": false,
@@ -561,6 +694,25 @@
         "maxLineChars": 1000,
         "maxBytes": 262144
       },
+      "response": [
+        "ok",
+        "data",
+        "error"
+      ]
+    },
+    {
+      "name": "run-rerun-failed",
+      "since": 2,
+      "write": true,
+      "params": {
+        "run": {
+          "type": "int",
+          "required": true,
+          "min": 1,
+          "max": 2147483648
+        }
+      },
+      "limits": {},
       "response": [
         "ok",
         "data",

@@ -516,6 +516,8 @@ const EDITOR_SPEC = {
 const IPC_SPEC = {
   enabled:      { type: 'boolean' },
   allow_writes: { type: 'boolean' },
+  // Optional allow-list that narrows the write methods once allow_writes is true (absent = all of them).
+  write_methods: { type: 'array', validate: (/** @type {any} */ v) => (v.every((/** @type {any} */ x) => typeof x === 'string' && /^[a-z]+(-[a-z]+)*$/.test(x)) ? null : 'must be a list of method names such as "review-submit"') },
 }
 
 const UI_SPEC = {

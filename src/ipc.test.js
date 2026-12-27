@@ -229,6 +229,36 @@ describe.skipIf(!posix)('IDE socket GitHub writes', () => {
     expect(await request(path, { id: 2, type: 'review-comments', prNumber: 5, repo: 'o/r' })).toMatchObject({ truncated: false })
   })
 
+  it('refuses every P4b write by default, and write_methods narrows the rest', async () => {
+    const { path } = await start()
+    const frames = [
+      { type: 'review-submit', pr: 1, event: 'APPROVE' },
+      { type: 'reviewers-request', pr: 1, reviewers: ['a'] },
+      { type: 'run-rerun-failed', run: 1 },
+      { type: 'notification-mark-read', notificationId: '1' },
+      { type: 'review-submit' }, // even a malformed one is refused before its params are read
+    ]
+    for (const [i, f] of frames.entries()) {
+      expect(await request(path, { id: i + 1, ...f })).toMatchObject({ ok: false, code: 'writes_disabled' })
+    }
+    ipc.stopIPC()
+    const narrowed = await start({ allowWrites: true, writeMethods: ['resolve-thread'] })
+    expect(await request(narrowed.path, { id: 1, type: 'reply-thread', threadId: 'T', body: 'hi' })).toMatchObject({ ok: false, error: { code: 'writes_disabled' } })
+    expect(narrowed.onReplyThread).not.toHaveBeenCalled()
+    expect(await request(narrowed.path, { id: 2, type: 'resolve-thread', threadId: 'T' })).toMatchObject({ ok: true })
+  })
+
+  it('rate-limits writes to 30 per minute across connections, after the gates and before validation', async () => {
+    const { path, onResolveThread } = await start({ allowWrites: true })
+    for (let i = 0; i < 30; i += 1) {
+      expect(await request(path, { id: i, type: 'resolve-thread', threadId: 'T' })).toMatchObject({ ok: true })
+    }
+    expect(await request(path, { id: 31, type: 'resolve-thread', threadId: 'T' })).toMatchObject({ ok: false, error: { code: 'rate_limited' } })
+    expect(await request(path, { id: 32, type: 'resolve-thread' })).toMatchObject({ ok: false, error: { code: 'rate_limited' } })
+    expect(onResolveThread).toHaveBeenCalledTimes(30)
+    expect(await request(path, { id: 33, type: 'ping' })).toMatchObject({ pong: true }) // reads are never limited
+  })
+
   it('runs the handlers when allowWrites is true', async () => {
     const { path, onReplyThread, onResolveThread } = await start({ allowWrites: true })
     expect(await request(path, { id: 1, type: 'reply-thread', threadId: 'T', body: 'hi' })).toMatchObject({ ok: true, commentId: 7 })

@@ -155,7 +155,7 @@ installCrashHandlers()
 
 // Start IPC server for IDE integrations (unless disabled in config)
 if (cfg.ipc?.enabled !== false) {
-  const socketPath = startIPC({ allowWrites: cfg.ipc?.allow_writes === true })
+  const socketPath = startIPC({ allowWrites: cfg.toml?.ipc?.allow_writes === true, writeMethods: cfg.toml?.ipc?.write_methods })
   if (socketPath) process.env.LAZYHUB_SOCKET = socketPath
 }
 

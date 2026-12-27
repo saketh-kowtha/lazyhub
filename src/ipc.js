@@ -74,6 +74,8 @@ import { authorize, currentSession, deny, parseRequest, send } from './daemon/wi
 import { IPC_ERR, errorResponse } from './ipc/errors.js'
 import { splitFrames } from './ipc/frames.js'
 import { createReads } from './ipc/reads.js'
+import { newBucket, take } from './ipc/ratelimit.js'
+import { createWrites } from './ipc/writes.js'
 import { REGISTRY, capabilitiesOf, protocolOf, planRequest } from './ipc/registry.js'
 import {
   getPRStateForBranch as _defaultGetPRStateForBranch,
@@ -94,6 +96,14 @@ let _reviewCommentsHandler = _defaultGetPRReviewComments
 let _replyThreadHandler = _defaultAddPRReviewThreadReply
 let _resolveThreadHandler = _defaultResolvePRReviewThread
 let _allowWrites = false
+/** @type {string[]|null} the [ipc].write_methods allow-list; null allows every write method */
+let _writeMethods = null
+/**
+ * One write token bucket for the whole server (D3.4). Deliberately not per connection: a client that reconnects
+ * after every write would otherwise get a fresh bucket each time.
+ * @type {import('./ipc/ratelimit.js').Bucket|null}
+ */
+let _writeBucket = null
 /** @type {{token:string, expiresAt:number, revoked:boolean}|null} */
 let _session = null
 let _tokenPath = null
@@ -207,6 +217,7 @@ function methodContext(afterReply) {
     afterReply, // queue a side effect (a broadcast) to run once the reply is sent
     getState: _stateGetter,
     reads: createReads(_stateGetter), // repo-bound GitHub reads for the read-only methods (P4a)
+    writes: createWrites(_stateGetter), // repo-bound GitHub writes (P4b); only reached after the write gates
     navigate: _navigateHandler,
     prForBranch: _prForBranchHandler,
     reviewComments: _reviewCommentsHandler,
@@ -232,6 +243,14 @@ function appVersion() {
   return _version
 }
 
+/** Spend one write token (the clock is read here, the bucket math is pure). */
+function takeWriteToken() {
+  const now = Date.now()
+  const r = take(_writeBucket ?? newBucket(now), now)
+  _writeBucket = r.bucket
+  return r.allowed
+}
+
 function handleMessage(socket, raw) {
   const parsed = parseRequest(raw)
   // The editor socket ignores noise that is not even a JSON object; a wrong version is answered.
@@ -245,7 +264,7 @@ function handleMessage(socket, raw) {
   _clients.add(socket) // only authenticated connections receive pushed events
 
   // Everything past authentication goes through the registry: validate, gate writes, then run.
-  const plan = planRequest(REGISTRY, msg, { writesEnabled: _allowWrites })
+  const plan = planRequest(REGISTRY, msg, { writesEnabled: _allowWrites, writeMethods: _writeMethods, takeWrite: takeWriteToken })
   if (plan.reply) return send(socket, plan.reply)
   const after = []
   const done = (payload) => {
@@ -278,15 +297,17 @@ function handleMessage(socket, raw) {
  *                                             defaults to executor.addPRReviewThreadReply
  * @param {Function} [opts.onResolveThread]  - async (threadId) => { ok }
  *                                             defaults to executor.resolvePRReviewThread
- * @param {boolean} [opts.allowWrites]     - permit reply-thread/resolve-thread (default false)
+ * @param {boolean} [opts.allowWrites]     - permit write methods (default false)
+ * @param {string[]} [opts.writeMethods]   - narrow the write methods to this list ([ipc].write_methods; default all)
  * @param {Function} [opts.onError]          - called with any bind/chmod/ownership error
  * @returns {string|null} socket path, or null when the endpoint could not be
  *                        secured (the error is logged and passed to onError)
  */
-export function startIPC({ getState, onNavigate, onPRForBranch, onReviewComments, onReplyThread, onResolveThread, allowWrites, onError } = {}) {
+export function startIPC({ getState, onNavigate, onPRForBranch, onReviewComments, onReplyThread, onResolveThread, allowWrites, writeMethods, onError } = {}) {
   if (_server) return socketPath()
 
   _allowWrites = allowWrites === true
+  _writeMethods = Array.isArray(writeMethods) ? writeMethods.filter(m => typeof m === 'string') : null
 
   if (getState)          _stateGetter           = getState
   if (onNavigate)        _navigateHandler       = onNavigate
@@ -400,6 +421,8 @@ export function stopIPC() {
   _cleanup = null
   _defaultPath = null
   _allowWrites = false
+  _writeMethods = null
+  _writeBucket = null
   _session = null
   _tokenPath = null
   process.off('exit', cleanup)
