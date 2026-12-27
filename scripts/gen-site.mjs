@@ -72,9 +72,11 @@ export function renderKey(key) {
 /**
  * Render an action's key list, collapsing a run of digits (1..9) to a range.
  * @param {string[]} keys
+ * @param {string} [hint] the action's hint; an unbound action whose hint names a shared key (settings save: Ctrl+G) shows it
  * @returns {string} HTML
  */
-export function renderKeys(keys) {
+export function renderKeys(keys, hint) {
+  if (!keys.length && hint && hint !== 'palette') return `<span class="muted">no own key; uses</span> ${renderKey(hint)}`
   if (!keys.length) return '<span class="muted">no default key (command palette)</span>'
   if (keys.length > 2 && keys.every((k, i) => k === String(i + 1))) return `<kbd>${keys[0]}</kbd> to <kbd>${keys.at(-1)}</kbd>`
   return keys.map(renderKey).join(' or ')
@@ -83,7 +85,7 @@ export function renderKeys(keys) {
 /**
  * Group the action registry by page section.
  * @param {Record<string, any>} defaults parsed defaultConfig.toml
- * @returns {{section: typeof SECTIONS[number], rows: {id: string, keys: string[], text: string}[]}[]}
+ * @returns {{section: typeof SECTIONS[number], rows: {id: string, keys: string[], hint?: string, text: string}[]}[]}
  */
 export function keyModel(defaults) {
   const known = new Set(SECTIONS.map(s => s.scope))
@@ -93,7 +95,7 @@ export function keyModel(defaults) {
     if (!scopes.length) throw new Error(`action ${id} has no scope; give it one so the site lists it`)
     for (const scope of scopes) {
       if (!known.has(scope)) throw new Error(`action ${id} uses scope "${scope}" which scripts/gen-site.mjs does not know; add it to SECTIONS`)
-      bySection.get(scope).push({ id, keys: action.keys || [], text: action.description || action.label || id })
+      bySection.get(scope).push({ id, keys: action.keys || [], hint: action.hint, text: action.description || action.label || id })
     }
   }
   // Actions that exist only to be listed elsewhere (a bare key with no label) still appear, so nothing is hidden.
@@ -109,7 +111,7 @@ export function renderKeysHtml(defaults) {
   const model = keyModel(defaults)
   const toc = model.map(({ section }) => `<a href="#${section.id}">${esc(section.title)}</a>`).join('\n      ')
   const cards = model.map(({ section, rows }) => {
-    const body = rows.map(r => `          <tr><th scope="row">${renderKeys(r.keys)}</th><td>${esc(r.text)}</td></tr>`).join('\n')
+    const body = rows.map(r => `          <tr><th scope="row">${renderKeys(r.keys, r.hint)}</th><td>${esc(r.text)}</td></tr>`).join('\n')
     return `    <section class="card" id="${section.id}" aria-labelledby="h-${section.id}">
       <h2 id="h-${section.id}">${esc(section.title)}</h2>${section.blurb ? `\n      <p class="muted">${esc(section.blurb)}</p>` : ''}
       <table>

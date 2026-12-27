@@ -174,6 +174,42 @@ describe('log viewer footer (#463)', () => {
   })
 })
 
+// One key, different verbs on different screens, accepted by the maintainer. Each entry must
+// still hold: every id is bound to the key, and no context makes two of them live at once.
+const ACCEPTED_OVERLAPS = [
+  {
+    key: 'A',
+    ids: ['diff.ai-review', 'pr.assignees', 'issue.assignees'],
+    decided: '2026-12-27',
+    why: 'different screens: A is AI review in the diff and assignees in the PR and issue lists and details; the diff has no assignees action',
+  },
+]
+
+describe('accepted overlaps across screens (#485, decided 2026-12-27)', () => {
+  for (const { key, ids, decided, why } of ACCEPTED_OVERLAPS) {
+    it(`${key}: ${ids.join(', ')} (${decided})`, () => {
+      expect(why).toBeTruthy()
+      for (const id of ids) expect(config.actions[id].keys, id).toContain(key)
+      for (const [pane, view] of CONTEXTS) {
+        const live = ids.filter(id => liveIn(id, pane, view))
+        expect(live.length, `${pane}/${view}: ${live.join(', ')}`).toBeLessThan(2)
+      }
+      // The diff has no assignees action, so A there can only mean AI review.
+      const diffKeyOwners = Object.entries(config.actions)
+        .filter(([id, action]) => action.keys.includes(key) && liveIn(id, 'prs', 'diff')).map(([id]) => id)
+      if (ids.includes('diff.ai-review')) expect(diffKeyOwners).toEqual(['diff.ai-review'])
+    })
+  }
+
+  it('issue sort moved to S and S is free for it in the issue list (decided 2026-12-27)', () => {
+    expect(config.actions['issue.sort-cycle'].keys).toEqual(['S'])
+    expect(createKeymap('issue-list', config).resolve('S', {})).toBe('issue.sort-cycle')
+    const owners = Object.entries(config.actions)
+      .filter(([id, action]) => action.keys.includes('S') && liveIn(id, 'issues', 'list')).map(([id]) => id)
+    expect(owners).toEqual(['issue.sort-cycle'])
+  })
+})
+
 describe('every key-bearing action has an owner (#485)', () => {
   // Scopes whose keys the app shell, a dialog or a shared controller handles.
   const SHELL_SCOPES = new Set(['global', 'list', 'dialog', 'leader'])

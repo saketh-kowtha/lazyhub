@@ -92,7 +92,6 @@ const SHARED_KEY = {
   'dialog:Down': { ids: ['dialog.down', 'dialog.filter-down'], why: 'same verb: a list dialog and a typing filter dialog both move down' },
   'dialog:Up': { ids: ['dialog.up', 'dialog.filter-up'], why: 'same verb: a list dialog and a typing filter dialog both move up' },
   'leader:?': { ids: ['app.help', 'app.leader-help'], why: 'same verb: ? opens help, with or without the Space leader first' },
-  'settings:s': { ids: ['settings.configure', 'settings.save'], why: 'two screens: configure on the settings list, save in the endpoint form' },
 }
 
 function declaredScopes() {
@@ -288,14 +287,18 @@ describe('modal-view actions moved off hard-coded letters (#312)', () => {
   it('keep their default keys', async () => {
     const { matchesAction } = await import('./actions.js')
     const cases = [
-      ['settings.configure', 's', key()], ['settings.save', 's', key()], ['conflict.stage', ' ', key()],
-      ['conflict.abort', 'A', key()], ['conflict.commit', 'c', key()], ['new-pr.push', 'p', key()],
+      ['settings.configure', 's', key()], ['conflict.stage', ' ', key()],
+      ['conflict.abort', 'X', key()], ['conflict.commit', 'c', key()], ['new-pr.push', 'p', key()],
       ['collisions.switch-tab', 'K', key()], ['collisions.switch-tab', '', key({ tab: true })],
       ['logs.level', 'f', key()], ['ai-review.skip', ' ', key()], ['assistant.scroll-top', '', key({ pageUp: true })],
       ['assistant.scroll-end', '', key({ pageDown: true })], ['onboarding.quit', 'q', key()],
     ]
     for (const [id, input, k] of cases) expect(matchesAction(id, input, k, config), id).toBe(true)
     expect(matchesAction('conflict.commit', 'c', key({ ctrl: true }), config)).toBe(false)
+    // Decided 2026-12-27 (#485): abort left A for X; s no longer saves settings (Ctrl+G, the submit key, does).
+    expect(matchesAction('conflict.abort', 'A', key(), config)).toBe(false)
+    expect(matchesAction('settings.save', 's', key(), config)).toBe(false)
+    expect(matchesAction('dialog.submit', 'g', key({ ctrl: true }), config)).toBe(true)
   })
 
   it('follow a [keymaps.*] rebind', async () => {
