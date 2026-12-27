@@ -395,6 +395,77 @@ describe('registry dispatch safety in PR detail', () => {
     await waitForExpectation(() => expect(view.lastFrame()).toContain('SCOPE view'))
   })
 
+  it('the / box is a text field: Ctrl+A is start of line, Enter keeps the filter, / edits it, Esc clears it (R9 #487)', async () => {
+    const view = renderWithProviders(
+      <>
+        <PRDetail repo="owner/repo" prNumber={42} onBack={() => {}} onOpenDiff={() => {}} />
+        <ScopeProbe />
+      </>
+    )
+    await flush(20)
+    await sendInput('/')
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('[Enter] apply  [Esc] cancel'))
+    for (const ch of ['b', 'c']) await sendInput(ch)
+    await sendInput('a', { ctrl: true }) // start of line in a text field, not the AI assistant (#485)
+    await sendInput('a')
+    expect(view.lastFrame()).toContain('abc')
+
+    await sendInput('', { return: true })
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('[/] edit  [q / Esc] clear filter'))
+    expect(view.lastFrame()).toContain('SCOPE view')
+
+    await sendInput('/') // edit: the box opens on the kept text
+    await sendInput('d')
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('abcd'))
+    await sendInput('', { escape: true })
+    await waitForExpectation(() => expect(view.lastFrame()).not.toContain('abcd'))
+    expect(view.lastFrame()).not.toContain('clear filter')
+    expect(view.lastFrame()).toContain('SCOPE view')
+  })
+
+  it('a dialog owns the keys: under the close confirm j and r reach nothing, and Esc gives them back (R9 #487)', async () => {
+    const refetch = vi.fn()
+    useGh.mockImplementation((fn) => ghResult(fn === getPR
+      ? { number: 42, title: 'Stabilize parser', body: '', state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', labels: [], assignees: [], reviews: [], reviewRequests: [], statusCheckRollup: [], author: { login: 'alice' }, files: [] }
+      : null, { refetch }))
+    const onPaneState = vi.fn()
+    const view = renderWithProviders(
+      <PRDetail repo="owner/repo" prNumber={42} onBack={() => {}} onOpenDiff={() => {}} onPaneState={onPaneState} />
+    )
+    await flush(20)
+    await sendInput('X')
+    await waitForExpectation(() => expect(view.lastFrame()).toMatch(/Close PR #42/))
+    await sendInput('r')
+    await sendInput('j')
+    expect(refetch).not.toHaveBeenCalled()
+    expect(view.lastFrame()).toMatch(/Close PR #42/)
+    await sendInput('', { escape: true })
+    await waitForExpectation(() => expect(view.lastFrame()).not.toMatch(/Close PR #42/))
+    await sendInput('r')
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('the base-branch box owns Esc and its footer comes from the registry (R9 #487)', async () => {
+    const refetch = vi.fn()
+    useGh.mockImplementation((fn) => ghResult(fn === getPR
+      ? { number: 42, title: 'Stabilize parser', body: '', state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', baseRefName: 'main', labels: [], assignees: [], reviews: [], reviewRequests: [], statusCheckRollup: [], author: { login: 'alice' }, files: [] }
+      : null, { refetch }))
+    const view = renderWithProviders(
+      <PRDetail repo="owner/repo" prNumber={42} onBack={() => {}} onOpenDiff={() => {}} />
+    )
+    await flush(20)
+    await sendInput('B')
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Change base branch'))
+    expect(view.lastFrame()).toContain('[Enter] confirm  [Esc] cancel')
+    await sendInput('r') // typed into the box, not a refetch
+    expect(refetch).not.toHaveBeenCalled()
+    await sendInput('', { escape: true })
+    await waitForExpectation(() => expect(view.lastFrame()).not.toContain('Change base branch'))
+    await sendInput('B')
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Change base branch'))
+    expect(view.lastFrame()).not.toMatch(/New base:\s+r/) // the box reopens empty
+  })
+
   it('an armed g prefix keeps its continuation keys away from the view', async () => {
     const view = renderWithProviders(
       <PRDetail repo="owner/repo" prNumber={42} onBack={() => {}} onOpenDiff={() => {}} />
