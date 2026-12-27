@@ -1,260 +1,239 @@
--- lazyhub.nvim — Deep NeoVim integration for lazyhub
--- https://github.com/saketh-kowtha/lazyhub
+-- lazyhub.nvim — Neovim integration for lazyhub (https://github.com/saketh-kowtha/lazyhub)
 --
--- Features:
+-- init.lua only wires things: config -> state -> commands/keymaps -> features.
+-- Requiring this module has no side effects (D1); everything happens in setup() or
+-- register_commands(), both idempotent.
+--
+-- Commands:
 --   :LazyHub              open lazyhub in a floating terminal
---   :LazyHubPR            smart open: jumps to the PR for the current branch
---   :LazyHubBlame         open PR that introduced the line under cursor
---   :LazyHubDiagnostics   load PR review comments as vim diagnostics
---   :LazyHubState         show current lazyhub IPC state
+--   :LazyHubPR            open the PR for the current branch
+--   :LazyHubBlame         open the PR that introduced the line under the cursor
+--   :LazyHubDiag          load PR review comments as diagnostics
+--   :LazyHubState         show the running app's state
+--   :LazyHubReview[Refresh|Detach]   inline review overlay
 --
--- IPC: communicates with a running lazyhub instance via ~/.lazyhub-socket
--- (lazyhub must be running with IPC enabled, which is the default)
+-- Options (all optional; see lazyhub.core.config for the schema and validation):
+--   width, height = 0.9, border = 'rounded', close_key = '<C-q>'
+--   cmd = nil (argv list), allow_npx = false, npx_version = nil
+--   socket = nil, request_timeout_ms = 10000, gh_host = 'github.com'
+--   auto_diagnostics = false, diagnostics_severity = 'INFO', statusline = false, debug = false
+--   keymaps = {} (action -> lhs: open, pr, blame, diag, state, review), features = {} (name -> false)
 
 local M = {}
 
--- ─── Default config ───────────────────────────────────────────────────────────
+local state = require('lazyhub.state')
+local config = require('lazyhub.core.config')
+local features = require('lazyhub.core.features')
 
-M.config = {
-  -- Floating window dimensions (0–1 as fraction of screen, or absolute integer)
-  width  = 0.9,
-  height = 0.9,
-  border = 'rounded',    -- 'none' | 'single' | 'double' | 'rounded' | 'solid'
+-- Compatibility: external callers read require('lazyhub').config.
+M.config = config.merge()
 
-  -- Key to close the floating window from within lazyhub
-  -- (lazyhub's own Esc/q handles this, this is a fallback)
-  close_key = '<C-q>',
+local function cmds()
+  return require('lazyhub.commands')
+end
 
-  -- Namespace for diagnostics
-  diagnostics_ns = vim.api.nvim_create_namespace('lazyhub'),
+local function review()
+  return require('lazyhub.review')
+end
 
-  -- Auto-load PR review comments as diagnostics when entering a buffer
-  -- that belongs to an open PR (requires lazyhub to be running)
-  auto_diagnostics = false,
+--- Name, handler, description. Handlers load their module on first use.
+local COMMANDS = {
+  {
+    'LazyHub',
+    function()
+      cmds().open()
+    end,
+    'Open lazyhub TUI',
+  },
+  {
+    'LazyHubPR',
+    function()
+      cmds().open_pr()
+    end,
+    'Open lazyhub for the current branch PR',
+  },
+  {
+    'LazyHubBlame',
+    function()
+      cmds().blame_pr()
+    end,
+    'Open the PR that introduced the line under the cursor',
+  },
+  {
+    'LazyHubDiag',
+    function()
+      cmds().load_diagnostics()
+    end,
+    'Load PR review comments as diagnostics',
+  },
+  {
+    'LazyHubState',
+    function()
+      cmds().show_state()
+    end,
+    'Show the lazyhub IPC state',
+  },
+  {
+    'LazyHubReview',
+    function()
+      review().attach()
+    end,
+    'Attach the inline PR review overlay',
+  },
+  {
+    'LazyHubReviewRefresh',
+    function()
+      review().refresh()
+    end,
+    'Refresh the inline PR review overlay',
+  },
+  {
+    'LazyHubReviewDetach',
+    function()
+      review().detach()
+    end,
+    'Detach the inline PR review overlay',
+  },
 }
 
--- ─── Sub-module references (extracted, loaded lazily) ────────────────────────
-
-local function _ipc()  return require('lazyhub.ipc')  end
-local function _float() return require('lazyhub.float') end
-
--- ─── Commands ─────────────────────────────────────────────────────────────────
-
---- Open lazyhub in a floating terminal.
-function M.open(opts)
-  opts = opts or {}
-  local cmd = 'lazyhub'
-  local repo_env = ''
-  if opts.repo then
-    repo_env = 'GHUI_REPO=' .. opts.repo .. ' '
+--- Command names (for lazy-loading specs and tests).
+function M.command_names()
+  local out = {}
+  for _, c in ipairs(COMMANDS) do
+    out[#out + 1] = c[1]
   end
-  _float().open_float(repo_env .. cmd)
+  return out
 end
 
---- Smart open: if a PR exists for the current branch, navigate to it.
---- Behavior:
----   1. Query IPC pr-for-branch with the current branch name.
----   2a. If a PR is found AND lazyhub is running:
----       send navigate { view='diff', prNumber=N }, then open the float.
----   2b. If a PR is found AND lazyhub is NOT running:
----       spawn lazyhub with GHUI_PR=N env (requires lazyhub bootstrap to honour it;
----       if not supported, lazyhub opens normally — graceful degradation).
----   3. If no PR: open lazyhub on the default PR list.
-function M.open_pr()
-  local branch = vim.fn.system('git rev-parse --abbrev-ref HEAD 2>/dev/null'):gsub('%s+$', '')
-  if branch == '' or branch == 'HEAD' then
-    vim.notify('[lazyhub] not in a git repo or detached HEAD', vim.log.levels.WARN)
+--- Register every user command. Idempotent; commands work without setup() (defaults apply).
+function M.register_commands()
+  if state.get('commands_registered') then
     return
   end
+  state.update('commands_registered', function()
+    return true
+  end)
+  for _, c in ipairs(COMMANDS) do
+    vim.api.nvim_create_user_command(c[1], function()
+      M.ensure_setup()
+      c[2]()
+    end, { desc = c[3] })
+  end
+end
 
-  -- Ask IPC for the PR associated with this branch.
-  -- IPC request has a short timeout; if lazyhub is not running, resp will be nil.
-  _ipc().request({ type = 'pr-for-branch', branch = branch }, function(resp)
-    local pr_num = resp and resp.prNumber
+--- Run setup() with defaults once, for commands invoked before the user configured anything.
+function M.ensure_setup()
+  if not state.get('config_done') then
+    M.setup()
+  end
+end
 
-    if pr_num then
-      -- lazyhub is running (IPC responded) — navigate to diff view, then open float
-      _ipc().request({ type = 'navigate', view = 'diff', prNumber = pr_num }, function()
-        M.open()
-      end)
-    else
-      -- IPC unavailable or no PR found via IPC — fall back to gh pr list directly
-      vim.fn.jobstart(
-        { 'gh', 'pr', 'list', '--head', branch, '--json', 'number', '--limit', '1' },
-        {
-          stdout_buffered = true,
-          on_stdout = function(_, data)
-            local json = table.concat(data, '')
-            local ok, parsed = pcall(vim.json.decode, json)
-            local fallback_num = ok and type(parsed) == 'table' and parsed[1] and parsed[1].number
+local KEYMAP_ACTIONS = {
+  open = { 'LazyHub', 'Open lazyhub' },
+  pr = { 'LazyHubPR', 'Open PR for current branch' },
+  blame = { 'LazyHubBlame', 'Open PR for line under cursor' },
+  diag = { 'LazyHubDiag', 'Load PR review comments as diagnostics' },
+  state = { 'LazyHubState', 'Show lazyhub IPC state' },
+  review = { 'LazyHubReview', 'Attach review overlay' },
+}
 
-            if fallback_num then
-              -- PR found — spawn lazyhub with GHUI_PR + GHUI_VIEW so bootstrap
-              -- can open directly to the diff view (bootstrap.js reads GHUI_PR /
-              -- GHUI_VIEW and passes them to app.jsx via env).
-              _float().open_float(
-                'GHUI_PR=' .. tostring(fallback_num) .. ' GHUI_VIEW=diff lazyhub'
-              )
-            else
-              -- No PR for this branch — notify and open lazyhub on home/PR list
-              vim.notify(
-                '[lazyhub] No open PR for branch `' .. branch .. '`',
-                vim.log.levels.INFO
-              )
-              M.open()
-            end
-          end,
-          on_exit = function(_, code)
-            if code ~= 0 then
-              -- gh not available or returned an error — open lazyhub normally
-              M.open()
-            end
-          end,
-        }
+local function register_keymaps(cfg)
+  for action, lhs in pairs(cfg.keymaps) do
+    local def = KEYMAP_ACTIONS[action]
+    if lhs and def then
+      vim.keymap.set('n', lhs, function()
+        vim.cmd(def[1])
+      end, { desc = def[2], silent = true })
+    end
+  end
+end
+
+--- vim.validate across versions: positional form on 0.11+, table form (the only one) on 0.10.
+local function validate(name, value, expected, optional)
+  if vim.fn.has('nvim-0.11') == 1 then
+    vim.validate(name, value, expected, optional)
+  else
+    vim.validate({ [name] = { value, expected, optional } })
+  end
+end
+
+--- Load every feature module that exists; a missing one is a lane that has not landed yet.
+local function load_features(cfg)
+  for _, f in ipairs(features.modules(cfg)) do
+    local ok, mod = pcall(require, f.module)
+    if ok then
+      if type(mod) == 'table' and type(mod.setup) == 'function' then
+        local sok, serr = pcall(mod.setup, cfg)
+        if not sok then
+          vim.notify(
+            ('[lazyhub] feature %s failed to start: %s'):format(f.name, tostring(serr):sub(1, 200)),
+            vim.log.levels.WARN
+          )
+        end
+      end
+    elseif not features.is_missing(mod, f.module) then
+      vim.notify(
+        ('[lazyhub] feature %s failed to load: %s'):format(f.name, tostring(mod):sub(1, 200)),
+        vim.log.levels.WARN
       )
     end
-  end)
+  end
 end
 
---- Open lazyhub and navigate to the PR that introduced the line under the cursor
---- (uses git blame to find the commit SHA, then asks lazyhub via IPC).
-function M.blame_pr()
-  local file = vim.fn.expand('%:p')
-  local line = vim.api.nvim_win_get_cursor(0)[1]
-  local sha  = vim.fn.system(
-    string.format('git blame -L %d,%d --porcelain %s 2>/dev/null | head -1 | cut -d" " -f1',
-      line, line, vim.fn.shellescape(file))
-  ):gsub('%s+$', '')
-
-  if sha == '' or sha:match('^0+$') then
-    vim.notify('[lazyhub] could not determine commit for this line', vim.log.levels.WARN)
-    return
+--- setup(opts): validate, store config, register commands/keymaps/autocmds, load features.
+--- Safe to call more than once; later calls replace the config.
+function M.setup(opts)
+  validate('opts', opts, 'table', true)
+  local cfg = config.merge(opts)
+  for key, spec in pairs(config.schema) do
+    validate(key, cfg[key], spec[1], spec.optional or false)
+  end
+  local ok, errs = config.validate(cfg)
+  if not ok then
+    error('lazyhub: invalid options: ' .. table.concat(errs, '; '), 2)
   end
 
-  vim.fn.jobstart(
-    { 'gh', 'pr', 'list', '--search', sha, '--json', 'number', '--jq', '.[0].number' },
-    {
-      stdout_buffered = true,
-      on_stdout = function(_, data)
-        local pr_num = tonumber((data[1] or ''):gsub('%s+', ''))
-        if pr_num then
-          _ipc().request({ type = 'navigate', prNumber = pr_num }, function()
-            M.open()
-          end)
-        else
-          vim.notify('[lazyhub] no PR found for commit ' .. sha:sub(1, 8), vim.log.levels.INFO)
-          M.open()
-        end
-      end,
-    }
-  )
-end
-
---- Load PR review comments as Neovim diagnostics.
---- Requires a running lazyhub instance (for IPC state) or falls back to gh CLI.
-function M.load_diagnostics()
-  _ipc().request({ type = 'state' }, function(resp)
-    local pr_number = resp and resp.state and resp.state.prNumber
-    if not pr_number then
-      vim.notify('[lazyhub] no PR open in lazyhub', vim.log.levels.INFO)
-      return
-    end
-
-    local repo = (resp.state and resp.state.repo) or
-                 vim.fn.system('gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null'):gsub('%s+$', '')
-
-    vim.fn.jobstart(
-      { 'gh', 'api', string.format('repos/%s/pulls/%d/comments', repo, pr_number),
-        '--jq', '[.[] | {path: .path, line: .line, body: .body, user: .user.login}]' },
-      {
-        stdout_buffered = true,
-        on_stdout = function(_, data)
-          local json = table.concat(data, '')
-          if json == '' then return end
-          local ok, comments = pcall(vim.json.decode, json)
-          if not ok or type(comments) ~= 'table' then return end
-
-          vim.diagnostic.reset(M.config.diagnostics_ns)
-
-          local by_file = {}
-          for _, c in ipairs(comments) do
-            if c.path and c.line then
-              by_file[c.path] = by_file[c.path] or {}
-              table.insert(by_file[c.path], c)
-            end
-          end
-
-          for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
-            if not vim.api.nvim_buf_is_loaded(bufnr) then goto continue end
-            local bufpath = vim.api.nvim_buf_get_name(bufnr)
-            for file_path, file_comments in pairs(by_file) do
-              if bufpath:find(file_path, 1, true) then
-                local diags = {}
-                for _, c in ipairs(file_comments) do
-                  table.insert(diags, {
-                    lnum     = (c.line or 1) - 1,
-                    col      = 0,
-                    severity = vim.diagnostic.severity.INFO,
-                    message  = string.format('[%s] %s', c.user or 'reviewer', c.body or ''),
-                    source   = 'lazyhub',
-                  })
-                end
-                vim.diagnostic.set(M.config.diagnostics_ns, bufnr, diags)
-              end
-            end
-            ::continue::
-          end
-
-          local total = #comments
-          vim.notify(string.format('[lazyhub] loaded %d review comment%s as diagnostics',
-            total, total == 1 and '' or 's'), vim.log.levels.INFO)
-        end,
-      }
-    )
+  M.config = cfg
+  state.update('config', function()
+    return cfg
   end)
-end
-
---- Show current lazyhub IPC state in a floating notification.
-function M.show_state()
-  _ipc().request({ type = 'state' }, function(resp)
-    if not resp or not resp.state then
-      vim.notify('[lazyhub] not running or IPC unavailable', vim.log.levels.WARN)
-      return
-    end
-    local s = resp.state
-    local lines = {
-      string.format('repo:  %s', s.repo  or '—'),
-      string.format('pane:  %s', s.pane  or '—'),
-      string.format('view:  %s', s.view  or '—'),
-      s.prNumber    and string.format('PR:    #%d', s.prNumber)    or nil,
-      s.issueNumber and string.format('issue: #%d', s.issueNumber) or nil,
-    }
-    local filtered = {}
-    for _, l in ipairs(lines) do if l then table.insert(filtered, l) end end
-    vim.notify(table.concat(filtered, '\n'), vim.log.levels.INFO, { title = 'lazyhub state' })
+  state.update('config_done', function()
+    return true
   end)
-end
+  require('lazyhub.float')._config = cfg
 
--- ─── Setup ────────────────────────────────────────────────────────────────────
+  M.register_commands()
+  register_keymaps(cfg)
 
-function M.setup(opts)
-  M.config = vim.tbl_deep_extend('force', M.config, opts or {})
-
-  -- Propagate config to float module so open_float() uses the user's settings
-  _float()._config = M.config
-
-  vim.api.nvim_create_user_command('LazyHub',      function() M.open() end,            { desc = 'Open lazyhub' })
-  vim.api.nvim_create_user_command('LazyHubPR',    function() M.open_pr() end,         { desc = 'Open lazyhub for current branch PR' })
-  vim.api.nvim_create_user_command('LazyHubBlame', function() M.blame_pr() end,        { desc = 'Open PR that introduced line under cursor' })
-  vim.api.nvim_create_user_command('LazyHubDiag',  function() M.load_diagnostics() end, { desc = 'Load PR review comments as diagnostics' })
-  vim.api.nvim_create_user_command('LazyHubState', function() M.show_state() end,      { desc = 'Show current lazyhub IPC state' })
-
-  if M.config.auto_diagnostics then
+  local group = vim.api.nvim_create_augroup('lazyhub_auto_diag', { clear = true })
+  if cfg.auto_diagnostics then
     vim.api.nvim_create_autocmd('BufEnter', {
-      group = vim.api.nvim_create_augroup('lazyhub_auto_diag', { clear = true }),
-      callback = function() M.load_diagnostics() end,
+      group = group,
+      callback = function()
+        cmds().load_diagnostics()
+      end,
     })
   end
+
+  load_features(cfg)
+  return M
+end
+
+-- Thin delegates kept for callers of the old API.
+function M.open(opts)
+  return cmds().open(opts)
+end
+function M.open_pr()
+  return cmds().open_pr()
+end
+function M.blame_pr()
+  return cmds().blame_pr()
+end
+function M.load_diagnostics()
+  return cmds().load_diagnostics()
+end
+function M.show_state()
+  return cmds().show_state()
 end
 
 return M

@@ -1,29 +1,31 @@
 --[[
   lazyhub LazyExtras module
   =========================
-  This file is a COPY-PASTE TARGET — it is NOT auto-loaded by the lazyhub plugin.
-
-  To use it, either:
-    a) Drop it into LazyVim's extras directory as:
-         ~/.config/nvim/lua/plugins/extras/tool/lazyhub.lua
-       then enable via :LazyExtras → tool.lazyhub
-
-    b) Paste the contents into your own plugins/ config file.
-
-  This file will eventually be submitted upstream to LazyVim/LazyVim as:
+  Works as a plain lazy.nvim spec today (copy it into any lua/plugins/*.lua), and is the
+  file that will be submitted upstream to LazyVim as
     lua/lazyvim/plugins/extras/tool/lazyhub.lua
 
+  Install:
+    a) LazyVim: drop this file at ~/.config/nvim/lua/plugins/extras/tool/lazyhub.lua
+       (or paste it into lua/plugins/lazyhub.lua).
+    b) Any lazy.nvim config: paste the spec below into your plugin list.
+
+  The plugin lives in a subdirectory of the monorepo. lazy.nvim has no `subdir` key, so the
+  spec appends integrations/nvim to the runtimepath in `config` and calls setup() itself;
+  setup() registers every command, keymap and autocmd (lazy.nvim only sources plugin/ from
+  the repo root, so plugin/lazyhub.lua is not relied on). `version = "*"` pins to release
+  tags (vX.Y.Z equals the npm version) instead of tracking main.
+
+  Requires Neovim 0.10+ and the `lazyhub` binary (npm install -g lazyhub).
+  Check the setup with :checkhealth lazyhub.
+
   Source repo: https://github.com/saketh-kowtha/lazyhub
-  Plugin subdir: integrations/nvim  (the plugin lives inside the monorepo)
 --]]
 
 return {
-  -- ─── Plugin spec ────────────────────────────────────────────────────────────
   {
     'saketh-kowtha/lazyhub',
-    -- The nvim plugin lives in a subdirectory of the monorepo.
-    -- lazy.nvim ≥ 11 supports `subdir` natively; older versions need `dir`.
-    subdir = 'integrations/nvim',
+    version = '*',
 
     cmd = {
       'LazyHub',
@@ -37,76 +39,44 @@ return {
     },
 
     keys = {
-      -- ── which-key group: lazyhub ───────────────────────────────────────────
-      { '<leader>gh',  group = 'lazyhub' },
+      -- which-key group: lazyhub
+      { '<leader>gh', group = 'lazyhub' },
 
-      { '<leader>gho', '<cmd>LazyHub<cr>',       desc = 'Open lazyhub' },
-      { '<leader>ghp', '<cmd>LazyHubPR<cr>',     desc = 'Open PR for current branch' },
-      { '<leader>ghb', '<cmd>LazyHubBlame<cr>',  desc = 'Open PR for line under cursor' },
-      { '<leader>ghd', '<cmd>LazyHubDiag<cr>',   desc = 'Load PR review comments as diagnostics' },
-      { '<leader>ghs', '<cmd>LazyHubState<cr>',  desc = 'Show lazyhub IPC state' },
+      { '<leader>gho', '<cmd>LazyHub<cr>', desc = 'Open lazyhub' },
+      { '<leader>ghp', '<cmd>LazyHubPR<cr>', desc = 'Open PR for current branch' },
+      { '<leader>ghb', '<cmd>LazyHubBlame<cr>', desc = 'Open PR for line under cursor' },
+      { '<leader>ghd', '<cmd>LazyHubDiag<cr>', desc = 'Load PR review comments as diagnostics' },
+      { '<leader>ghs', '<cmd>LazyHubState<cr>', desc = 'Show lazyhub IPC state' },
 
-      -- ── which-key group: review ────────────────────────────────────────────
-      { '<leader>gr',  group = 'review' },
+      -- which-key group: review
+      { '<leader>gr', group = 'review' },
 
-      { '<leader>grr', '<cmd>LazyHubReview<cr>',         desc = 'Attach review overlay' },
-      { '<leader>grR', '<Plug>(lazyhub-review-reply)',   desc = 'Reply to thread under cursor' },
+      { '<leader>grr', '<cmd>LazyHubReview<cr>', desc = 'Attach review overlay' },
+      { '<leader>grR', '<Plug>(lazyhub-review-reply)', desc = 'Reply to thread under cursor' },
       { '<leader>grx', '<Plug>(lazyhub-review-resolve)', desc = 'Resolve thread under cursor' },
 
-      -- ── navigation ─────────────────────────────────────────────────────────
-      { ']r',          '<Plug>(lazyhub-review-next)',    desc = 'Next review comment' },
-      { '[r',          '<Plug>(lazyhub-review-prev)',    desc = 'Previous review comment' },
+      -- navigation
+      { ']r', '<Plug>(lazyhub-review-next)', desc = 'Next review comment' },
+      { '[r', '<Plug>(lazyhub-review-prev)', desc = 'Previous review comment' },
     },
 
+    -- Passed to require('lazyhub').setup(opts). Every key is optional; see :help lazyhub.
     opts = {
-      -- Floating window options (passed to require('lazyhub').setup())
-      width     = 0.9,
-      height    = 0.9,
-      border    = 'rounded',
+      width = 0.9,
+      height = 0.9,
+      border = 'rounded',
       close_key = '<C-q>',
+      statusline = true, -- start the statusline poller (expose the component to lualine below)
     },
 
-    config = function(_, opts)
+    config = function(plugin, opts)
+      -- The Neovim plugin is in a monorepo subdirectory: put it on the runtimepath.
+      vim.opt.rtp:append(plugin.dir .. '/integrations/nvim')
       require('lazyhub').setup(opts)
-      require('lazyhub.review').setup()
-
-      -- Kick off the statusline poller.
-      -- The component is exposed for manual wiring — see lualine snippet below.
-      require('lazyhub.statusline').setup()
     end,
   },
 
-  -- ─── lualine integration (optional) ─────────────────────────────────────────
-  --
-  -- If you use lualine, add the component to your lualine config.
-  -- Example — add to your existing lualine setup() call:
-  --
-  --   require('lualine').setup({
-  --     sections = {
-  --       lualine_b = {
-  --         'branch',
-  --         -- lazyhub PR status:
-  --         { function() return require('lazyhub.statusline').component() end,
-  --           cond = function() return require('lazyhub.statusline').component() ~= '' end },
-  --       },
-  --     },
-  --   })
-  --
-  -- LazyVim users can extend lualine opts using the LazyVim.lualine helper:
-  --
-  --   {
-  --     'nvim-lualine/lualine.nvim',
-  --     optional = true,
-  --     opts = function(_, opts)
-  --       table.insert(opts.sections.lualine_b, {
-  --         function() return require('lazyhub.statusline').component() end,
-  --         cond = function() return require('lazyhub.statusline').component() ~= '' end,
-  --       })
-  --       return opts
-  --     end,
-  --   },
-  --
-  -- Uncomment the block below to enable the lualine integration automatically:
+  -- lualine integration (optional). Adds the PR status to section b when lualine is present.
   --
   -- {
   --   'nvim-lualine/lualine.nvim',
