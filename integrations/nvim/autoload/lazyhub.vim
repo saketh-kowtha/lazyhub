@@ -151,9 +151,8 @@ function! lazyhub#complete(arglead, cmdline, cursorpos) abort
   return filter(['checks', 'why-red'], 'v:val =~# "^" . a:arglead')
 endfunction
 
-" :LazyHubQf {checks|why-red}. comments is named but has no lazyhub CLI command yet.
+" :LazyHubQf {checks|why-red}
 function! lazyhub#qf(kind) abort
-  if a:kind ==# 'comments' | call s:say('comments has no lazyhub CLI command yet; use checks or why-red') | return | endif
   if index(['checks', 'why-red'], a:kind) < 0 | call s:say('usage: :LazyHubQf checks|why-red') | return | endif
   call s:bin()
   call s:current_pr(function('s:on_qf_pr', [a:kind]))

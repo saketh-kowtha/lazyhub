@@ -22,6 +22,11 @@ const defaultGh = () => ({
     ['api', `repos/${repo}/pulls/${pr}/reviews`, '--method', 'POST', '--input', '-'],
     { stdin: JSON.stringify(payload) },
   ),
+  // The PR's current head commit SHA (40 hex) as text.
+  prHeadSha: (/** @type {string} */ repo, /** @type {number} */ pr) => runGh(
+    ['api', `repos/${repo}/pulls/${pr}`, '--jq', '.head.sha'],
+    { json: false },
+  ),
   requestReviewers: (/** @type {string} */ repo, /** @type {number} */ pr, /** @type {string[]} */ logins) => requestReviewers(repo, pr, logins),
   rerunFailed: (/** @type {string} */ repo, /** @type {number} */ run) => rerunRun(repo, run),
   markNotificationRead: (/** @type {string} */ id) => markNotificationRead(id),

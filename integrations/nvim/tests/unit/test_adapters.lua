@@ -124,4 +124,12 @@ T['highlights: every group only links to a standard group, no hex'] = function()
   eq(count > 0, true)
 end
 
+T['terminal detect: a preferred installed backend wins, float is always honoured'] = function()
+  local term = require('lazyhub.adapters.terminal')
+  eq(term.detect({ snacks = true, toggleterm = true }, 'toggleterm'), 'toggleterm')
+  eq(term.detect({ snacks = true, toggleterm = true }, 'float'), 'float')
+  eq(term.detect({ snacks = true }, 'toggleterm'), 'snacks')
+  eq(term.detect({}, 'snacks'), 'float')
+end
+
 return T

@@ -11,6 +11,12 @@ import { MAX_FRAME_BYTES } from './validate.js'
 export const PROTOCOL_MAJOR = 1
 
 /**
+ * Floor for the minor version. Additive changes that add no method (a response field, a param, an error code) bump it
+ * here: 3 = ping.writeMethods, review-submit.headSha, the `stale` error code.
+ */
+export const PROTOCOL_MINOR = 3
+
+/**
  * Method names, sorted: what `ping` reports as `capabilities`.
  * @param {ReadonlyMap<string, any>} registry
  */
@@ -19,11 +25,24 @@ export function capabilitiesOf(registry) {
 }
 
 /**
+ * The write methods a client may call right now, sorted: [] when writes are off, else the `[ipc].write_methods`
+ * allow-list applied to the registry's write methods (every one when no list is configured). What `ping` reports.
+ * @param {ReadonlyMap<string, any>} registry
+ * @param {boolean} writesEnabled
+ * @param {readonly string[]|null} [allowList]
+ */
+export function effectiveWriteMethods(registry, writesEnabled, allowList = null) {
+  if (!writesEnabled) return []
+  const all = [...registry.values()].filter(m => m.write).map(m => m.name).sort()
+  return allowList ? all.filter(n => allowList.includes(n)) : all
+}
+
+/**
  * @param {ReadonlyMap<string, any>} registry
  * @returns {{ major: number, minor: number }}
  */
 export function protocolOf(registry) {
-  let minor = 0
+  let minor = PROTOCOL_MINOR
   for (const m of registry.values()) minor = Math.max(minor, m.since)
   return { major: PROTOCOL_MAJOR, minor }
 }

@@ -12,21 +12,24 @@ M.CAPABILITY = 'reviewers-request'
 
 local function request(it)
   local pr = it.payload.number
-  vim.ui.input({ prompt = 'Reviewers for #' .. pr .. ' (logins, comma or space separated): ' }, function(text)
-    if not text or text == '' then
-      return
+  require('lazyhub.adapters.input').input(
+    { prompt = 'Reviewers for #' .. pr .. ' (logins, comma or space separated): ' },
+    function(text)
+      if text == '' then
+        return
+      end
+      local logins, rejected = items.parse_logins(text)
+      if #rejected > 0 then
+        return common.say('ignored invalid or extra logins: ' .. table.concat(rejected, ', '), vim.log.levels.WARN)
+      end
+      if #logins == 0 then
+        return
+      end
+      common.confirm(('Request review on #%d from %s?'):format(pr, table.concat(logins, ', ')), function()
+        common.write({ type = M.CAPABILITY, pr = pr, reviewers = logins }, ('requested review on #%d'):format(pr))
+      end)
     end
-    local logins, rejected = items.parse_logins(text)
-    if #rejected > 0 then
-      return common.say('ignored invalid or extra logins: ' .. table.concat(rejected, ', '), vim.log.levels.WARN)
-    end
-    if #logins == 0 then
-      return
-    end
-    common.confirm(('Request review on #%d from %s?'):format(pr, table.concat(logins, ', ')), function()
-      common.write({ type = M.CAPABILITY, pr = pr, reviewers = logins }, ('requested review on #%d'):format(pr))
-    end)
-  end)
+  )
 end
 
 function M.run()
@@ -36,6 +39,9 @@ function M.run()
         'this lazyhub app does not offer reviewer requests (needs the ' .. M.CAPABILITY .. ' capability)',
         vim.log.levels.WARN
       )
+    end
+    if not require('lazyhub.core.protocol').write_allowed(status.write_methods, M.CAPABILITY) then
+      return common.report({ code = 'writes_disabled' })
     end
     common.list('LazyHub request reviewers', 'prs', { state = 'open' }, { default = request, request = request })
   end)

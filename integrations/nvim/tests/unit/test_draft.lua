@@ -267,4 +267,25 @@ T['render/parse: anchors cannot be forged and body text cannot fake a section'] 
   eq(select(2, draft.parse(d, empty)), 'empty_comment')
 end
 
+T['head sha: first valid 40-hex wins, survives edits, encode/decode and the submit payload'] = function()
+  local sha = ('AB12'):rep(10)
+  local d = draft.new(7)
+  eq(draft.set_head_sha(d, 'xyz').head_sha, nil)
+  eq(draft.set_head_sha(d, ('a'):rep(39)).head_sha, nil)
+  eq(draft.set_head_sha(d, 5).head_sha, nil)
+  local with = draft.set_head_sha(d, sha)
+  eq(with.head_sha, sha:lower())
+  eq(draft.set_head_sha(with, ('c'):rep(40)).head_sha, sha:lower())
+  local nd = draft.add_comment(with, { path = 'a.lua', line = 1, side = 'RIGHT', body = 'x' })
+  eq(nd.head_sha, sha:lower())
+  eq(draft.to_submit_payload(nd).headSha, sha:lower())
+  eq(draft.decode(draft.encode(nd), 7).head_sha, sha:lower())
+  eq(
+    draft.to_submit_payload(draft.add_comment(draft.new(7), { path = 'a.lua', line = 1, side = 'RIGHT', body = 'x' })).headSha,
+    nil
+  )
+  local text = draft.encode(draft.new(7)):gsub('"event"', '"head_sha":"nothex","event"')
+  eq(draft.decode(text, 7).head_sha, nil)
+end
+
 return T

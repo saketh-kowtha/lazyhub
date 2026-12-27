@@ -2,6 +2,7 @@
 // write_methods allow-list, and behaviour with injected gh (no gh, no sockets).
 import { describe, expect, it, vi } from 'vitest'
 import { REGISTRY, planRequest } from './registry.js'
+import { effectiveWriteMethods } from './contract.js'
 import { createWrites } from './writes.js'
 import { cleanText, reviewPayload } from './write-model.js'
 
@@ -193,6 +194,37 @@ describe('write methods: behaviour', () => {
     const out = await call('review-submit', { pr: 1, event: 'APPROVE' }, ctxWith({ gh: { submitReview } }))
     expect(out.ok).toBe(true)
     expect(submitReview.mock.calls[0][2]).toEqual({ event: 'APPROVE', comments: [] })
+  })
+
+  it('review-submit with a matching headSha pins the review to that commit', async () => {
+    const sha = 'a'.repeat(40)
+    const submitReview = vi.fn(async () => ({}))
+    const prHeadSha = vi.fn(async () => `${sha}\n`)
+    const out = await call('review-submit', { pr: 2, event: 'APPROVE', headSha: sha }, ctxWith({ gh: { submitReview, prHeadSha } }))
+    expect(out.ok).toBe(true)
+    expect(prHeadSha).toHaveBeenCalledWith('o/r', 2)
+    expect(submitReview.mock.calls[0][2]).toEqual({ event: 'APPROVE', commit_id: sha, comments: [] })
+  })
+
+  it('review-submit refuses with a fixed stale error when the PR head moved, and posts nothing', async () => {
+    const submitReview = vi.fn()
+    const prHeadSha = vi.fn(async () => 'b'.repeat(40))
+    const out = await call('review-submit', { pr: 2, event: 'APPROVE', headSha: 'a'.repeat(40) }, ctxWith({ gh: { submitReview, prHeadSha } }))
+    expect(out).toEqual({ ok: false, error: { code: 'stale', message: 'the PR head changed since the draft was created' } })
+    expect(submitReview).not.toHaveBeenCalled()
+  })
+
+  it('review-submit rejects a malformed headSha at the schema', () => {
+    expect(plan({ type: 'review-submit', pr: 1, event: 'APPROVE', headSha: 'xyz' }, { writesEnabled: true }).reply.error.code).toBe('bad_params')
+    expect(plan({ type: 'review-submit', pr: 1, event: 'APPROVE', headSha: 'A'.repeat(40) }, { writesEnabled: true }).reply.error.code).toBe('bad_params')
+  })
+
+  it('effectiveWriteMethods reports [] when writes are off, the allow-list otherwise, all when unset', () => {
+    const all = ['notification-mark-read', 'reply-thread', 'resolve-thread', 'review-submit', 'reviewers-request', 'run-rerun-failed']
+    expect(effectiveWriteMethods(REGISTRY, false, ['review-submit'])).toEqual([])
+    expect(effectiveWriteMethods(REGISTRY, true, null)).toEqual(all)
+    expect(effectiveWriteMethods(REGISTRY, true, ['review-submit', 'nope'])).toEqual(['review-submit'])
+    expect(effectiveWriteMethods(REGISTRY, true, [])).toEqual([])
   })
 
   it('reviewers-request deduplicates logins and passes them as one list', async () => {

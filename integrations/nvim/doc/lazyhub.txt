@@ -14,7 +14,7 @@ CONTENTS                                                    *lazyhub-contents*
     6. Keymaps ................................. |lazyhub-keymaps|
     7. Health .................................. |lazyhub-health|
     8. Security ................................ |lazyhub-security|
-    9. Coming soon ............................. |lazyhub-coming-soon|
+    9. Vim ..................................... |lazyhub-vim|
 
 ==============================================================================
 1. INTRODUCTION                                                *lazyhub-intro*
@@ -22,7 +22,8 @@ CONTENTS                                                    *lazyhub-contents*
 The plugin connects Neovim to lazyhub. It opens the lazyhub terminal UI in a
 floating window. It jumps to the pull request for the current branch. It can
 load pull request review comments as diagnostics. It can also show inline
-review comments in a buffer.
+review comments in a buffer, pick pull requests, issues, checks and runs, and
+review from a buffer: draft comments and submit them as one review.
 
 The plugin runs `lazyhub` and `gh` as argument lists. It does not use a shell.
 
@@ -39,7 +40,12 @@ For lazy.nvim: >
       'saketh-kowtha/lazyhub',
       version = '*',
       cmd = { 'LazyHub', 'LazyHubPR', 'LazyHubBlame', 'LazyHubDiag', 'LazyHubState',
-        'LazyHubReview', 'LazyHubReviewRefresh', 'LazyHubReviewDetach' },
+        'LazyHubReview', 'LazyHubReviewRefresh', 'LazyHubReviewDetach', 'LazyHubPRs',
+        'LazyHubQueue', 'LazyHubIssues', 'LazyHubChecks', 'LazyHubNotifs',
+        'LazyHubReviewers', 'LazyHubRuns', 'LazyHubQf', 'LazyHubDiff',
+        'LazyHubComment', 'LazyHubDraft', 'LazyHubDraftDiscard', 'LazyHubSubmit',
+        'LazyHubEvidence', 'LazyHubEvidenceClear', 'LazyHubStory',
+        'LazyHubCollisions' },
       opts = {},
       config = function(plugin, opts)
         vim.opt.rtp:append(plugin.dir .. '/integrations/nvim')
@@ -142,10 +148,25 @@ debug = false
     When true, log IPC frames at DEBUG level with `vim.notify`. The `auth`
     field is redacted.
 
+                                                          *lazyhub-opt-picker*
+picker = 'auto'
+    Picker backend for the pick commands. One of `auto`, `snacks`,
+    `telescope`, `fzf_lua`, `select`. `auto` uses the first of snacks,
+    telescope and fzf-lua that is installed, then `vim.ui.select`
+    (`vim.g.lazyhub_picker` is read when this is `auto`). A named backend that
+    is not installed falls back the same way.
+
+                                                        *lazyhub-opt-terminal*
+terminal = 'auto'
+    Terminal backend for the floating window. One of `auto`, `snacks`,
+    `toggleterm`, `float`. `auto` uses snacks, then toggleterm, then the
+    built-in float.
+
                                                            *lazyhub-opt-keymaps*
 keymaps = {}
     Maps an action name to a key. The default is empty, so no keys are set.
-    Set an action to `false` to skip it. See |lazyhub-keymaps|.
+    Set an action to `false` to skip it. `require('lazyhub').default_keymaps`
+    is a ready set under `<leader>gh`. See |lazyhub-keymaps|.
 
                                                           *lazyhub-opt-features*
 features = {}
@@ -162,6 +183,11 @@ Example: >
         review = '<leader>grr',
       },
     })
+<
+
+Or take every suggested key: >
+
+    require('lazyhub').setup({ keymaps = require('lazyhub').default_keymaps })
 <
 
 ==============================================================================
@@ -210,6 +236,79 @@ Example: >
 :LazyHubReviewDetach
     Remove the review overlay from all buffers.
 
+                                                                *:LazyHubPRs*
+:LazyHubPRs [open|mine|review]
+    Pick a pull request. Enter runs the default action; <C-a> chooses another.
+
+                                                              *:LazyHubQueue*
+:LazyHubQueue
+    Pick a pull request from the review queue.
+
+                                                              *:LazyHubIssues*
+:LazyHubIssues [assigned|mentioned|created]
+    Pick an issue.
+
+                                                              *:LazyHubChecks*
+:LazyHubChecks
+    Pick a CI check of a pull request.
+
+                                                              *:LazyHubNotifs*
+:LazyHubNotifs
+    Pick a GitHub notification.
+
+                                                           *:LazyHubReviewers*
+:LazyHubReviewers
+    Request reviewers on a pull request. This is a write: see
+    |lazyhub-security|.
+
+                                                                *:LazyHubRuns*
+:LazyHubRuns
+    Pick a workflow run.
+
+                                                                  *:LazyHubQf*
+:LazyHubQf {checks|why-red|claims|comments} [pr]
+    Fill the quickfix list. In Vim only `checks` and `why-red` exist.
+
+                                                                *:LazyHubDiff*
+:LazyHubDiff[!] [pr]
+    List the changed files of a pull request and open one as a diff. With
+    `!` the files go to the quickfix list instead.
+
+                                                             *:LazyHubComment*
+:LazyHubComment [suggestion]
+    Add a review comment (or a suggestion) at the cursor line or over a range
+    to the pending draft. The draft is saved on disk.
+
+                                                               *:LazyHubDraft*
+:LazyHubDraft [pr]
+    Show and edit the pending review draft.
+
+                                                         *:LazyHubDraftDiscard*
+:LazyHubDraftDiscard [pr]
+    Discard the pending review draft.
+
+                                                              *:LazyHubSubmit*
+:LazyHubSubmit {approve|request|comment}
+    Submit the draft as one review, after a confirmation. This is a write. If
+    the pull request head moved since the draft was started, the app refuses
+    with the `stale` error: discard the draft or add your comments again.
+
+                                                            *:LazyHubEvidence*
+:LazyHubEvidence [pr]
+    Show claims and failing-check lines as diagnostics and quickfix.
+
+                                                       *:LazyHubEvidenceClear*
+:LazyHubEvidenceClear
+    Clear the evidence diagnostics.
+
+                                                               *:LazyHubStory*
+:LazyHubStory [pr]
+    Walk through the pull request diff as an ordered story.
+
+                                                          *:LazyHubCollisions*
+:LazyHubCollisions [pr]
+    List hunks that overlap with other open pull requests and jump to them.
+
 ==============================================================================
 6. KEYMAPS                                                    *lazyhub-keymaps*
 
@@ -223,6 +322,13 @@ The plugin sets no keys by default. Map actions in `opts.keymaps`:
     diag     :LazyHubDiag       load review comments as diagnostics
     state    :LazyHubState      show the IPC state
     review   :LazyHubReview     attach the review overlay
+    prs, queue, issues, checks, notifs, reviewers, runs, qf, diff, comment,
+    draft, submit, evidence, story, collisions
+             :LazyHub<Name>     the command of the same name
+
+`require('lazyhub').default_keymaps` maps these under `<leader>gh` (for
+example `<leader>gho` open, `<leader>ghP` prs, `<leader>ghD` diff). The group
+is named "lazyhub" in which-key when it is installed.
 
 The review module also defines these `<Plug>` mappings. Bind them yourself:
 
@@ -233,6 +339,10 @@ The review module also defines these `<Plug>` mappings. Bind them yourself:
 
 Reply and resolve are writes. The app refuses them unless `[ipc].allow_writes`
 is `true` (see |lazyhub-security|).
+
+Highlight groups (all link to standard groups, so a colorscheme can override
+them): LazyHubTitle, LazyHubPass, LazyHubFail, LazyHubPending, LazyHubMuted,
+LazyHubAdded, LazyHubRemoved.
 
 ==============================================================================
 7. HEALTH                                                      *lazyhub-health*
@@ -261,7 +371,20 @@ the permission problem, if any.
   `0600`. Anything else is ignored, and |lazyhub-health| reports why.
 - The token is read from the file. It is never logged or shown.
 - Writes need `[ipc].allow_writes = true` in the lazyhub config. The default
-  is `false`. The app checks this on its own side.
+  is `false`. The app checks this on its own side. Writes are: reply,
+  resolve, submit a review, request reviewers, re-run failed jobs and mark a
+  notification read.
+- `[ipc].write_methods` is an optional list of write method names (default:
+  all). It narrows the allowed writes. The app reports the effective list in
+  its `ping` answer (`writeMethods`, empty when writes are off) and the plugin
+  does not offer a write that is not on it. At most 30 writes per minute are
+  accepted per connection.
+- A review submitted from a draft carries the head commit the draft was
+  started on. If the pull request head changed, the app refuses the submit
+  with the `stale` error and posts nothing.
+- Inside a Neovim terminal (`$NVIM` names a socket you own), opening a file
+  from lazyhub uses `nvim --server $NVIM --remote <file>` for files inside the
+  repository. Otherwise the configured editor is used.
 - The plugin runs `lazyhub`, `gh` and `git` as argument lists. Nothing is
   passed through a shell. The plugin never runs `gh auth token`.
 - Text from GitHub, such as comments and titles, is cleaned before it is
@@ -270,14 +393,11 @@ the permission problem, if any.
   version only.
 
 ==============================================================================
-9. COMING SOON (#716)                                    *lazyhub-coming-soon*
+9. VIM                                                            *lazyhub-vim*
 
-These features are planned under issue #716. They are not in this release.
-
-- Pickers for pull requests, the review queue, issues, checks and runs.
-- Review from a buffer: draft comments and submit them as one review.
-- A Vim plugin for classic Vim 8.2 and Vim 9. It will open lazyhub in a
-  terminal and fill the quickfix list.
-- Native terminal, notification and statusline adapters.
+Vim 8.2 and Vim 9 get a small shim (`plugin/lazyhub.vim`) with `:LazyHub`,
+`:LazyHubPR`, `:LazyHubBlame` and `:LazyHubQf {checks|why-red}`. It opens
+lazyhub in a terminal window and fills the quickfix list from the `lazyhub`
+command line. The other commands need Neovim.
 
 vim:tw=78:ts=8:ft=help:norl:

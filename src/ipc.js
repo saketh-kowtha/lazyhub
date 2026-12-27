@@ -34,7 +34,7 @@
  * test/fixtures/ipc-contract.json (`npm run ipc:contract`). Failures: { id, ok:false, error:{ code, message } }.
  *
  * Request types:
- *   ping                           → { pong, pid, version, protocol:{major,minor}, capabilities, writes, repo }
+ *   ping                           → { pong, pid, version, protocol:{major,minor}, capabilities, writes, writeMethods, repo }
  *   state                          → current lazyhub state snapshot
  *   navigate  { view, prNumber, issueNumber }  → navigate the TUI
  *   open-file { file, line }       → open file in editor from IDE side
@@ -77,6 +77,7 @@ import { createReads } from './ipc/reads.js'
 import { newBucket, take } from './ipc/ratelimit.js'
 import { createWrites } from './ipc/writes.js'
 import { REGISTRY, capabilitiesOf, protocolOf, planRequest } from './ipc/registry.js'
+import { effectiveWriteMethods } from './ipc/contract.js'
 import {
   getPRStateForBranch as _defaultGetPRStateForBranch,
   getPRReviewCommentsPage as _defaultGetPRReviewComments,
@@ -228,6 +229,7 @@ function methodContext(afterReply) {
     protocol: protocolOf(REGISTRY),
     capabilities: capabilitiesOf(REGISTRY),
     writesEnabled: _allowWrites,
+    writeMethods: effectiveWriteMethods(REGISTRY, _allowWrites, _writeMethods),
     root: process.cwd(),
   }
 }

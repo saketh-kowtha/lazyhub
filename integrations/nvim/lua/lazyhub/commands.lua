@@ -20,7 +20,7 @@ local function cfg()
 end
 
 local function say(msg, level)
-  vim.notify('[lazyhub] ' .. sanitize.oneline(msg, 300), level or INFO)
+  require('lazyhub.adapters.notify').notify(msg, level or INFO)
 end
 
 local function pos_int(n)
@@ -212,7 +212,7 @@ function M.show_state()
     if pos_int(s.issueNumber) then
       lines[#lines + 1] = ('issue: #%d'):format(s.issueNumber)
     end
-    vim.notify(table.concat(lines, '\n'), INFO, { title = 'lazyhub state' })
+    require('lazyhub.adapters.notify').notify(table.concat(lines, ' | '), INFO)
   end)
 end
 

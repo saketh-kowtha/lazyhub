@@ -54,6 +54,9 @@ export function upstreamError(kind) {
  */
 export const badParam = (name) => fail(IPC_ERR.BAD_PARAMS, `invalid param: ${name}`)
 
+/** A review draft made against an older PR head: fixed text, never GitHub's. */
+export const staleHeadError = () => fail(IPC_ERR.STALE, 'the PR head changed since the draft was created')
+
 /** The answer when the app has no repository to read from (D3.2: the repo is never client-named). */
 export const noRepoError = () => fail(IPC_ERR.NOT_FOUND, 'no repository is open in lazyhub')
 

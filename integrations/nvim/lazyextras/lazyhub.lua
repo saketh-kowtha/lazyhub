@@ -36,6 +36,23 @@ return {
       'LazyHubReview',
       'LazyHubReviewRefresh',
       'LazyHubReviewDetach',
+      'LazyHubPRs',
+      'LazyHubQueue',
+      'LazyHubIssues',
+      'LazyHubChecks',
+      'LazyHubNotifs',
+      'LazyHubReviewers',
+      'LazyHubRuns',
+      'LazyHubQf',
+      'LazyHubDiff',
+      'LazyHubComment',
+      'LazyHubDraft',
+      'LazyHubDraftDiscard',
+      'LazyHubSubmit',
+      'LazyHubEvidence',
+      'LazyHubEvidenceClear',
+      'LazyHubStory',
+      'LazyHubCollisions',
     },
 
     keys = {
@@ -47,6 +64,23 @@ return {
       { '<leader>ghb', '<cmd>LazyHubBlame<cr>', desc = 'Open PR for line under cursor' },
       { '<leader>ghd', '<cmd>LazyHubDiag<cr>', desc = 'Load PR review comments as diagnostics' },
       { '<leader>ghs', '<cmd>LazyHubState<cr>', desc = 'Show lazyhub IPC state' },
+
+      -- pickers and quickfix
+      { '<leader>ghP', '<cmd>LazyHubPRs<cr>', desc = 'Pick a pull request' },
+      { '<leader>ghq', '<cmd>LazyHubQueue<cr>', desc = 'Pick a PR from the review queue' },
+      { '<leader>ghi', '<cmd>LazyHubIssues<cr>', desc = 'Pick an issue' },
+      { '<leader>ghc', '<cmd>LazyHubChecks<cr>', desc = 'Pick a CI check' },
+      { '<leader>ghn', '<cmd>LazyHubNotifs<cr>', desc = 'Pick a notification' },
+      { '<leader>ghR', '<cmd>LazyHubRuns<cr>', desc = 'Pick a workflow run' },
+      { '<leader>ghf', '<cmd>LazyHubQf checks<cr>', desc = 'Fill quickfix from checks' },
+
+      -- review from a buffer
+      { '<leader>ghD', '<cmd>LazyHubDiff<cr>', desc = 'Pick a changed file of the PR' },
+      { '<leader>ghC', '<cmd>LazyHubComment<cr>', desc = 'Comment on the cursor line' },
+      { '<leader>ghT', '<cmd>LazyHubDraft<cr>', desc = 'Show the review draft' },
+      { '<leader>ghe', '<cmd>LazyHubEvidence<cr>', desc = 'Show evidence for the PR' },
+      { '<leader>ghy', '<cmd>LazyHubStory<cr>', desc = 'Show the PR story' },
+      { '<leader>ghx', '<cmd>LazyHubCollisions<cr>', desc = 'Show file collisions' },
 
       -- which-key group: review
       { '<leader>gr', group = 'review' },

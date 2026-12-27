@@ -80,4 +80,20 @@ T['validate: non-table input'] = function()
   eq((c.validate(nil)), false)
 end
 
+T['picker and terminal: defaults auto, enums validated'] = function()
+  local cfg = c.merge({})
+  eq(cfg.picker, 'auto')
+  eq(cfg.terminal, 'auto')
+  for _, v in ipairs({ 'snacks', 'telescope', 'fzf_lua', 'select' }) do
+    eq((c.validate(c.merge({ picker = v }))), true)
+  end
+  for _, v in ipairs({ 'snacks', 'toggleterm', 'float' }) do
+    eq((c.validate(c.merge({ terminal = v }))), true)
+  end
+  local ok, errs = errs_of({ picker = 'fzf', terminal = 'tmux' })
+  eq(ok, false)
+  eq(#errs, 2)
+  eq((errs_of({ picker = 5 })), false)
+end
+
 return T

@@ -16,6 +16,9 @@ export const WRITE_LIMITS = Object.freeze({
 })
 
 /** GitHub login: letters, digits, hyphen. Must not start with '-' (it would read as a gh flag). */
+/** A 40-hex object id (what `headSha` must be). */
+export const SHA_PATTERN = '^[0-9a-f]{40}$'
+
 export const LOGIN_PATTERN = '^[A-Za-z0-9][A-Za-z0-9-]*$'
 
 /**
@@ -52,11 +55,12 @@ export function reviewProblem(p) {
 
 /**
  * The JSON body of POST /repos/{o}/{r}/pulls/{n}/reviews. Only whitelisted fields are ever built.
- * @param {{ event: string, body?: string, comments?: Array<{ path: string, line: number, side: string, startLine?: number, body: string }> }} p
+ * @param {{ event: string, headSha?: string, body?: string, comments?: Array<{ path: string, line: number, side: string, startLine?: number, body: string }> }} p
  */
 export function reviewPayload(p) {
   return {
     event: p.event,
+    ...(p.headSha ? { commit_id: p.headSha } : {}),
     ...(p.body ? { body: cleanText(p.body) } : {}),
     comments: (p.comments ?? []).map(c => ({
       path: c.path,

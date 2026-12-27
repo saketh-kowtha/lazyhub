@@ -22,4 +22,16 @@ function M.input(opts, on_confirm)
   end)
 end
 
+--- Choice list through vim.ui.select. Prompt and entries are sanitised; `on_choice` gets the
+--- chosen entry (nil when cancelled).
+--- @param choices string[]
+--- @param opts? { prompt?: string }
+--- @param on_choice fun(choice: string|nil)
+function M.select(choices, opts, on_choice)
+  opts = opts or {}
+  vim.ui.select(choices, {
+    prompt = sanitize.oneline(opts.prompt or 'lazyhub', 200),
+  }, on_choice)
+end
+
 return M
