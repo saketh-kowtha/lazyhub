@@ -316,6 +316,105 @@ describe('useInfiniteQuery', () => {
     expect(view.lastFrame()).toBe('z')
   })
 
+  it('a later page that fails is a pageError: page 1 keeps its rows, nothing retries by itself, fetchNextPage retries that cursor', async () => {
+    let fail = true
+    const cursors = []
+    const fetchPage = async ({ cursor }) => {
+      cursors.push(cursor)
+      if (cursor == null) return { items: ['a'], total: 2, next: 'c1' }
+      if (fail) throw new Error('boom')
+      return { items: ['b'], total: 2, next: null }
+    }
+    let api
+    function View() {
+      api = useInfiniteQuery(['page-error'], fetchPage, { ...opts, client })
+      return <Text>{`items=${api.items.join(',')} first=${api.firstError ? 'x' : '-'} page=${api.pageError ? 'x' : '-'} mode=${api.mode}`}</Text>
+    }
+    const view = render(<View />)
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('items=a'))
+    api.fetchNextPage()
+    await waitForExpectation(() => expect(view.lastFrame()).toBe('items=a first=- page=x mode=data'))
+    expect(api.error?.message).toBe('boom')
+    await flush(20)
+    expect(cursors).toEqual([null, 'c1'])
+    fail = false
+    api.fetchNextPage()
+    await waitForExpectation(() => expect(view.lastFrame()).toBe('items=a,b first=- page=- mode=data'))
+    expect(cursors).toEqual([null, 'c1', 'c1'])
+  })
+
+  it('reset drops the later pages and refetches page 1 (an explicit start over)', async () => {
+    const { calls, fetchPage } = makeSource()
+    let api
+    function View() {
+      api = useInfiniteQuery(['reset'], fetchPage, { ...opts, client })
+      return <Text>{`loaded=${api.loaded}`}</Text>
+    }
+    const view = render(<View />)
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('loaded=4'))
+    api.fetchNextPage()
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('loaded=8'))
+    api.reset()
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('loaded=4'))
+    await flush(20)
+    expect(calls).toEqual([0, 4, 0])
+    expect(api.hasMore).toBe(true)
+  })
+
+  it('a later page in flight when reset runs is dropped', async () => {
+    const slow = defer()
+    const fetchPage = async ({ cursor }) => (cursor == null ? { items: ['a'], total: 2, next: 1 } : slow.promise)
+    let api
+    function View() {
+      api = useInfiniteQuery(['reset-race'], fetchPage, { ...opts, client })
+      return <Text>{api.items.join(',')}</Text>
+    }
+    const view = render(<View />)
+    await waitForExpectation(() => expect(view.lastFrame()).toBe('a'))
+    api.fetchNextPage()
+    api.reset()
+    slow.resolve({ items: ['LATE'], total: 2, next: null })
+    await flush(30)
+    expect(view.lastFrame()).toBe('a')
+    expect(api.loadingMore).toBe(false)
+  })
+
+  it('page 1 is an ordinary query under the key: an optimistic patch to it shows in items, later pages kept', async () => {
+    const { fetchPage } = makeSource()
+    let api
+    function View() {
+      api = useInfiniteQuery(['patched'], fetchPage, { ...opts, client })
+      return <Text>{api.items.join(',')}</Text>
+    }
+    const view = render(<View />)
+    await waitForExpectation(() => expect(view.lastFrame()).toBe('i0,i1,i2,i3'))
+    api.fetchNextPage()
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('i7'))
+    client.updateQueryData(['patched'], prev => ({ ...prev, items: prev.items.map(i => (i === 'i1' ? 'I1' : i)) }))
+    await waitForExpectation(() => expect(view.lastFrame()).toBe('i0,I1,i2,i3,i4,i5,i6,i7'))
+  })
+
+  it('keepPreviousData keeps the previous key\'s page 1 (not its later pages) until the new key lands', async () => {
+    const gate = defer()
+    const pagesFor = k => async ({ cursor }) => {
+      if (k === 'two') return gate.promise
+      return cursor == null ? { items: ['a1'], total: 2, next: 'c' } : { items: ['a2'], total: 2, next: null }
+    }
+    let api
+    function View({ k }) {
+      api = useInfiniteQuery(['prev', k], pagesFor(k), { ...opts, client, keepPreviousData: true })
+      return <Text>{`${api.items.join(',')} placeholder=${api.isPlaceholderData}`}</Text>
+    }
+    const view = render(<View k="one" />)
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('a1 placeholder=false'))
+    api.fetchNextPage()
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('a1,a2'))
+    view.rerender(<View k="two" />)
+    await waitForExpectation(() => expect(view.lastFrame()).toBe('a1 placeholder=true'))
+    gate.resolve({ items: ['b1'], total: 1, next: null })
+    await waitForExpectation(() => expect(view.lastFrame()).toBe('b1 placeholder=false'))
+  })
+
   it('says so when the source is capped', async () => {
     let api
     function View() {
