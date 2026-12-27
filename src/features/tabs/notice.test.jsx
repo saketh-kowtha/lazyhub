@@ -31,12 +31,14 @@ const offline = () => {
 const stripAnsi = s => s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '') // eslint-disable-line no-control-regex
 const tab = { id: 'focus', label: 'Focus', panes: [{ kind: 'prs', title: 'Needs review', filter: {} }, { kind: 'issues', title: 'Assigned', filter: {} }] }
 
-async function mountAt(columns, rows) {
+async function mountAt(columns, rows, settled = () => {}) {
   const view = renderWithProviders(<Box width={columns}><TabView tab={tab} repo="o/r" onOpenItem={() => {}} /></Box>)
   Object.defineProperty(view.stdout, 'columns', { value: columns, configurable: true })
   Object.defineProperty(view.stdout, 'rows', { value: rows, configurable: true })
   view.stdout.emit('resize')
   await flush(80)
+  // On a loaded runner the panes can still be mid-update after a fixed flush; wait for the settled frame.
+  await waitForExpectation(() => settled(stripAnsi(view.lastFrame())))
   return stripAnsi(view.lastFrame())
 }
 
@@ -46,7 +48,8 @@ describe('Focus error notices (#469)', () => {
 
   for (const [cols, rows] of [[80, 24], [120, 40]]) {
     it(`at ${cols}x${rows}: complete sentences, nothing wider than the screen, no cache claim`, async () => {
-      const frame = await mountAt(cols, rows)
+      // Both panes fail the same way: the second collapses to the compact repeat once both errors are in.
+      const frame = await mountAt(cols, rows, f => expect(f.match(/Cannot reach api\.github\.com/g)).toHaveLength(2))
       expect(Math.max(...frame.split('\n').map(l => [...l].length)), frame).toBeLessThanOrEqual(cols)
       expect(frame).toContain('Cannot reach api.github.com')
       expect(frame).toContain('githubstatus.com')
