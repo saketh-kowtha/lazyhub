@@ -69,13 +69,13 @@ jobs:
         include:
           - name: nvim 0.10.4
             tag: v0.10.4
-            sha256: 2fc90b962327f73a78afbfb8203fd19db8db9cdf4ee5e2bef84704339add89cc
+            sha256: 95aaa8e89473f5421114f2787c13ae0ec6e11ebbd1a13a1bd6fcf63420f8073f
             experimental: false
           - name: nvim stable (0.13.0)
             tag: v0.13.0
             sha256: c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0
             experimental: false
-          # Nightly moves; it is verified against the shasum.txt of the same release and never blocks.
+          # Nightly moves; it is verified against the release API digest and never blocks.
           - name: nvim nightly
             tag: nightly
             sha256: ''
@@ -94,8 +94,8 @@ jobs:
           base="https://github.com/neovim/neovim/releases/download/$TAG"
           curl -fsSL -o nvim.tar.gz "$base/nvim-linux-x86_64.tar.gz"
           if [ -z "$SHA256" ]; then
-            curl -fsSL -o shasum.txt "$base/shasum.txt"
-            SHA256="$(grep ' nvim-linux-x86_64.tar.gz$' shasum.txt | cut -d' ' -f1)"
+            SHA256="$(curl -fsSL "https://api.github.com/repos/neovim/neovim/releases/tags/$TAG" \
+              | jq -r '.assets[] | select(.name == "nvim-linux-x86_64.tar.gz") | .digest' | sed 's/^sha256://')"
           fi
           echo "$SHA256  nvim.tar.gz" | sha256sum -c -
           tar -xzf nvim.tar.gz
