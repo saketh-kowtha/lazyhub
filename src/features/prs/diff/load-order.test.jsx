@@ -75,9 +75,14 @@ describe('diff open order (#451, #509)', () => {
     // The file's patch is requested on demand; the whole diff is never downloaded.
     await waitForExpectation(() => expect(h.calls).toContain('patch:src/code.js'))
     expect(h.calls).not.toContain('getPRDiff')
-    await waitForExpectation(() => expect(h.calls).toEqual(expect.arrayContaining(secondary)))
+    // R4 #482: the review comments and repo info wait for the first file's patch, so nothing races
+    // the one call the first content needs (the PR detail read carries the head SHA the keys use).
+    await new Promise(resolve => setTimeout(resolve, 30))
+    expect(h.calls).not.toContain('getRepoInfo')
+    expect(h.calls).not.toContain('listPRCommentsPage')
     h.pending['patch:src/code.js'].resolve(okPatch())
     await waitForExpectation(() => expect(view.lastFrame()).toContain('newValue'))
+    await waitForExpectation(() => expect(h.calls).toEqual(expect.arrayContaining(secondary)))
     expect(h.calls).not.toContain('getPRDiffStats')
   })
 
@@ -114,6 +119,8 @@ describe('diff open: errors and retry (#451)', () => {
     await waitForExpectation(() => expect(h.calls).toEqual(['listPRFilesPage', 'listPRFilesPage']))
     h.pending.listPRFilesPage.resolve(LIST)
     await waitForExpectation(() => expect(view.lastFrame()).toContain('src/code.js'))
+    await waitForExpectation(() => expect(h.calls).toContain('patch:src/code.js'))
+    h.pending['patch:src/code.js'].resolve(okPatch())
     await waitForExpectation(() => expect(h.calls).toEqual(expect.arrayContaining(secondary)))
   })
 
@@ -165,6 +172,8 @@ describe('diff with a cached file list on disk (#451/#454)', () => {
     await waitForExpectation(() => expect(h.calls).toContain('listPRFilesPage'))
     expect(h.calls.filter(c => secondary.includes(c))).toEqual([])
     h.pending.listPRFilesPage.resolve(LIST)
+    await waitForExpectation(() => expect(h.calls).toContain('patch:src/code.js'))
+    h.pending['patch:src/code.js'].resolve(okPatch())
     await waitForExpectation(() => expect(h.calls).toEqual(expect.arrayContaining(secondary)))
   })
 

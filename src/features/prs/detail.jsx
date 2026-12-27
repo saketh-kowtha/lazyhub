@@ -15,11 +15,14 @@ import { usePrefetchPRDiff } from './diff/prefetch.js'
 import {
   getPR,
   getRepoInfo, getPRChecks, getBranchProtection,
-  enableAutoMerge, disableAutoMerge, mergePR, closePR,
-  markPRReady, convertPRToDraft, editPRBase,
-  reviewPR,
-  rerunCheckRun, getCheckRunAnnotations,
+  getCheckRunAnnotations,
 } from '../../executor.js'
+// Writes are declared (R3 #481): each marks the reads it changes stale and the mounted views on them
+// revalidate in the background, so no success path here refetches by hand.
+import {
+  enableAutoMergeDeclared, disableAutoMergeDeclared, mergePRDeclared, closePRDeclared,
+  markPRReadyDeclared, convertPRToDraftDeclared, editPRBaseDeclared, reviewPRDeclared, rerunCheckRunDeclared,
+} from '../../data/mutations/prs.js'
 import { OptionPicker } from '../../components/dialogs/OptionPicker.jsx'
 import { ConfirmDialog } from '../../components/dialogs/ConfirmDialog.jsx'
 import { ReviewDialog } from '../../components/dialogs/ReviewDialog.jsx'
@@ -399,9 +402,8 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
         requireText={admin ? String(pr.number) : null}
         onConfirm={() => {
           setDialog(null)
-          runWrite(`Merging #${pr.number}`, () => mergePR(repo, pr.number, strategy, msg, { allowAdmin: admin })
-            // Two-argument then: a refetch problem after a successful merge must not read as "Merge failed".
-            .then(() => { showStatus(`✓ Merged PR #${pr.number}`); refetch() }, err => showStatus(`✗ Merge failed: ${sanitize(err.message)}`, true)))
+          runWrite(`Merging #${pr.number}`, () => mergePRDeclared(repo, pr.number, strategy, msg, { allowAdmin: admin })
+            .then(() => { showStatus(`✓ Merged PR #${pr.number}`) }, err => showStatus(`✗ Merge failed: ${sanitize(err.message)}`, true)))
         }}
         onCancel={() => setDialog(null)}
       />
@@ -415,7 +417,7 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
         onConfirm={() => {
           const check = rerunCheck
           setDialog(null)
-          runWrite(`Re-running ${check.name}`, () => rerunCheckRun(repo, check.id)
+          runWrite(`Re-running ${check.name}`, () => rerunCheckRunDeclared(repo, prNumber, check.id)
             .then(() => showStatus(`↺ Re-run triggered for ${check.name}`))
             .catch(err => showStatus(`✗ Re-run failed: ${err.message}`, true)))
         }}
@@ -432,11 +434,12 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
         onConfirm={() => {
           setDialog(null)
           const request = () => disabling
-            ? disableAutoMerge(repo, prNumber)
-            : enableAutoMerge(repo, prNumber, repoInfo?.squashMergeAllowed ? 'squash' : 'merge')
+            ? disableAutoMergeDeclared(repo, prNumber)
+            : enableAutoMergeDeclared(repo, prNumber, repoInfo?.squashMergeAllowed ? 'squash' : 'merge')
+          // Success or failure, the declared write revalidates this PR (a failed toggle may have half-applied).
           runWrite(`${disabling ? 'Disabling' : 'Enabling'} auto-merge on #${pr.number}`, () => request()
-            .then(() => { showStatus(disabling ? '✓ Auto-merge disabled' : '⟳ Auto-merge enabled'); refetch() })
-            .catch(err => { showStatus(`✗ Auto-merge failed: ${sanitize(err.message)}`, true); refetch() }))
+            .then(() => { showStatus(disabling ? '✓ Auto-merge disabled' : '⟳ Auto-merge enabled') })
+            .catch(err => { showStatus(`✗ Auto-merge failed: ${sanitize(err.message)}`, true) }))
         }}
         onCancel={() => setDialog(null)}
       />
@@ -451,7 +454,7 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
         onConfirm={async () => {
           setDialog(null)
           await runWrite(`Closing #${pr.number}`, async () => {
-            try { await closePR(repo, pr.number); showStatus(`✓ Closed PR #${pr.number}`); refetch() }
+            try { await closePRDeclared(repo, pr.number); showStatus(`✓ Closed PR #${pr.number}`) }
             catch (err) { showStatus(`✗ Close failed: ${err.message}`, true) }
           })
         }}
@@ -476,10 +479,9 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
           setDialog(null)
           await runWrite(`Updating #${pr.number}`, async () => {
             try {
-              if (action === 'ready') await markPRReady(repo, pr.number)
-              else await convertPRToDraft(repo, pr.number)
+              if (action === 'ready') await markPRReadyDeclared(repo, pr.number)
+              else await convertPRToDraftDeclared(repo, pr.number)
               showStatus(action === 'ready' ? '✓ Marked ready for review' : '✓ Converted to draft')
-              refetch()
             } catch (err) { showStatus(`✗ Failed: ${err.message}`, true) }
           })
         }}
@@ -506,9 +508,8 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
               setDialog(null)
               await runWrite(`Changing base of #${pr.number}`, async () => {
                 try {
-                  await editPRBase(repo, pr.number, newBase)
+                  await editPRBaseDeclared(repo, pr.number, newBase)
                   showStatus(`✓ Base branch changed to ${newBase}`)
-                  refetch()
                 } catch (err) { showStatus(`✗ Failed: ${err.message}`, true) }
               })
             }}
@@ -531,7 +532,7 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
           setDialog(null)
           await runWrite(approving ? `Approving #${pr.number}` : `Requesting changes on #${pr.number}`, async () => {
             try {
-              await reviewPR(repo, pr.number, approving ? 'approve' : 'request-changes', body)
+              await reviewPRDeclared(repo, pr.number, approving ? 'approve' : 'request-changes', body)
               showStatus(approving ? `✓ Approved PR #${pr.number}` : `✓ Requested changes on PR #${pr.number}`)
             } catch (err) { showStatus(`✗ ${err.message}`, true) }
           })
@@ -542,15 +543,15 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
   }
 
   if (dialog === 'labels') {
-    return <LabelDialog repo={repo} pr={pr} runWrite={runWrite} onClose={() => { setDialog(null); refetch() }} onError={(err) => { setDialog(null); showStatus(`✗ Label update failed: ${sanitize(err.message)}`, true) }} />
+    return <LabelDialog repo={repo} pr={pr} runWrite={runWrite} onClose={() => setDialog(null)} onError={(err) => { setDialog(null); showStatus(`✗ Label update failed: ${sanitize(err.message)}`, true) }} />
   }
 
   if (dialog === 'assignees') {
-    return <AssigneeDialog repo={repo} pr={pr} runWrite={runWrite} onClose={() => { setDialog(null); refetch() }} onError={(err) => { setDialog(null); showStatus(`✗ Assignee update failed: ${sanitize(err.message)}`, true) }} />
+    return <AssigneeDialog repo={repo} pr={pr} runWrite={runWrite} onClose={() => setDialog(null)} onError={(err) => { setDialog(null); showStatus(`✗ Assignee update failed: ${sanitize(err.message)}`, true) }} />
   }
 
   if (dialog === 'reviewers') {
-    return <ReviewerDialog repo={repo} pr={pr} runWrite={runWrite} onClose={() => { setDialog(null); refetch() }} onError={(err) => { setDialog(null); showStatus(`✗ Reviewer update failed: ${sanitize(err.message)}`, true) }} />
+    return <ReviewerDialog repo={repo} pr={pr} runWrite={runWrite} onClose={() => setDialog(null)} onError={(err) => { setDialog(null); showStatus(`✗ Reviewer update failed: ${sanitize(err.message)}`, true) }} />
   }
 
   if (dialog === 'why-red') {

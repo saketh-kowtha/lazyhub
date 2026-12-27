@@ -7,7 +7,8 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { editTextInEditor } from '../../services/platform.js'
 import { useKeymapInput } from '../../config/keymap.js'
 import { matchesAction } from '../../config/actions.js'
-import { getRemoteBranch, compareBranches, getRepoInfo, createPR } from '../../executor.js'
+import { getRemoteBranch, compareBranches, getRepoInfo } from '../../executor.js'
+import { createPRDeclared } from '../../data/mutations/prs.js'
 import { findLocalCheckout, currentBranch as gitCurrentBranch, unpushedCommits, push, noLocalCheckoutMessage } from '../../services/git.js'
 
 const FIELDS = ['title', 'head', 'base', 'body']
@@ -172,7 +173,7 @@ export function useNewPRForm({ repo, onClose, onCreated }) {
     }
     setScreen('submitting')
     try {
-      await createPR(repo, {
+      await createPRDeclared(repo, {
         title: form.title.trim(),
         head:  form.head.trim(),
         base:  form.base.trim(),

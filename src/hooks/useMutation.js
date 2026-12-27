@@ -7,11 +7,9 @@
  *  - a success status, then `invalidates`;
  *  - a failure status that sticks until dismissed ("[any key]"), never a silent error.
  *
- * INVALIDATION SEAM (R3, #481): `invalidates` is a list. A function entry is called as
- * `entry(result, args)` (pass a query's `refetch`). Any other entry is a structured query key,
- * handed to `queryClient.invalidate(key)` when the client has one; until R3 adds that, a
- * key entry is a no-op and panes pass `refetch` functions. Nothing here reaches into
- * queryClient internals, so R3 only has to add `invalidate(key)`.
+ * INVALIDATION (R3, #481): `invalidates` is a list. A function entry is called as
+ * `entry(result, args)`. Any other entry is a structured query key prefix, handed to
+ * `queryClient.invalidate(key)`. Prefer a declared spec (below), which carries its own.
  *
  * DECLARED WRITES (V2a, #597): `useMutation(spec, { onSuccess })` takes a spec from
  * `defineMutation` (src/data/mutations). The spec's `optimistic` patch is applied before the call and

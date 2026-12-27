@@ -11,10 +11,10 @@ import { firstActionKey } from '../../config/actions.js'
 import { contextFooterHints } from '../../ui/actions.js'
 import { useGh } from '../../hooks/useGh.js'
 import { usePendingWrite } from '../../hooks/usePendingWrite.js'
+import { listPRTimelinePage, listPRThreadReplies } from '../../executor.js'
 import {
-  listPRTimelinePage, listPRThreadReplies, resolveThread, addPRComment,
-  replyToComment, editPRComment, deletePRComment,
-} from '../../executor.js'
+  resolveThreadDeclared, addPRCommentDeclared, replyToCommentDeclared, editPRCommentDeclared, deletePRCommentDeclared,
+} from '../../data/mutations/prs.js'
 import { useVirtualList } from '../../hooks/useVirtualList.js'
 import { useKeyScope } from '../../keyscope.js'
 import { FooterKeys } from '../../components/FooterKeys.jsx'
@@ -322,7 +322,7 @@ export function PRComments({ prNumber, repo, onBack, onJumpToDiff }) {
     if (type === 'reply') {
       if (!body) { done(); return }
       if (comment._conversation) {
-        runWrite('Sending comment', () => addPRComment(repo, prNumber, body)
+        runWrite('Sending comment', () => addPRCommentDeclared(repo, prNumber, body)
           .then(() => {
             flash('Comment sent'); done()
             update(d => ({ ...d, conversation: [...d.conversation, {
@@ -335,7 +335,7 @@ export function PRComments({ prNumber, repo, onBack, onJumpToDiff }) {
       }
       const rootId = comment._isRoot ? comment.id : comment._rootId
       if (!rootId) { flash('Cannot determine thread root'); done(); return }
-      runWrite('Sending reply', () => replyToComment(repo, prNumber, rootId, body)
+      runWrite('Sending reply', () => replyToCommentDeclared(repo, prNumber, rootId, body)
         .then((res) => {
           flash('Reply sent'); done()
           update(d => ({ ...d, comments: mergeById(d.comments, [{
@@ -347,14 +347,14 @@ export function PRComments({ prNumber, repo, onBack, onJumpToDiff }) {
         .catch(err => flash(`Failed: ${err.message}`)))
     } else if (type === 'edit') {
       if (!body) { done(); return }
-      runWrite('Updating comment', () => editPRComment(repo, comment.id, body)
+      runWrite('Updating comment', () => editPRCommentDeclared(repo, prNumber, comment.id, body)
         .then(() => {
           flash('Comment updated'); done()
           update(d => ({ ...d, comments: d.comments.map(c => (c.id === comment.id ? { ...c, body } : c)) }))
         })
         .catch(err => flash(`Failed: ${err.message}`)))
     } else if (type === 'delete') {
-      runWrite('Deleting comment', () => deletePRComment(repo, comment.id)
+      runWrite('Deleting comment', () => deletePRCommentDeclared(repo, prNumber, comment.id)
         .then(() => {
           flash('Comment deleted'); done()
           // Deleting a thread's first comment removes the whole thread from GitHub's view.
@@ -431,7 +431,7 @@ export function PRComments({ prNumber, repo, onBack, onJumpToDiff }) {
       // threadId is the GraphQL ReviewThread node ID (e.g. PRRT_kwDO...)
       const threadId = comment.threadId
       if (!threadId) { flash('Thread ID unavailable'); return }
-      runWrite('Resolving thread', () => resolveThread(threadId)
+      runWrite('Resolving thread', () => resolveThreadDeclared(repo, prNumber, threadId)
         .then(() => {
           flash('Thread resolved')
           update(d => ({ ...d, comments: d.comments.map(c => (c.threadId === threadId ? { ...c, threadResolved: true } : c)) }))

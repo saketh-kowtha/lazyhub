@@ -2,7 +2,7 @@
  * V2a acceptance (#597): the undeclared-write test. Every write call site in the migrated views
  * (Notifications, Actions, Branches, Issues list) must go through a declaration in src/data/mutations;
  * a view that calls a write function directly, or passes a bare function to useMutation, is an offender.
- * The issue DETAIL view (detail*.jsx, timeline-rows.jsx) and the PR views belong to V2b/V4 and are not scanned.
+ * Since V2b (R3 #481) the PR views, the issue detail and the palette are scanned too.
  */
 
 import { describe, expect, it, beforeEach } from 'vitest'
@@ -43,13 +43,28 @@ const VIEW_FILES = [
   'features/issues/list-view.jsx',
   'features/issues/list-row.jsx',
   'features/issues/dialogs.jsx',
+  // V2b / R3 #481: the PR views, the issue detail and the palette.
+  'features/prs/detail.jsx',
+  'features/prs/list.jsx',
+  'features/prs/list-dialog-view.jsx',
+  'features/prs/list-dialogs.jsx',
+  'features/prs/comments.jsx',
+  'features/prs/useNewPRForm.js',
+  'features/prs/diff/state.js',
+  'features/issues/detail.jsx',
+  'ui/actions.js',
 ]
 
 describe('undeclared writes in the migrated views', () => {
   const writes = executorWriteNames()
 
   it('finds the executor write functions it is meant to police', () => {
-    for (const known of ['markNotificationRead', 'markAllNotificationsRead', 'rerunRun', 'cancelRun', 'deleteBranch', 'closeIssue', 'createIssue', 'editIssueMembers']) {
+    for (const known of [
+      'markNotificationRead', 'markAllNotificationsRead', 'rerunRun', 'cancelRun', 'deleteBranch', 'closeIssue', 'createIssue', 'editIssueMembers',
+      'mergePR', 'closePR', 'markPRReady', 'convertPRToDraft', 'editPRBase', 'reviewPR', 'enableAutoMerge', 'disableAutoMerge',
+      'editPRMembers', 'createPR', 'addPRComment', 'addPRLineComment', 'replyToComment', 'editPRComment', 'deletePRComment',
+      'resolveThread', 'rerunCheckRun', 'addIssueComment', 'editIssueComment', 'deleteIssueComment',
+    ]) {
       expect(writes.has(known), known).toBe(true)
     }
     // reads must not be classed as writes

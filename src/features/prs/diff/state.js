@@ -9,7 +9,8 @@ import { openUrl } from '../../../services/platform.js'
 import { useStdout } from 'ink'
 import { useActionResolver, useKeymapInput } from '../../../config/keymap.js'
 import { useGh } from '../../../hooks/useGh.js'
-import { getPRDiff, listPRCommentsPage, addPRLineComment, replyToComment, editPRComment, deletePRComment, mergePR, getRepoInfo, reviewPR } from '../../../executor.js'
+import { getPRDiff, listPRCommentsPage, getRepoInfo } from '../../../executor.js'
+import { addPRLineCommentDeclared, replyToCommentDeclared, editPRCommentDeclared, deletePRCommentDeclared, mergePRDeclared, reviewPRDeclared } from '../../../data/mutations/prs.js'
 import { contextFooterHints, REVIEW_READ_ONLY_BLOCKED } from '../../../ui/actions.js'
 import { usePendingWrite } from '../../../hooks/usePendingWrite.js'
 import { getAICodeReview, AIError } from '../../../ai/index.js'
@@ -53,9 +54,10 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   const diffFiles = usePRDiffFiles({ repo, prNumber, focusIndex: focusFile })
   const { files, stats: diffStats, mode, refetch, isStale: diffStale } = diffFiles
   const error = diffFiles.error || diffFiles.refreshError
-  // Fetched this visit (not merely cached): secondary calls must not race the revalidation.
+  // Fetched this visit (not merely cached): secondary calls must not race the revalidation. They also
+  // wait for the first file's patch, so `d` shows content after one call when the list was prefetched (R4 #482).
   const hasDiff = diffFiles.hasList
-  const diffReady = hasDiff && (!diffStale || Boolean(error))
+  const diffReady = hasDiff && (!diffStale || Boolean(error)) && (diffFiles.firstContent !== false || Boolean(error))
   // Stale data on screen + failed revalidation: keep the diff, surface a banner instead of an error screen.
   const diffRefreshError = diffFiles.refreshError
   const diffError = diffFiles.error
@@ -64,7 +66,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   const prMeta = diffFiles.prMeta
   const { data: repoInfo } = useGh(getRepoInfo, [repo], { ttl: 300_000, enabled: diffReady })
   const headRefOid = /^[0-9a-f]{40}$/.test(prMeta?.headRefOid) ? prMeta.headRefOid : null
-  const { data: commentsPage, refetch: refetchComments, mutate: mutatePage } = useGh(listPRCommentsPage, [repo, prNumber], { enabled: diffReady })
+  const { data: commentsPage, mutate: mutatePage } = useGh(listPRCommentsPage, [repo, prNumber], { enabled: diffReady })
   const comments = commentsPage?.comments
   // `truncated` rides in the payload next to the list, so an edit of the list keeps it.
   const mutateComments = useCallback((fn) => mutatePage(prev => ({ truncated: false, ...prev, comments: fn(prev?.comments || []) })), [mutatePage])
@@ -328,13 +330,11 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
           const deleteId = compose.commentId
           runWrite('Deleting comment', () => {
             mutateComments(prev => (prev || []).filter(c => c.id !== deleteId))
-            return deletePRComment(repo, deleteId)
+            return deletePRCommentDeclared(repo, prNumber, deleteId)
           })
             .then(ran => { if (ran) flash('Deleted', 3000) })
-            .catch(err => {
-              refetchComments()
-              flash(`Failed: ${err.message}`, 3000)
-            })
+            // A failed declared write revalidates the comments too, undoing the optimistic removal.
+            .catch(err => flash(`Failed: ${err.message}`, 3000))
           // The confirm closes either way; an ignored run already announced "still in progress".
           setCompose(null)
         } else if (confirm === 'dialog.no') {
@@ -372,16 +372,15 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
             runWrite('Posting comment', () => {
               mutateComments(prev => [...(prev || []), optimisticComment])
               setCompose(null)
-              return addPRLineComment(repo, prNumber, {
+              return addPRLineCommentDeclared(repo, prNumber, {
                 body, path: row.filename,
                 line: row.newLine || row.oldLine,
                 side: row.type === 'del' ? 'LEFT' : 'RIGHT',
                 commitId: headRefOid,
               })
             }).then(ran => {
-              if (!ran) return
-              flash('Comment added', 3000)
-              refetchComments()
+              // The declared write revalidates the comments, replacing the optimistic one.
+              if (ran) flash('Comment added', 3000)
             }).catch(err => {
               mutateComments(prev => (prev || []).filter(c => c.id !== optimisticId))
               flash(`Failed: ${err.message}`, 3000)
@@ -391,9 +390,9 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
           if (body) {
             runWrite('Sending reply', () => {
               setCompose(null)
-              return replyToComment(repo, prNumber, compose.rootCommentId, body)
+              return replyToCommentDeclared(repo, prNumber, compose.rootCommentId, body)
             })
-              .then(ran => { if (ran) { flash('Reply sent', 3000); refetchComments() } })
+              .then(ran => { if (ran) flash('Reply sent', 3000) })
               .catch(err => flash(`Failed: ${err.message}`, 3000))
           } else {
             setCompose(null)
@@ -405,13 +404,10 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
             runWrite('Updating comment', () => {
               mutateComments(prev => (prev || []).map(c => c.id === editId ? { ...c, body } : c))
               setCompose(null)
-              return editPRComment(repo, editId, body)
+              return editPRCommentDeclared(repo, prNumber, editId, body)
             })
               .then(ran => { if (ran) flash('Comment updated', 3000) })
-              .catch(err => {
-                refetchComments()
-                flash(`Failed: ${err.message}`, 3000)
-              })
+              .catch(err => flash(`Failed: ${err.message}`, 3000))
           } else {
             setCompose(null)
           }
@@ -589,7 +585,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
       return
     }
     setAiPostStatus('posting...')
-    runWrite('Posting AI comment', () => addPRLineComment(repo, prNumber, {
+    runWrite('Posting AI comment', () => addPRLineCommentDeclared(repo, prNumber, {
       body,
       path:     suggestion.file,
       line:     suggestion.line,
@@ -599,7 +595,6 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
       .then(ran => {
         if (!ran) { setAiPostStatus(null); return }
         setAiPostStatus('posted')
-        refetch()
         setTimeout(() => setAiPostStatus(null), 2000)
       })
       .catch(err => {
@@ -623,7 +618,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     const { strategy, msg } = mergeChoice
     const admin = strategy.startsWith('admin-')
     setDialog(null)
-    runWrite(`Merging #${prNumber}`, () => mergePR(repo, prNumber, strategy, msg || undefined, admin ? { allowAdmin: true } : undefined))
+    runWrite(`Merging #${prNumber}`, () => mergePRDeclared(repo, prNumber, strategy, msg || undefined, admin ? { allowAdmin: true } : undefined))
       .then(ran => { if (ran) onBack() })
       .catch(err => {
         flash(`✗ Merge failed: ${err.message}`, 5000)
@@ -633,7 +628,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   const submitApproval = async (values) => {
     setDialog(null)
     try {
-      if (!await runWrite(`Approving PR #${prNumber}`, () => reviewPR(repo, prNumber, 'approve', values.body || ''))) return
+      if (!await runWrite(`Approving PR #${prNumber}`, () => reviewPRDeclared(repo, prNumber, 'approve', values.body || ''))) return
       flash(`✓ Approved PR #${prNumber}`, 3000)
     } catch (err) {
       flash(`✗ ${err.message}`, 5000)
@@ -643,7 +638,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   const submitChanges = async (values) => {
     setDialog(null)
     try {
-      if (!await runWrite(`Requesting changes on PR #${prNumber}`, () => reviewPR(repo, prNumber, 'request-changes', values.body || ''))) return
+      if (!await runWrite(`Requesting changes on PR #${prNumber}`, () => reviewPRDeclared(repo, prNumber, 'request-changes', values.body || ''))) return
       flash(`✓ Requested changes on PR #${prNumber}`, 3000)
     } catch (err) {
       flash(`✗ ${err.message}`, 5000)
