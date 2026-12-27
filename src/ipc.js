@@ -29,8 +29,12 @@
  * Responses → { id, type, ...result }
  * Events    → { type: "event", event, data }   (pushed to authenticated clients)
  *
+ * Methods are declared in src/ipc/registry.js (one file each under src/ipc/methods/); params are validated
+ * per schema before a handler runs, and an inbound frame is capped at 1 MiB. The contract snapshot is
+ * test/fixtures/ipc-contract.json (`npm run ipc:contract`). Failures: { id, ok:false, error:{ code, message } }.
+ *
  * Request types:
- *   ping                           → { pong: true }
+ *   ping                           → { pong, pid, version, protocol:{major,minor}, capabilities, writes, repo }
  *   state                          → current lazyhub state snapshot
  *   navigate  { view, prNumber, issueNumber }  → navigate the TUI
  *   open-file { file, line }       → open file in editor from IDE side
@@ -66,7 +70,10 @@ import { chmodSync, lstatSync, mkdirSync, readdirSync, readFileSync, unlinkSync 
 import { assertPrivateDir, prepareSocketPath, writePrivateFile } from './secure-fs.js'
 import { logger } from './utils-core.js'
 import { ERR, issueSession } from './daemon/protocol.js'
-import { attachLineReader, authorize, currentSession, deny, parseRequest, send } from './daemon/wire.js'
+import { authorize, currentSession, deny, parseRequest, send } from './daemon/wire.js'
+import { IPC_ERR, errorResponse } from './ipc/errors.js'
+import { splitFrames } from './ipc/frames.js'
+import { REGISTRY, capabilitiesOf, protocolOf, planRequest } from './ipc/registry.js'
 import {
   getPRStateForBranch as _defaultGetPRStateForBranch,
   getPRReviewCommentsPage as _defaultGetPRReviewComments,
@@ -89,12 +96,6 @@ let _allowWrites = false
 /** @type {{token:string, expiresAt:number, revoked:boolean}|null} */
 let _session = null
 let _tokenPath = null
-
-const WRITES_DISABLED = {
-  ok: false,
-  error: 'writes-disabled',
-  message: 'Set [ipc] allow_writes = true in lazyhub.toml to reply/resolve from your editor',
-}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -196,6 +197,39 @@ function sendResponse(socket, id, payload) {
   send(socket, { id, ...payload })
 }
 
+/**
+ * What a method's `run` may touch: injected, so methods stay plain data plus small functions.
+ * @param {(fn: () => void) => void} afterReply
+ */
+function methodContext(afterReply) {
+  return {
+    afterReply, // queue a side effect (a broadcast) to run once the reply is sent
+    getState: _stateGetter,
+    navigate: _navigateHandler,
+    prForBranch: _prForBranchHandler,
+    reviewComments: _reviewCommentsHandler,
+    replyThread: _replyThreadHandler,
+    resolveThread: _resolveThreadHandler,
+    broadcast,
+    version: appVersion(),
+    protocol: protocolOf(REGISTRY),
+    capabilities: capabilitiesOf(REGISTRY),
+    writesEnabled: _allowWrites,
+    root: process.cwd(),
+  }
+}
+
+let _version = null
+function appVersion() {
+  if (_version) return _version
+  try {
+    _version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
+  } catch {
+    _version = 'unknown'
+  }
+  return _version
+}
+
 function handleMessage(socket, raw) {
   const parsed = parseRequest(raw)
   // The editor socket ignores noise that is not even a JSON object; a wrong version is answered.
@@ -207,119 +241,22 @@ function handleMessage(socket, raw) {
   const denied = authorize(_session, msg.auth)
   if (denied) return deny(socket, id, denied, 'request denied')
   _clients.add(socket) // only authenticated connections receive pushed events
-  const { type } = msg
 
-  switch (type) {
-    case 'ping':
-      sendResponse(socket, id, { pong: true, pid: process.pid })
-      break
-
-    case 'state':
-      sendResponse(socket, id, { state: _stateGetter() })
-      break
-
-    case 'navigate':
-      if (_navigateHandler) {
-        try { _navigateHandler(msg) } catch { /* ignore */ }
-      }
-      sendResponse(socket, id, { ok: true })
-      break
-
-    case 'open-file': {
-      // IDE asking lazyhub to highlight a file in the diff view
-      if (_navigateHandler) {
-        try { _navigateHandler({ type: 'highlight-file', file: msg.file, line: msg.line }) } catch { /* ignore */ }
-      }
-      sendResponse(socket, id, { ok: true })
-      break
-    }
-
-    case 'pr-for-branch': {
-      // nvim statusline / smart :LazyHubPR — look up PR for a branch
-      const branch = msg.branch
-      if (!branch) {
-        sendResponse(socket, id, { prNumber: null })
-        break
-      }
-      // Async handler — respond when the executor call resolves
-      ;(_prForBranchHandler(branch, msg.repo || null))
-        .then(result => sendResponse(socket, id, result))
-        .catch(() => sendResponse(socket, id, { prNumber: null }))
-      break
-    }
-
-    case 'review-comments': {
-      const prNumber = msg.prNumber
-      if (!prNumber) {
-        sendResponse(socket, id, { comments: [] })
-        break
-      }
-      // Use the current state to find the repo if not provided
-      const state = _stateGetter()
-      const repo = msg.repo || state.repo || null
-      ;(_reviewCommentsHandler(repo, prNumber))
-        // A handler returns a plain array or { comments, truncated }; tell the editor when the list is incomplete.
-        .then(res => sendResponse(socket, id, { comments: (Array.isArray(res) ? res : res?.comments) || [], truncated: !!(res && !Array.isArray(res) && res.truncated) }))
-        .catch(err => sendResponse(socket, id, { comments: [], error: err?.message || 'fetch failed' }))
-      break
-    }
-
-    case 'reply-thread': {
-      if (!_allowWrites) { sendResponse(socket, id, WRITES_DISABLED); break }
-      const { threadId, body } = msg
-      if (!threadId || !body) {
-        sendResponse(socket, id, { error: 'threadId and body are required' })
-        break
-      }
-      ;(_replyThreadHandler(threadId, body))
-        .then(result => {
-          sendResponse(socket, id, result)
-          // Broadcast so other connected clients (e.g. other nvim windows) see the new comment
-          const state = _stateGetter()
-          broadcast('review-comment-added', {
-            prNumber: state.prNumber || null,
-            comment: { threadId, body, commentId: result.commentId },
-          })
-        })
-        .catch(err => sendResponse(socket, id, { error: err?.message || 'reply failed' }))
-      break
-    }
-
-    case 'resolve-thread': {
-      if (!_allowWrites) { sendResponse(socket, id, WRITES_DISABLED); break }
-      const { threadId: resolveThreadId, prNumber: resolvePrNumber } = msg
-      if (!resolveThreadId) {
-        sendResponse(socket, id, { error: 'threadId is required' })
-        break
-      }
-      ;(_resolveThreadHandler(resolveThreadId))
-        .then(result => {
-          sendResponse(socket, id, result)
-          // Broadcast so other connected clients see the resolution
-          const state = _stateGetter()
-          broadcast('review-thread-resolved', {
-            prNumber: resolvePrNumber || state.prNumber || null,
-            threadId: resolveThreadId,
-          })
-        })
-        .catch(err => sendResponse(socket, id, { error: err?.message || 'resolve failed' }))
-      break
-    }
-
-    case 'subscribe':
-    case 'watch': {
-      sendResponse(socket, id, { ok: true, subscribed: msg.event || 'pr-state-changed' })
-      break
-    }
-
-    case 'invalidate': {
-      broadcast('cache-invalidated', { repo: msg.repo || null })
-      sendResponse(socket, id, { ok: true })
-      break
-    }
-
-    default:
-      sendResponse(socket, id, { error: `unknown type: ${type}` })
+  // Everything past authentication goes through the registry: validate, gate writes, then run.
+  const plan = planRequest(REGISTRY, msg, { writesEnabled: _allowWrites })
+  if (plan.reply) return send(socket, plan.reply)
+  const after = []
+  const done = (payload) => {
+    sendResponse(socket, id, payload)
+    for (const fn of after) fn()
+  }
+  const failed = () => send(socket, errorResponse(id, IPC_ERR.INTERNAL, 'internal error'))
+  try {
+    const out = plan.method.run(plan.params, methodContext(fn => after.push(fn)))
+    if (out && typeof out.then === 'function') out.then(done, failed)
+    else done(out)
+  } catch {
+    failed()
   }
 }
 
@@ -381,7 +318,17 @@ export function startIPC({ getState, onNavigate, onPRForBranch, onReviewComments
   }
 
   _server = createServer((socket) => {
-    attachLineReader(socket, line => handleMessage(socket, line))
+    let buffer = ''
+    socket.on('data', chunk => {
+      const framed = splitFrames(buffer, chunk.toString())
+      if (framed.tooLarge) {
+        deny(socket, null, ERR.TOO_LARGE, 'message too large')
+        socket.destroy()
+        return
+      }
+      buffer = framed.buffer
+      for (const line of framed.lines) handleMessage(socket, line)
+    })
 
     socket.on('close', () => _clients.delete(socket))
     socket.on('error', () => _clients.delete(socket))
