@@ -587,7 +587,7 @@ const defaultItems = page => (Array.isArray(page) ? page : Array.isArray(page?.i
  * The later pages are kept by cursor under `['infinite', ...key]`: `fetchNextPage()` appends the
  * next page and never refetches an earlier one; `refetch()` (and an invalidation) refreshes
  * page 1 only and leaves the later pages in place; `reset()` drops the later pages and refetches
- * page 1 (a user's explicit "start over"). Each later page is fetched under its own in-flight key,
+ * page 1 (a user's explicit "start over"; `truncate()` drops the later pages alone). Each later page is fetched under its own in-flight key,
  * so concurrent identical requests share one promise.
  *
  * `fetchPage({ cursor, signal })` returns one page (`cursor` is null for page 1);
@@ -693,12 +693,17 @@ export function useNextPages(key, first, fetchPage, { getNextCursor, getItems = 
   }, [client, commit, patch, gate])
 
   const { refetch: refetchFirst } = first
-  const reset = useCallback(() => {
+  // Drop the later pages (and any in flight) without refetching page 1: page 1 changed under them,
+  // so they could leave gaps or repeats; the next `fetchNextPage` pages on from the new page 1.
+  const truncate = useCallback(() => {
     gate.token++
     gate.more = false
     commit(EMPTY_PAGES, { pageError: null, loadingMore: false })
+  }, [commit, gate])
+  const reset = useCallback(() => {
+    truncate()
     refetchFirst()
-  }, [commit, refetchFirst, gate])
+  }, [truncate, refetchFirst])
 
   // Mounted lists are watched, so the sweep never drops their later pages while on screen.
   useEffect(() => client.watch(keyStr, () => {}), [client, keyStr])
@@ -730,7 +735,7 @@ export function useNextPages(key, first, fetchPage, { getNextCursor, getItems = 
     loading: firstLoading, isLoading: firstLoading, isFetching: Boolean(first.isFetching), loadingMore,
     error, firstError: first.error ?? null, pageError, isStale: Boolean(first.isStale), isPlaceholderData: Boolean(first.isPlaceholderData),
     mode: first.mode, skeletonDue: first.skeletonDue,
-    fetchNextPage, refetch: refetchFirst, reset,
+    fetchNextPage, refetch: refetchFirst, reset, truncate,
   }
 }
 
