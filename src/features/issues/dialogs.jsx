@@ -7,33 +7,15 @@
 
 import React, { useState, useRef } from 'react'
 import { Box, Text } from 'ink'
-import { useInput } from '../../hooks/useSafeInput.js'
 import { useGh } from '../../hooks/useGh.js'
-import { classifyGhFailure, listLabels, listCollaborators, collaboratorsTruncated, COLLAB_MAX_ROWS } from '../../executor.js'
+import { listLabels, listCollaborators, collaboratorsTruncated, COLLAB_MAX_ROWS } from '../../executor.js'
 import { editIssueMembersDeclared } from '../../data/mutations/issues.js'
 import { MultiSelect } from '../../components/dialogs/MultiSelect.jsx'
-import { FailureNotice } from '../../components/FailureNotice.jsx'
-import { useKeyScope } from '../../keyscope.js'
-import { hintLine, matchesAction } from '../../config/actions.js'
+import { PickerStatus, MutedLine, pickerShell } from '../../components/dialogs/PickerBoundary.jsx'
 import { useTheme } from '../../theme.js'
 import { sanitize } from '../../utils.js'
 
-// Shell shown while options load, fail or save: Esc always closes, r retries.
-function PickerStatus({ children, title = '', onCancel, onRetry = undefined, padding = 0 }) {
-  const { t } = useTheme()
-  useKeyScope('dialog')
-  useInput((input, key) => {
-    if (matchesAction('dialog.cancel', input, key)) { onCancel(); return }
-    if (onRetry && matchesAction('list.refresh', input, key)) onRetry()
-  })
-  return (
-    <Box flexDirection="column" paddingX={padding}>
-      {title ? <Text color={t.ui.selected} bold>{title}</Text> : null}
-      {children}
-      <Text color={t.ui.dim}>{`${onRetry ? `${hintLine([['list.refresh', 'retry']])}  ` : ''}${hintLine([['dialog.cancel', 'close']])}`}</Text>
-    </Box>
-  )
-}
+// Loading, failure and saving shells come from PickerBoundary (#443, #444): Esc always closes, r retries.
 
 function IssueSelectionDialog({ repo, issue, current: currentNow, getOptions, field, kind, loadingText, title = '', onClose, onError, loadingPadding = 0 }) {
   const { t } = useTheme()
@@ -44,19 +26,14 @@ function IssueSelectionDialog({ repo, issue, current: currentNow, getOptions, fi
   // Esc while saving closes at once; the late completion must not close whatever opened next.
   const dismissed = useRef(false)
   const dismiss = () => { dismissed.current = true; onClose() }
-  const { data: options, loading, error, refetch } = useGh(getOptions, [repo])
-  const hasOptions = Array.isArray(options) && options.length > 0
+  const query = useGh(getOptions, [repo])
+  const options = query.data
 
   if (saving) {
-    return <PickerStatus title={title} onCancel={dismiss} padding={loadingPadding}><Text color={t.ui.muted}>Updating #{issue.number}...</Text></PickerStatus>
+    return <PickerStatus title={title} onCancel={dismiss} padding={loadingPadding}><MutedLine text={`Updating #${issue.number}...`} /></PickerStatus>
   }
-  if (loading && !hasOptions) {
-    return <PickerStatus title={title} onCancel={onClose} padding={loadingPadding}><Text color={t.ui.muted}>{loadingText}</Text></PickerStatus>
-  }
-  if (error && !hasOptions) {
-    return <PickerStatus title={title} onCancel={onClose} onRetry={refetch} padding={loadingPadding}><FailureNotice failure={classifyGhFailure(error)} />
-      <Text color={t.ui.dim}>{`  ${sanitize(String(error?.message || '').split('\n').find(line => line.trim()) || '').slice(0, 100)}`}</Text></PickerStatus>
-  }
+  const shell = pickerShell(query, { title, loadingText, onCancel: onClose, padding: loadingPadding })
+  if (shell) return shell
 
   const selected = new Set(current)
   const items = (options || []).map(option => ({
