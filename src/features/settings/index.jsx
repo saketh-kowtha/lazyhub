@@ -116,7 +116,7 @@ export function SettingsPane({ onBack }) {
       })
       return
     }
-    if (key.return) {
+    if (matchesAction('dialog.confirm', input, key)) {
       const id = OPTIONS[activeCursor].id
       // Toggles are applied directly from the key handler instead of via a
       // "dialog" re-entry; that avoided calling setState during render.

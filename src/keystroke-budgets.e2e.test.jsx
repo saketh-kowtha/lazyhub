@@ -220,6 +220,18 @@ const TASKS = [
     done: () => expect(execaSpy).toHaveBeenCalledWith(expect.any(String), expect.any(Array), expect.objectContaining({ input: 'https://example.test/pr/412\nhttps://example.test/pr/413' })),
   },
   {
+    // keymap-canonical.md task 10 in the PR list: `/` runs a GitHub search for the text (#508) and
+    // the found PR is the selected row. The queue's own find is measured in features/queue/view.test.jsx.
+    name: 'find a PR by text (/, text, Enter; was not measured)',
+    rows: [PR_GREEN, { ...PR_GREEN, number: 413, title: 'Second fixture', url: 'https://example.test/pr/413' }],
+    budget: 2,
+    steps: [key('/'), text('second'), ENTER],
+    done: (view) => {
+      expect(view.lastFrame()).toContain('Second fixture')
+      expect(view.lastFrame()).not.toContain('Retry in webhook sender')
+    },
+  },
+  {
     name: 'open the PR in the browser',
     budget: 1,
     steps: [key('o')],
@@ -236,9 +248,14 @@ describe('keystroke budgets', () => {
     executor.getPRRow.mockResolvedValue({ ...PR })
     executor.getPRFilePatch.mockImplementation(fakeFilePatch(DIFF))
     executor.addPRComment.mockResolvedValue(undefined)
-    useGh.mockImplementation((fn) => {
+    useGh.mockImplementation((fn, deps) => {
       const pr = currentPR
-      if (fn === executor.listPRsPage) { const items = currentRows || [pr]; return ghResult({ items, hasNextPage: false, endCursor: null, totalCount: items.length }) }
+      if (fn === executor.listPRsPage) {
+        // A `/` search (#508) answers with the rows whose title holds the text, as GitHub would.
+        const search = deps?.[1]?.search
+        const items = (currentRows || [pr]).filter(row => !search || row.title.toLowerCase().includes(String(search).toLowerCase()))
+        return ghResult({ items, hasNextPage: false, endCursor: null, totalCount: items.length })
+      }
       if (fn === executor.getPR) return ghResult(pr)
       if (fn === executor.getRepoInfo) return ghResult({ squashMergeAllowed: true, viewerPermission: 'WRITE' })
       if (fn === executor.getPRChecks) return ghResult(pr.statusCheckRollup)
@@ -250,6 +267,7 @@ describe('keystroke budgets', () => {
       if (fn === executor.listRuns) return ghResult([RUN])
       return ghResult(null)
     })
+    executor.validatePRSearch.mockImplementation(text => String(text || '').trim())
     executor.reviewPR.mockResolvedValue(undefined)
     executor.mergePR.mockResolvedValue(undefined)
     executor.resolveThread.mockResolvedValue(undefined)

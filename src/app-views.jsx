@@ -3,7 +3,7 @@
 import React, { memo, useEffect, useRef } from 'react'
 import { Box, Text } from 'ink'
 import { APP_CONFIG as _config, DIALOG_KEYS, PANES, PANE_ICONS, PANE_LABELS } from './app-keys.js'
-import { hintLine } from './config/actions.js'
+import { effectiveHintKey, hintItems, hintLine } from './config/actions.js'
 import { TooSmall } from './components/TooSmall.jsx'
 import { TabStrip } from './components/TabStrip.jsx'
 import { Shell, LeaderHint } from './shell/Shell.jsx'
@@ -143,7 +143,7 @@ function buildOverlay(ctx) {
       <Shell {...frame} overflow="hidden" bodyProps={{ overflow: 'hidden' }}
         sidebar={sidebarFor((p) => { setPane(p); setShowAI(false); setSelectedItem(null); setView('list') })}
         status={statusFor()}
-        footer={[{ key: 'Esc', label: 'close AI' }, { key: 'j/k', label: 'scroll' }, { key: 'Enter', label: 'send' }]}>
+        footer={hintItems([['dialog.cancel', 'close AI'], ['dialog.filter-down', 'scroll'], ['dialog.confirm', 'send']], _config.toml)}>
         <ErrorBoundary>
           <AIAssistant
             repo={repo}
@@ -177,7 +177,7 @@ function buildOverlay(ctx) {
     return { id: 'overlay:palette', element: (
       <Shell {...frame} overflow="hidden" bodyProps={{ overflow: 'hidden', justifyContent: 'center', alignItems: 'flex-start', paddingY: 2 }}
         status={statusFor({ scopeIndicator: null, mode: 'COMMAND' })}
-        footer={[{ key: '↑↓', label: 'nav' }, { key: 'Tab', label: 'complete' }, { key: 'Enter', label: 'run' }, { key: 'Esc', label: 'cancel' }]}>
+        footer={hintItems([['palette.up', 'up'], ['palette.down', 'down'], ['palette.complete', 'complete'], ['dialog.confirm', 'run'], 'dialog.cancel'], _config.toml)}>
         <Box width={Math.min(columns - 4, 80)}>
           <CommandPalette
             context={{ pane, view, selectedItem, repo: itemRepo, localGit: !itemIsForeign, themeName: _config.theme, onSwitchRepo: () => setShowRepoPicker(true) }}
@@ -200,7 +200,7 @@ function buildOverlay(ctx) {
       <Shell {...frame} overflow="hidden" bodyProps={{ overflow: 'hidden' }}
         sidebar={sidebarFor((p) => { setPane(p); setShowHelp(false); setSelectedItem(null); setView('list') })}
         status={statusFor()}
-        footer={[{ key: '? / Esc / Enter', label: 'close help' }]}>
+        footer={[{ id: 'app.help', key: ['app.help', 'dialog.cancel', 'dialog.confirm'].map(id => effectiveHintKey(id, _config.toml)).filter(Boolean).join(' / '), label: 'close help' }]}>
         <Box flexDirection="column" flexGrow={1} overflow="hidden" justifyContent="center" alignItems="center">
           <HelpOverlay pane={view === 'detail' && selectedItem?._kind ? selectedItem._kind : pane} view={view} actionCtx={view === 'diff' && readOnlyDiff(selectedItem) ? { ...paneState.actionCtx, readOnly: true } : paneState.actionCtx} onClose={() => setShowHelp(false)}
             availableWidth={columns - (showSidebar ? sidebarWidth : 0)} availableHeight={rows - (compactFooter ? 1 : 3)} />
@@ -253,13 +253,7 @@ function buildBaseLayer(ctx, onPaneState) {
     return (
       <Shell {...frame} bodyProps={{ overflow: 'hidden' }}
         status={statusFor({ repo: itemRepo, count: undefined })}
-        footer={[
-          { key: 'j/k', label: 'navigate' },
-          { key: 'e/Enter', label: 'open editor' },
-          { key: 'Space', label: 'stage/unstage' },
-          { key: 'c', label: 'commit + push' },
-          { key: 'Esc', label: 'back' },
-        ]}>
+        footer={hintItems([['cursor.down', 'navigate'], ['conflict.edit', 'open editor'], ['conflict.stage', 'stage/unstage'], ['conflict.commit', 'commit + push'], ['app.back', 'back']], _config.toml)}>
         <ErrorBoundary>
           <ConflictView pr={selectedItem} repo={itemRepo} onBack={goBack} onResolved={() => setView('detail')} />
         </ErrorBoundary>
@@ -289,13 +283,7 @@ function buildBaseLayer(ctx, onPaneState) {
     return (
       <Shell {...frame} bodyProps={{ flexDirection: 'column', overflow: 'hidden' }}
         status={statusFor({ repo: itemRepo, count: undefined })}
-        footer={[
-          { key: 'n/p', label: 'step' },
-          { key: 'j/k', label: 'file' },
-          { key: 'Enter', label: 'open diff' },
-          { key: 'Space', label: 'expand' },
-          { key: 'Esc', label: 'back' },
-        ]}>
+        footer={hintItems([['story.next', 'next step'], ['story.prev', 'prev step'], ['cursor.down', 'file'], ['story.open', 'open diff'], ['story.toggle', 'expand'], ['app.back', 'back']], _config.toml)}>
         <ErrorBoundary>
           <StoryView prNumber={selectedItem.number} repo={itemRepo} onBack={goBack}
             onOpenFile={openStoryFile} initial={storyNav?.pos} />
@@ -338,13 +326,7 @@ function buildBaseLayer(ctx, onPaneState) {
     return (
       <Shell {...frame} sidebar={sidebarFor(toList)}
         status={statusFor({ pane: 'logs', count: undefined })}
-        footer={[
-          { key: 'j/k', label: 'navigate' },
-          { key: 'Enter', label: 'detail' },
-          { key: 'f', label: 'level' },
-          { key: '/', label: 'search' },
-          { key: 'Esc', label: 'back' }
-        ]}>
+        footer={hintItems([['cursor.down', 'navigate'], ['dialog.confirm', 'detail'], 'logs.level', 'list.search', ['app.back', 'back']], _config.toml)}>
         <ErrorBoundary>
           <LogPane onBack={() => setView('list')} />
         </ErrorBoundary>
@@ -369,12 +351,7 @@ function buildBaseLayer(ctx, onPaneState) {
     return (
       <Shell {...frame} sidebar={sidebarFor(toList)}
         status={statusFor({ pane: 'settings', count: undefined })}
-        footer={[
-          { key: 'j/k', label: 'navigate' },
-          { key: 'Enter', label: 'select' },
-          { key: '?', label: 'help' },
-          { key: 'Esc', label: 'back' }
-        ]}>
+        footer={hintItems([['cursor.down', 'navigate'], ['dialog.confirm', 'select'], 'app.help', ['app.back', 'back']], _config.toml)}>
         <ErrorBoundary>
           <SettingsPane onBack={() => setView('list')} />
         </ErrorBoundary>

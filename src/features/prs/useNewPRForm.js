@@ -228,8 +228,8 @@ export function useNewPRForm({ repo, onClose, onCreated }) {
       }
     }
 
-    if (key.tab && key.shift) { goPrev(); return }
-    if (key.tab)               { goNext(); return }
+    if (matchesAction('dialog.prev-field', input, key)) { goPrev(); return }
+    if (matchesAction('dialog.next-field', input, key)) { goNext(); return }
 
     // Ctrl+Enter OR Ctrl+G — Ctrl+Enter is indistinguishable from Enter on macOS terminals
     if ((key.return && key.ctrl) || matchesAction('dialog.submit', input, key)) { doSubmit(); return }

@@ -69,7 +69,7 @@ exports[`major screen golden snapshots > covers all 80-column major screens > 80
             │   Go to Actions                    g a       Switch to the Actions pane  │
             │   Go to Branches                   g b       Switch to the Branches pane │
             │   Go to Issue #…                         Jump to a specific issue by nu… │
-            │ [↑↓/Ctrl+np] nav  [Tab] fill  [Enter] run  [Esc] cancel                  │
+            │ [↑ / Ctrl+P] up  [↓ / Ctrl+N] down  [Tab] fill  [Enter] run  [Esc] close │
             ╰──────────────────────────────────────────────────────────────────────────╯
 
 
@@ -78,7 +78,7 @@ exports[`major screen golden snapshots > covers all 80-column major screens > 80
 
  ⎇  Pull Requests  ·  owner/repo                                                 COMMAND ⟳ just now
 ────────────────────────────────────────────────────────────────────────────────────────────────────
- ↑↓ nav │ Tab complete │ Enter run │ Esc cancel"
+ ↑ / Ctrl+P up │ ↓ / Ctrl+N down │ Tab complete │ Enter run │ Esc cancel"
 `;
 
 exports[`major screen golden snapshots > covers all 80-column major screens > 80x24 diff view 1`] = `

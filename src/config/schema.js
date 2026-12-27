@@ -199,6 +199,7 @@ export const DEFAULT_CONFIG = {
     'dialog.editor':         { keys: ['Ctrl+E'], hint: 'Ctrl+E', label: 'editor', description: 'Open the current field in $EDITOR', scope: 'dialog', group: 'dialog' },
     'dialog.type':           { keys: ['type'], hint: 'type', label: 'filter', description: 'Type to filter in real time', scope: 'dialog', group: 'dialog' },
     'dialog.next-field':     { keys: ['Tab'], hint: 'Tab', label: 'next field', description: 'Move to the next form field', scope: 'dialog', group: 'dialog' },
+    'dialog.prev-field':     { keys: ['Shift+Tab'], hint: 'Shift+Tab', label: 'previous field', description: 'Move to the previous form field', scope: 'dialog', group: 'dialog' },
     'dialog.yes':            { keys: ['y'], hint: 'y', label: 'confirm', description: 'Confirm a prompt', scope: 'dialog', group: 'dialog' },
     'dialog.no':             { keys: ['n', 'Esc'], hint: 'n / Esc', label: 'cancel', description: 'Cancel a prompt', scope: 'dialog', group: 'dialog' },
     'dialog.filter-up':      { keys: ['Up', 'Ctrl+K'], hint: '↑ / Ctrl+K', label: 'navigate', description: 'Move up while typing in a filter dialog', scope: 'dialog', group: 'nav' },
@@ -334,6 +335,9 @@ export const DEFAULT_CONFIG = {
     'assistant.scroll-end': { keys: ['PageDown', 'Ctrl+Shift+G'], hint: 'PageDown', label: 'scroll to end', description: 'Scroll the assistant transcript to the end', scope: 'ai', group: 'nav' },
     'onboarding.quit': { keys: ['q'], hint: 'q', label: 'quit', description: 'Leave first-run setup without writing anything', scope: 'onboarding', group: 'global' },
     'onboarding.retry': { keys: ['r'], hint: 'r', label: 'retry', description: 'Retry loading your repositories', scope: 'onboarding', group: 'action' },
+    'palette.up': { keys: ['Up', 'Ctrl+P'], hint: '↑ / Ctrl+P', label: 'previous', description: 'Move up in the command palette', scope: 'palette', group: 'nav' },
+    'palette.down': { keys: ['Down', 'Ctrl+N'], hint: '↓ / Ctrl+N', label: 'next', description: 'Move down in the command palette', scope: 'palette', group: 'nav' },
+    'palette.complete': { keys: ['Tab'], hint: 'Tab', label: 'fill', description: 'Fill the query with the highlighted action', scope: 'palette', group: 'action' },
   },
   agent: {
     auto_spawn_daemon: true,

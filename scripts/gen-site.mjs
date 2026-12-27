@@ -41,6 +41,7 @@ export const SECTIONS = [
   { scope: 'notification-list', id: 'notifications', title: 'Notifications', blurb: '' },
   { scope: 'leader', id: 'leader', title: 'Leader (Space)', blurb: 'Press Space, then one of these.' },
   { scope: 'dialog', id: 'dialogs', title: 'Dialogs and pickers', blurb: '' },
+  { scope: 'palette', id: 'palette', title: 'Command palette', blurb: 'Opened with : or Space Space. Enter runs the highlighted action, Esc closes.' },
   { scope: 'settings', id: 'settings', title: 'Settings', blurb: 'Opened with a comma. Movement and Esc use the shared list and back keys.' },
   { scope: 'conflict', id: 'conflict', title: 'Resolve conflicts', blurb: 'Opened with C from a conflicting pull request.' },
   { scope: 'new-pr', id: 'new-pr', title: 'New pull request', blurb: 'Push prompts shown before the form.' },

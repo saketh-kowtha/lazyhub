@@ -19,6 +19,7 @@ import { useInput } from '../hooks/useSafeInput.js'
 import { useTheme }   from '../theme.js'
 import { useKeyScope } from '../keyscope.js'
 import { sanitizeRaw } from '../utils.js'
+import { hintLine, matchesAction } from '../config/actions.js'
 import { buildActions, confirmationFor, filterActions, recordActionUse, resolveContext } from '../ui/actions.js'
 import { ConfirmDialog } from './dialogs/ConfirmDialog.jsx'
 
@@ -89,18 +90,18 @@ export function CommandPalette({ context, onClose, onNavigate, onTheme, onQuit, 
   }
 
   useInput((raw, key) => {
-    if (key.escape) { onClose(); return }
+    if (matchesAction('dialog.cancel', raw, key)) { onClose(); return }
 
-    if (key.upArrow || (key.ctrl && raw === 'p')) {
+    if (matchesAction('palette.up', raw, key)) {
       setCursor(c => Math.max(0, c - 1))
       return
     }
-    if (key.downArrow || (key.ctrl && raw === 'n')) {
+    if (matchesAction('palette.down', raw, key)) {
       setCursor(c => Math.min(filtered.length - 1, c + 1))
       return
     }
 
-    if (key.tab) {
+    if (matchesAction('palette.complete', raw, key)) {
       // Autocomplete: fill query with selected action label
       if (filtered[clampedCursor]) {
         setQuery(filtered[clampedCursor].label + ' ')
@@ -109,7 +110,7 @@ export function CommandPalette({ context, onClose, onNavigate, onTheme, onQuit, 
       return
     }
 
-    if (key.return) {
+    if (matchesAction('dialog.confirm', raw, key)) {
       // Number shorthand — fast path
       if (handleNumberShorthand(query.trim())) return
 
@@ -205,7 +206,7 @@ export function CommandPalette({ context, onClose, onNavigate, onTheme, onQuit, 
 
       {/* ── Footer hint ── */}
       <Box marginTop={0} paddingTop={0}>
-        <Text color={t.ui.dim}>[↑↓/Ctrl+np] nav  [Tab] fill  [Enter] run  [Esc] cancel</Text>
+        <Text color={t.ui.dim} wrap="truncate">{hintLine([['palette.up', 'up'], ['palette.down', 'down'], 'palette.complete', ['dialog.confirm', 'run'], ['dialog.cancel', 'close']])}</Text>
       </Box>
     </Box>
   )

@@ -125,6 +125,8 @@ const UNSUPPORTED = {
   'tab-list': new Set(['list.search']),
   'pr-comments': new Set(['list.search']),
   'issue-detail': new Set(['list.search']),
+  // The review story has no find (#485: the generated owner table caught help offering `/` there).
+  'pr-story': new Set(['list.search']),
 }
 
 /**

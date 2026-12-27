@@ -414,6 +414,14 @@ description = "Move to the next form field"
 scope = "dialog"
 group = "dialog"
 
+[actions."dialog.prev-field"]
+keys = ["Shift+Tab"]
+hint = "Shift+Tab"
+label = "previous field"
+description = "Move to the previous form field"
+scope = "dialog"
+group = "dialog"
+
 [actions."dialog.yes"]
 keys = ["y"]
 hint = "y"
@@ -1493,6 +1501,31 @@ hint = "r"
 label = "retry"
 description = "Retry loading your repositories"
 scope = "onboarding"
+group = "action"
+
+# Command palette (`:`): Enter runs (dialog.confirm), Esc closes (dialog.cancel).
+[actions."palette.up"]
+keys = ["Up", "Ctrl+P"]
+hint = "↑ / Ctrl+P"
+label = "previous"
+description = "Move up in the command palette"
+scope = "palette"
+group = "nav"
+
+[actions."palette.down"]
+keys = ["Down", "Ctrl+N"]
+hint = "↓ / Ctrl+N"
+label = "next"
+description = "Move down in the command palette"
+scope = "palette"
+group = "nav"
+
+[actions."palette.complete"]
+keys = ["Tab"]
+hint = "Tab"
+label = "fill"
+description = "Fill the query with the highlighted action"
+scope = "palette"
 group = "action"
 
 # ── Agent settings (ARCHITECT_DECISIONS §3–7) ───────────────────────────
