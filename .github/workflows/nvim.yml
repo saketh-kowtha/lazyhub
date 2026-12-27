@@ -88,13 +88,14 @@ jobs:
         env:
           TAG: ${{ matrix.tag }}
           SHA256: ${{ matrix.sha256 }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
           base="https://github.com/neovim/neovim/releases/download/$TAG"
           curl -fsSL -o nvim.tar.gz "$base/nvim-linux-x86_64.tar.gz"
           if [ -z "$SHA256" ]; then
-            SHA256="$(curl -fsSL "https://api.github.com/repos/neovim/neovim/releases/tags/$TAG" \
+            SHA256="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/neovim/neovim/releases/tags/$TAG" \
               | jq -r '.assets[] | select(.name == "nvim-linux-x86_64.tar.gz") | .digest' | sed 's/^sha256://')"
           fi
           echo "$SHA256  nvim.tar.gz" | sha256sum -c -
