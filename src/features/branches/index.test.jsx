@@ -158,3 +158,34 @@ it('logs and says so when the open-PR walk hit its ceiling, so markers may be in
   await waitForExpectation(() => expect(warn).toHaveBeenCalledWith(expect.stringContaining('may be incomplete')))
   warn.mockRestore()
 })
+
+// R9 (#487): no `if (dialog) return`. The new-branch box owns the keys: typed letters stay text, the
+// list and refresh never see them, Esc closes the box (dialog.cancel), and the footer comes from the registry.
+it('the new-branch box owns the keys and Esc closes it', async () => {
+  const onPaneState = vi.fn()
+  const view = renderWithProviders(<BranchList repo="o/r" listHeight={10} onPaneState={onPaneState} />)
+  await waitForInputReady(view)
+  await waitForExpectation(() => expect(view.lastFrame()).toMatch(/► main/))
+  view.stdin.write('n')
+  await waitForExpectation(() => expect(view.lastFrame()).toContain('Create new branch'))
+  expect(view.lastFrame()).toContain('[Enter] create  [Esc] cancel')
+  expect(onPaneState).toHaveBeenCalledWith({ dialogHint: 'new-branch' })
+  await waitForInputReady(view)
+  view.stdin.write('j')
+  await waitForExpectation(() => expect(view.lastFrame()).toContain('j'))
+  await waitForInputReady(view)
+  view.stdin.write('r')
+  await waitForExpectation(() => expect(view.lastFrame()).toContain('jr'))
+  expect(refetch).not.toHaveBeenCalled()
+  view.stdin.write('\u001b')
+  await waitForExpectation(() => expect(view.lastFrame()).not.toContain('Create new branch'))
+  expect(onPaneState).toHaveBeenLastCalledWith({ dialogHint: null })
+  // The list is where it was (main selected) and keys reach it again.
+  await waitForInputReady(view)
+  view.stdin.write('j')
+  await waitForExpectation(() => expect(view.lastFrame()).toMatch(/▎ dev/))
+  // Reopened, the box starts empty.
+  view.stdin.write('n')
+  await waitForExpectation(() => expect(view.lastFrame()).toContain('Create new branch'))
+  expect(view.lastFrame()).not.toContain('jr')
+})
