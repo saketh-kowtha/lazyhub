@@ -1,0 +1,254 @@
+{
+  "protocol": {
+    "major": 1,
+    "minor": 0
+  },
+  "frame": {
+    "v": 1,
+    "maxBytes": 1048576
+  },
+  "errorCodes": [
+    "unknown_method",
+    "bad_params",
+    "unauthorized",
+    "writes_disabled",
+    "not_found",
+    "rate_limited",
+    "upstream",
+    "internal"
+  ],
+  "methods": [
+    {
+      "name": "invalidate",
+      "since": 0,
+      "write": false,
+      "params": {
+        "repo": {
+          "type": "string",
+          "required": false,
+          "min": 0,
+          "max": 200
+        }
+      },
+      "limits": {},
+      "response": [
+        "ok"
+      ]
+    },
+    {
+      "name": "navigate",
+      "since": 0,
+      "write": false,
+      "params": {
+        "view": {
+          "type": "string",
+          "required": false,
+          "min": 0,
+          "max": 64
+        },
+        "prNumber": {
+          "type": "int",
+          "required": false,
+          "min": 1,
+          "max": 2147483648
+        },
+        "issueNumber": {
+          "type": "int",
+          "required": false,
+          "min": 1,
+          "max": 2147483648
+        }
+      },
+      "limits": {},
+      "response": [
+        "ok"
+      ]
+    },
+    {
+      "name": "open-file",
+      "since": 0,
+      "write": false,
+      "params": {
+        "file": {
+          "type": "string",
+          "required": false,
+          "min": 1,
+          "max": 4096
+        },
+        "line": {
+          "type": "int",
+          "required": false,
+          "min": 1,
+          "max": 2147483648
+        }
+      },
+      "limits": {},
+      "response": [
+        "ok"
+      ]
+    },
+    {
+      "name": "ping",
+      "since": 0,
+      "write": false,
+      "params": {},
+      "limits": {},
+      "response": [
+        "pong",
+        "pid",
+        "version",
+        "protocol",
+        "capabilities",
+        "writes",
+        "writesEnabled",
+        "repo"
+      ]
+    },
+    {
+      "name": "pr-for-branch",
+      "since": 0,
+      "write": false,
+      "params": {
+        "branch": {
+          "type": "string",
+          "required": false,
+          "min": 0,
+          "max": 255
+        },
+        "repo": {
+          "type": "string",
+          "required": false,
+          "min": 0,
+          "max": 200
+        }
+      },
+      "limits": {},
+      "response": [
+        "prNumber",
+        "prState",
+        "ciStatus",
+        "unresolvedThreads"
+      ]
+    },
+    {
+      "name": "reply-thread",
+      "since": 0,
+      "write": true,
+      "params": {
+        "threadId": {
+          "type": "string",
+          "required": true,
+          "min": 1,
+          "max": 200
+        },
+        "body": {
+          "type": "string",
+          "required": true,
+          "min": 1,
+          "max": 65536
+        }
+      },
+      "limits": {},
+      "response": [
+        "ok",
+        "commentId",
+        "error"
+      ]
+    },
+    {
+      "name": "resolve-thread",
+      "since": 0,
+      "write": true,
+      "params": {
+        "threadId": {
+          "type": "string",
+          "required": true,
+          "min": 1,
+          "max": 200
+        },
+        "prNumber": {
+          "type": "int",
+          "required": false,
+          "min": 1,
+          "max": 2147483648
+        }
+      },
+      "limits": {},
+      "response": [
+        "ok",
+        "error"
+      ]
+    },
+    {
+      "name": "review-comments",
+      "since": 0,
+      "write": false,
+      "params": {
+        "prNumber": {
+          "type": "int",
+          "required": false,
+          "min": 1,
+          "max": 2147483648
+        },
+        "repo": {
+          "type": "string",
+          "required": false,
+          "min": 0,
+          "max": 200
+        }
+      },
+      "limits": {},
+      "response": [
+        "comments",
+        "truncated",
+        "error"
+      ]
+    },
+    {
+      "name": "state",
+      "since": 0,
+      "write": false,
+      "params": {},
+      "limits": {},
+      "response": [
+        "state"
+      ]
+    },
+    {
+      "name": "subscribe",
+      "since": 0,
+      "write": false,
+      "params": {
+        "event": {
+          "type": "string",
+          "required": false,
+          "min": 0,
+          "max": 64
+        }
+      },
+      "limits": {},
+      "response": [
+        "ok",
+        "subscribed"
+      ]
+    },
+    {
+      "name": "watch",
+      "since": 0,
+      "write": false,
+      "params": {
+        "event": {
+          "type": "string",
+          "required": false,
+          "min": 0,
+          "max": 64
+        }
+      },
+      "limits": {},
+      "response": [
+        "ok",
+        "subscribed"
+      ]
+    }
+  ]
+}
