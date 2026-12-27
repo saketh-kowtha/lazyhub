@@ -7,6 +7,7 @@ import { getIssueHeader, listIssueTimelinePage, getIssueRow, closeIssue, createI
 import * as platform from '../../services/platform.js'
 import { sendInput } from '../../test/input-bus.js'
 import { liveScope } from '../../keyscope.js'
+import { queryClient } from '../../data/queryClient.js'
 import { cleanup, flush, renderWithProviders, waitForExpectation } from '../../test/test-helpers.jsx'
 
 vi.mock('ink', async () => {
@@ -49,6 +50,8 @@ const page = (items, extra = {}) => ({ items, hasNextPage: false, endCursor: nul
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // Later issue pages live in the real query cache (useGhPages): no test may see another's pages.
+  queryClient.reset()
   useGh.mockImplementation(fn => ({
     data: fn === listIssuesPage ? page([issue]) : fn === getIssueHeader ? issue : fn === listIssueTimelinePage ? timeline
       : fn === listLabels ? [{ name: 'bug&amp;safe', color: 'ff0000' }, { name: 'new&amp;safe', color: '00ff00' }]
@@ -422,5 +425,48 @@ describe('new issue form (#468)', () => {
     await sendInput('g', { ctrl: true }) // Ctrl+G submits from any field
     await waitForExpectation(() => expect(view.lastFrame()).toContain('a title is required'))
     expect(createIssue).not.toHaveBeenCalled()
+  })
+})
+
+describe('issue list on the shared primitives (R9 #487)', () => {
+  const mk = (n) => ({ ...issue, number: n, title: `Issue number ${n}` })
+
+  it('the close confirm owns the keys: j and r reach neither the list nor the pages, and the shell hears of the dialog', async () => {
+    useGh.mockImplementation(fn => ({ data: fn === listIssuesPage ? page([mk(1), mk(2)]) : null, loading: false, error: null, refetch }))
+    const onPaneState = vi.fn()
+    const view = renderWithProviders(<IssueList repo="owner/repo" onSelectIssue={vi.fn()} onPaneState={onPaneState} />)
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Issue number 2'))
+    await flush(20)
+    await sendInput('X')
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Close issue #1'))
+    expect(onPaneState).toHaveBeenCalledWith({ dialogHint: 'close' })
+    await sendInput('j'); await sendInput('r')
+    await flush(30)
+    expect(refetch).not.toHaveBeenCalled()
+    expect(view.lastFrame()).toContain('Close issue #1')
+    await sendInput('', { escape: true })
+    await waitForExpectation(() => expect(view.lastFrame()).not.toContain('Close issue'))
+    expect(onPaneState).toHaveBeenLastCalledWith({ dialogHint: null })
+    expect(closeIssue).not.toHaveBeenCalled()
+    await sendInput('j')
+    await flush(20)
+    await sendInput('X')
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Close issue #2'))
+  })
+
+  it('page 1 is the useGh read (same function and arguments); r with no failed page starts over from page 1', async () => {
+    listIssuesPage.mockResolvedValue(page([mk(4)], { totalCount: 4 }))
+    useGh.mockImplementation(fn => ({ data: fn === listIssuesPage ? page([mk(1), mk(2), mk(3)], { hasNextPage: true, endCursor: 'c1', totalCount: 4 }) : null, loading: false, error: null, refetch }))
+    const view = renderWithProviders(<IssueList repo="owner/repo" onSelectIssue={vi.fn()} />)
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Issue number 4'))
+    const pageOne = useGh.mock.calls.find(([fn]) => fn === listIssuesPage)
+    expect(pageOne[1]).toEqual(['owner/repo', expect.objectContaining({ state: expect.any(String), sort: 'default' })])
+    expect(pageOne[1][1]).not.toHaveProperty('after')
+    await flush(20)
+    await sendInput('r')
+    await waitForExpectation(() => expect(refetch).toHaveBeenCalledTimes(1))
+    // The later page was dropped and is fetched again by cursor once the cursor needs it.
+    await waitForExpectation(() => expect(listIssuesPage).toHaveBeenCalledTimes(2))
+    expect(listIssuesPage).toHaveBeenLastCalledWith('owner/repo', expect.objectContaining({ after: 'c1' }))
   })
 })
