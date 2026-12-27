@@ -4,6 +4,7 @@ import { Box, Text } from 'ink'
 import { effectiveHintKey, getActionConfig } from '../../config/actions.js'
 import { ListRow, MARK_GLYPH } from '../../ui/ListRow.jsx'
 import { sanitize, shortAge, truncateToWidth, formatLogin, padEndWidth, padStartWidth } from '../../utils.js'
+import { fitCell } from '../../ui/row-layout.js'
 
 // ─── Badges ───────────────────────────────────────────────────────────────────
 // Colour budget (#566): the state is the glyph (● open, ◐ draft, ⟳ auto-merge, ◆ merged, ○ closed,
@@ -141,16 +142,10 @@ export const PRRow = memo(({ pr, isSelected, t, titleWidth, expanded, maskTitle 
         <PRStateBadge pr={pr} t={t} isSelected={isSelected} />
         {/* A row marked with `v` (#314) shows ◆ in the gap before its number; the width does not change. */}
         <Text color={marked || isSelected ? t.ui.selected : t.ui.muted}>{marked ? MARK_GLYPH : ' '}{'#' + String(pr.number).padEnd(5)}</Text>
-        <Box width={tw} overflow="hidden">
-          <Text
-            color={isSelected ? t.ui.selected : undefined}
-            bold={isSelected}
-            italic={pr.isDraft}
-            wrap="truncate"
-          >
-            {maskTitle ? ' ' : sanitize(pr.title)}
-          </Text>
-        </Box>
+        {/* The width contract (#512, R10): the title is cut and padded to exactly its planned columns. */}
+        <Text color={isSelected ? t.ui.selected : undefined} bold={isSelected} italic={pr.isDraft}>
+          {fitCell(maskTitle ? '' : sanitize(pr.title), tw)}
+        </Text>
         <CIBadge pr={pr} t={t} isSelected={isSelected} />
         <ReviewBadge pr={pr} t={t} isSelected={isSelected} />
         <Text color={isSelected ? t.ui.selected : t.ui.muted}> @{authorLogin}</Text>
