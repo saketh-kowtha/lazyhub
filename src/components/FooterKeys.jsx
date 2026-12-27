@@ -1,9 +1,10 @@
 /**
  * FooterKeys.jsx — footer key hint bar. Always exactly two rows (rule + one hint
  * line); it never wraps. When the hints do not fit the terminal width the
- * lowest-priority keys (the LAST ones in `keys`) are dropped first; `?` help is
- * kept for as long as there is any room, and a lone remaining hint is ellipsized.
- * Keys shape: { key, label, group? }. Groups render separated by ┊ (U+250A).
+ * lowest-priority keys are dropped first: hints with a `shed` rank (highest first),
+ * then the LAST ones in `keys`. `?` help is kept for as long as there is any room,
+ * and a lone remaining hint is ellipsized.
+ * Keys shape: { key, label, group?, shed? }. Groups render separated by ┊ (U+250A).
  */
 
 import React from 'react'
@@ -26,9 +27,16 @@ function rowWidth(keys) {
   return w
 }
 
+/** Index of the hint to drop next: the highest `shed` rank, else the last one. */
+function nextToDrop(keys) {
+  let at = keys.length - 1
+  keys.forEach((k, i) => { if ((k.shed ?? 0) > (keys[at].shed ?? 0)) at = i })
+  return at
+}
+
 /**
  * Pick the hints that fit in `width` columns (pure; exported for tests).
- * @param {{key:string,label:string,group?:number}[]} keys in priority order, most important first
+ * @param {{key:string,label:string,group?:number,shed?:number}[]} keys in display order, most important first unless `shed` says otherwise
  * @param {number} width columns available for the whole line
  * @returns {{ regular: {key:string,label:string,group?:number}[], help: {key:string,label:string}|null }}
  */
@@ -37,7 +45,10 @@ export function fitFooterKeys(keys, width) {
   let regular = keys.filter(k => k.key !== '?')
   const helpW = help ? 2 + hintWidth(help) + 1 : 0 // "│ ? help" plus a gap
   const budget = Math.max(0, width - helpW)
-  while (regular.length > 1 && rowWidth(regular) > budget) regular = regular.slice(0, -1)
+  while (regular.length > 1 && rowWidth(regular) > budget) {
+    const drop = nextToDrop(regular)
+    regular = regular.filter((_, i) => i !== drop)
+  }
   if (regular.length === 1 && rowWidth(regular) > budget) {
     const k = regular[0]
     const room = budget - displayWidth(k.key) - 1

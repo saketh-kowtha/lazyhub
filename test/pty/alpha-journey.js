@@ -2,7 +2,7 @@
 // in test/support/gh-shim/alpha.mjs. No provider, App, MCP or AI configuration exists in any run.
 //
 // Flows (each has its own throwaway HOME, repository and stub `open`):
-//   journey      first launch inside a repo (picker) -> Focus -> queue -> why -> evidence (1-4 sections, r) -> diff -> back
+//   journey      first launch inside a repo (picker) -> Focus (footer names `g q queue`, T2 of #201) -> queue -> why -> evidence (1-4 sections, r) -> diff -> back
 //                (row kept) -> queue keys -> find -> q -> PR list with the row popover open
 //   boundary     approve / merge / request-changes / close / merged-filter keys, and approve / merge rebound to extra keys
 //                in [actions.*] (a configured alias), in the queue, the evidence view and the read-only diff: no gh write,
@@ -197,10 +197,18 @@ async function runJourney({ cols, rows, label, ascii = false, firstRun = false }
     }
     await s.ready()
     assert.match(s.text(), /acme\/platform/, `${label}: Focus shows the repository`)
+    // First-run transition T2 (#201, docs/mockups/review-journey.md section 2): the screen the first run
+    // lands on names the queue in its footer, at 80 columns too (o browser is dropped before it).
+    await s.waitFor(/g q queue/, `${label}: the Focus footer names the review queue (T2)`)
+    if (firstRun) assert.match(s.text(), /Enter open │ o browser │ g q queue/, `${label}: T2 hint follows o browser on the first-run landing screen`)
 
     // 1. Focus -> queue. Every row says why it is there; the strip repeats it for the cursor row.
     await s.openQueue()
     await s.waitFor(/scope: (repo|account)/, `${label}: the scope line`)
+    // The header's scope text gives way to the freshness cell with a gap at every width (#201 polish).
+    await s.waitFor(/Review queue .*updat/, `${label}: the queue header's freshness cell`)
+    const queueHeader = s.text().split('\n').find(line => line.includes('Review queue')) || ''
+    assert.match(queueHeader, /\S {2,}\S+ updat/, `${label}: a gap between the header's scope text and its freshness cell`)
     // Repository precedence decides the scope (#177 amendment, #643): a repository picked in the first-run flow
     // does not narrow the queue, so a first launch is account-wide; a return launch inside the clone takes its
     // repository from the directory and starts on it, with the account one key (s) away.

@@ -4,7 +4,7 @@ import { cleanup, flush, renderWithProviders, waitForExpectation } from '../../t
 import { sendInput } from '../../test/input-bus.js'
 import { openUrl } from '../../services/platform.js'
 import { ReviewQueue, resetQueueSelection, scopeLine } from './view.jsx'
-import { whyLine } from './model.js'
+import { fitQueueHeader, whyLine } from './model.js'
 import { displayWidth } from '../../utils.js'
 import { resetQueueMemory } from './useReviewQueue.js'
 import { evidence, FETCHED_AT, queueResult, requestedUser, sampleItems } from './queue.fixtures.js'
@@ -260,6 +260,45 @@ describe('ReviewQueue empty and failed states', () => {
   it('shows a loading line in the first frame', () => {
     const { view } = mount({ fetcher: vi.fn(() => new Promise(() => {})) })
     expect(frame(view)).toContain('Loading the review queue')
+  })
+})
+
+describe('ReviewQueue header: scope text and freshness never run together (#201)', () => {
+  const header = v => line(v, 'Review queue')
+  // innerWidth 54 and 94 are the queue's width in an 80- and a 120-column terminal with the app
+  // sidebar; 80 and 120 are the same terminals with no sidebar.
+  // `room` is what the terminal leaves the queue (its content width plus padding); one case is
+  // narrower than the width the view was told, as when a border takes a column or two.
+  for (const [cols, width, room] of [[80, 54, 56], [80, 78, 80], [80, 54, 52], [120, 94, 96], [120, 118, 120]]) {
+    for (const account of ['octocat', 'a-very-long-enterprise-login-name']) {
+      it(`${cols} columns (queue ${width} wide in ${room}), @${account.length > 10 ? 'long' : account}: a gap before the freshness cell`, async () => {
+        const { view } = mount({ result: queueResult(sampleItems(), { account }), width })
+        Object.defineProperty(view.stdout, 'columns', { value: room, configurable: true })
+        await waitForExpectation(() => expect(frame(view)).toContain('platform#412'))
+        await flush(20)
+        const h = header(view)
+        expect(h).toMatch(/updated \S+ ago\s*$/)
+        // At least two spaces between the scope text (cut with an ellipsis when it must) and the cell.
+        expect(h).toMatch(/\S {2,}[⟳◐⚠] /)
+        expect(h).not.toMatch(/\S[⟳◐⚠] /)
+        expect(displayWidth(h.trimEnd())).toBeLessThanOrEqual(room)
+        expect(h).toMatch(/Review queue  account/)
+      })
+    }
+  }
+
+  it('fitQueueHeader keeps the cell whole and cuts the scope with a gap at every width', () => {
+    const title = 'Review queue'
+    const scope = '  account @octocat · github.com'
+    const fresh = '⟳ updated just now'
+    expect(fitQueueHeader({ title, scope, fresh, width: 120 })).toEqual({ scope, fresh })
+    for (let width = 0; width <= 120; width += 1) {
+      const fit = fitQueueHeader({ title, scope, fresh, width })
+      const used = displayWidth(title) + displayWidth(fit.scope) + (fit.fresh ? 2 + displayWidth(fit.fresh) : 0)
+      expect(used, `width ${width}`).toBeLessThanOrEqual(Math.max(width, displayWidth(title)))
+      if (width >= displayWidth(title) + 2 + displayWidth(fresh)) expect(fit.fresh, `width ${width}`).toBe(fresh)
+      expect(fit.scope.trim(), `width ${width}`).not.toBe('…')
+    }
   })
 })
 

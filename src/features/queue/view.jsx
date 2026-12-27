@@ -35,7 +35,7 @@ import { fitCell } from '../../ui/row-layout.js'
 import { matchesAction } from '../../config/actions.js'
 import { useCoveredInterval } from '../../shell/covered.js'
 import {
-  ciCell, countsAreLowerBounds, failureNextStep, freshnessMark, groupQueue, matchesFind, partialSummary, rowWhy,
+  ciCell, countsAreLowerBounds, failureNextStep, fitQueueHeader, freshnessMark, groupQueue, matchesFind, partialSummary, rowWhy,
   truncationSummary, whyLine,
 } from './model.js'
 import { QUEUE_TTL_MS, useReviewQueue } from './useReviewQueue.js'
@@ -48,6 +48,9 @@ import { logSwallowed } from '../../contain.js'
 /** Width from which the status sidebar is drawn; below it the groups are one chip line. */
 export const SIDEBAR_MIN_COLS = 118
 const SIDEBAR_WIDTH = 28
+const HEADER_TITLE = 'Review queue'
+/** Columns between the header's scope text and its freshness cell. */
+const HEADER_GAP = 2
 /** Width of the "why  " / "rank " labels on the strip; the strip is rank(1) + signals(1) + why(2). */
 const WHY_PREFIX = 5
 /** The ranked group: every loaded row, in the order of rank.js. */
@@ -417,6 +420,10 @@ function QueueScreen({ onOpen, onOpenRow, onPaneState, innerWidth, listHeight, q
   const lowerBound = countsAreLowerBounds(queue.truncation)
   const hasRows = queue.items.length > 0
   const fresh = freshnessMark({ loading: queue.loading || queue.loadingMore, failure, hasRows, fetchedAtMs: queue.fetchedAtMs, now, ttlMs: QUEUE_TTL_MS, partial: Boolean(partial) })
+  // No reading yet: still loading, or the first read failed (then it is not loading any more).
+  const headerScope = `  ${meta ? `${scope.kind === 'account' ? `account @${sanitizePath(String(meta.account))}` : sanitize(scope.label)} · ${sanitize(meta.host)}` : failure && !queue.loading ? 'not read' : 'loading'}`
+  // The scope text gives way to the freshness cell, with a gap, at every width (#201).
+  const header = fitQueueHeader({ title: HEADER_TITLE, scope: headerScope, fresh, width: cols, gap: HEADER_GAP })
   const shownQuery = sanitize(active)
   // Next step when the read is incomplete: + only when there is a next page to load.
   const incomplete = partial || notes ? (queue.hasMore ? '+ loads more' : 'r retries') : null
@@ -469,13 +476,15 @@ function QueueScreen({ onOpen, onOpenRow, onPaneState, innerWidth, listHeight, q
 
   return (
     <Box flexDirection="column" flexGrow={1} paddingX={1} overflow="hidden">
-      <Box height={1} overflow="hidden" justifyContent="space-between">
-        <Text wrap="truncate">
-          <Text color={t.ui.selected} bold>Review queue</Text>
-          {/* No reading yet: still loading, or the first read failed (then it is not loading any more). */}
-          <Text color={t.ui.dim}>{`  ${meta ? `${scope.kind === 'account' ? `account @${sanitizePath(String(meta.account))}` : sanitize(scope.label)} · ${sanitize(meta.host)}` : failure && !queue.loading ? 'not read' : 'loading'}`}</Text>
-        </Text>
-        <Text color={failure && hasRows ? t.ci.pending : t.ui.dim} wrap="truncate">{fresh}</Text>
+      <Box height={1} overflow="hidden">
+        <Box flexGrow={1} flexShrink={1} overflow="hidden">
+          <Text wrap="truncate">
+            <Text color={t.ui.selected} bold>{HEADER_TITLE}</Text>
+            <Text color={t.ui.dim}>{header.scope}</Text>
+          </Text>
+        </Box>
+        {/* Never shrunk, always after a gap: if the row is narrower than measured, the scope text gives way. */}
+        {header.fresh && <Box flexShrink={0} marginLeft={HEADER_GAP}><Text color={failure && hasRows ? t.ci.pending : t.ui.dim}>{header.fresh}</Text></Box>}
       </Box>
       <Box height={1} overflow="hidden">
         <Text color={t.ui.dim} wrap="truncate">{sanitize(scopeLine(scope, scopes, cols - 2))}</Text>
