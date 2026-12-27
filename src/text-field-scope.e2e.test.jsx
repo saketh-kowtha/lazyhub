@@ -103,6 +103,7 @@ const TEXT_BOXES = [
   { name: 'PR detail: / search', file: 'src/features/prs/detail/inputs.jsx', open: [[['2'], /\d+ items/], [[ENTER], /\[VIEW\]/], [['/'], /\[Enter\] apply/]] },
   { name: 'Issues list: / fuzzy search', file: 'src/components/dialogs/FuzzySearch.jsx', open: [[['3'], /\d+ items/], [['/'], /search/i]] },
   { name: 'Issue detail: c reply', file: 'src/features/issues/detail-view.jsx', open: [[['3'], /\d+ items/], [[ENTER], /\[VIEW\]/], [['c'], /\[Enter\] send/]] },
+  { name: 'Review queue: / find', file: 'src/features/queue/view.jsx', open: [[['g', 'q'], /Review queue/], [['/'], /loaded match/]] },
   { name: 'Notifications: / fuzzy search', file: 'src/components/dialogs/FuzzySearch.jsx', open: [[['6'], /Notifications/], [['/'], /search/i]] },
 ]
 

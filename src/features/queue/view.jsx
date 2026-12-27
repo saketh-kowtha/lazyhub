@@ -30,9 +30,10 @@ import { useKeyScope } from '../../keyscope.js'
 import { useActionResolver, useKeymapInput } from '../../config/keymap.js'
 import { classifyGhFailure } from '../../executor.js'
 import { openUrl } from '../../services/platform.js'
-import { displayWidth, truncateEllipsis, sanitize, sanitizePath, shortAge } from '../../utils.js'
+import { displayWidth, truncateEllipsis, sanitize, sanitizePath, shortAge, TextInput } from '../../utils.js'
 import { fitCell } from '../../ui/row-layout.js'
-import { matchesAction } from '../../config/actions.js'
+import { firstActionKey, matchesAction } from '../../config/actions.js'
+import { useInput } from '../../hooks/useSafeInput.js'
 import { useCoveredInterval } from '../../shell/covered.js'
 import {
   ciCell, countsAreLowerBounds, failureNextStep, fitQueueHeader, freshnessMark, groupQueue, matchesFind, partialSummary, rowWhy,
@@ -159,6 +160,25 @@ function BadgeCell({ item, width, withCi }) {
 
 /** Title columns kept before the badge cell shrinks to the size label. */
 const MIN_TITLE = 14
+
+/**
+ * The find box (`/`): the shared TextInput, so it claims the `input` scope itself (#689) and
+ * Ctrl+A is start of line in it (#485, decided 2026-12-27). It owns Enter (keep the filter) and
+ * Esc (clear it); the queue's own handler yields while it is open (R9 #487).
+ */
+function FindBox({ draft, onChange, onAccept, onCancel, matchNote }) {
+  const { t } = useTheme()
+  useInput((input, key) => { if (matchesAction('dialog.cancel', input, key)) onCancel() })
+  return (
+    <Box height={1} overflow="hidden">
+      <Box flexShrink={0}><Text color={t.ui.selected} bold>/ </Text></Box>
+      <Box flexShrink={0}><TextInput value={draft} onChange={onChange} focus={true} onEnter={onAccept} /></Box>
+      <Box flexShrink={1} overflow="hidden">
+        <Text color={t.ui.dim} wrap="truncate">{`  ${matchNote} · ${firstActionKey('dialog.confirm', 'Enter')} keeps · ${firstActionKey('dialog.cancel', 'Esc')} clears`}</Text>
+      </Box>
+    </Box>
+  )
+}
 
 function Rows({ lines, cursor, offset, rows, width, wide }) {
   const { t } = useTheme()
@@ -293,13 +313,12 @@ function QueueScreen({ onOpen, onOpenRow, onPaneState, innerWidth, listHeight, q
   const resolve = useActionResolver('queue-list')
 
   // Find (`/`): `finding` while the box is open (live filter on `draft`); `query` is the kept filter.
-  // The box owns the keyboard (input scope); a kept filter claims the view scope so Esc/q clears it
-  // before they leave the queue.
+  // The box (a TextInput) owns the keyboard while open; a kept filter claims the view scope so
+  // Esc/q clears it before they leave the queue.
   const [query, setQuery] = useState(() => findMemory)
   const [finding, setFinding] = useState(false)
   const [draft, setDraft] = useState('')
   const keepQuery = q => { findMemory = q; setQuery(q) }
-  useKeyScope('input', finding)
   useKeyScope('view', !finding && query !== '')
   const active = (finding ? draft : query).trim()
 
@@ -371,15 +390,10 @@ function QueueScreen({ onOpen, onOpenRow, onPaneState, innerWidth, listHeight, q
     if (q && items.length === 0 && groups[0].items.length > 0) remember({ group: START_GROUP.id, key: keyOf(groups[0].items[0]) })
   }
 
+  const cancelFind = () => { setFinding(false); setDraft(''); keepQuery('') }
+
+  // yieldToModal: while the find box (or a dialog or overlay) owns the keys this handler stays silent.
   useKeymapInput((input, key) => {
-    if (finding) {
-      // The box owns every key while open: text edits the query, Enter keeps it, Esc clears it.
-      if (key.return) acceptFind()
-      else if (key.escape) { setFinding(false); setDraft(''); keepQuery('') }
-      else if (key.backspace || key.delete) setDraft(d => d.slice(0, -1))
-      else if (input && !key.ctrl && !key.meta) setDraft(d => (d + input).slice(0, FIND_MAX))
-      return
-    }
     // A kept filter is one level: Esc / q clear it before they leave the queue.
     if (query && matchesAction('app.back', input, key)) { keepQuery(''); return }
     const action = resolve(input, key)
@@ -401,7 +415,7 @@ function QueueScreen({ onOpen, onOpenRow, onPaneState, innerWidth, listHeight, q
       case 'pr.collisions': openRow('collisions'); return
       default:
     }
-  })
+  }, { yieldToModal: true })
 
   // Chrome: title(1) + scope(1) + [chips(1)] + notes(1) + strip (rule + rank + signals + 2 why lines)
   const chrome = 8 + (wide ? 0 : 1)
@@ -496,13 +510,7 @@ function QueueScreen({ onOpen, onOpenRow, onPaneState, innerWidth, listHeight, q
       </Box>
       <Box height={1} overflow="hidden">
         {finding
-          ? (
-            <Text wrap="truncate">
-              <Text color={t.ui.selected} bold>/ </Text>
-              <Text>{`${sanitize(draft)}_`}</Text>
-              <Text color={t.ui.dim}>{`  ${shownItems.length} of ${queue.items.length} loaded match · Enter keeps · Esc clears`}</Text>
-            </Text>
-          )
+          ? <FindBox draft={draft} onChange={v => setDraft(v.slice(0, FIND_MAX))} onAccept={acceptFind} onCancel={cancelFind} matchNote={`${shownItems.length} of ${queue.items.length} loaded match`} />
           : <Text wrap="truncate" color={warn ? t.ci.pending : t.ui.dim}>{note}</Text>}
       </Box>
       <Box height={5} flexDirection="column" overflow="hidden" borderStyle="single" borderColor={t.ui.border} borderLeft={false} borderRight={false} borderBottom={false}>

@@ -6,6 +6,7 @@ import { openUrl } from '../../services/platform.js'
 import { ReviewQueue, resetQueueSelection, scopeLine } from './view.jsx'
 import { fitQueueHeader, whyLine } from './model.js'
 import { displayWidth } from '../../utils.js'
+import { textFieldFocused } from '../../keyscope.js'
 import { resetQueueMemory } from './useReviewQueue.js'
 import { evidence, FETCHED_AT, queueResult, requestedUser, sampleItems } from './queue.fixtures.js'
 
@@ -370,14 +371,14 @@ describe('ReviewQueue find (/) over the loaded rows (#177)', () => {
     await flush(20)
     await press('/')
     await type('#409')
-    expect(frame(view)).toContain('/ #409_')
+    expect(frame(view)).toContain('/ #409 ') // the TextInput's cursor cell follows the text
     expect(frame(view)).toContain('1 of 7 loaded match · Enter keeps · Esc clears')
     // letters that are queue keys (r, s, o, g, q) are text while the box is open
     await type('rsogq')
-    expect(frame(view)).toContain('/ #409rsogq_')
+    expect(frame(view)).toContain('/ #409rsogq ')
     expect(frame(view)).toContain('0 of 7 loaded match')
     for (let i = 0; i < 5; i += 1) await press('', { backspace: true })
-    expect(frame(view)).toContain('/ #409_')
+    expect(frame(view)).toContain('/ #409 ') // the TextInput's cursor cell follows the text
     expect(frame(view)).toContain('Shard the worker queue')
     expect(frame(view)).not.toContain('Docs sweep')
     await press('', ESC)
@@ -392,6 +393,22 @@ describe('ReviewQueue find (/) over the loaded rows (#177)', () => {
     await type('@alice')
     await press('', ENTER)
     expect(frame(view)).toContain('find "@alice": 7 of 7 loaded match')
+  })
+
+  it('the find box is a TextInput: Ctrl+A is start of line, and the box holds the input claim (R9 #487, #485)', async () => {
+    const { view } = mount()
+    await waitForExpectation(() => expect(frame(view)).toContain('Retry in webhook sender'))
+    await flush(20)
+    await press('/')
+    expect(textFieldFocused()).toBe(true)
+    await type('ledger')
+    await press('a', { ctrl: true })
+    await type('x')
+    expect(frame(view)).toContain('/ xledger')
+    await press('', { backspace: true }) // the cursor sits after the x, so backspace removes it
+    await press('', ENTER)
+    expect(frame(view)).toContain('find "ledger": 1 of 7 loaded match')
+    expect(textFieldFocused()).toBe(false)
   })
 
   it('a kept filter is one level: Esc clears it and the queue shows every row again', async () => {
