@@ -29,7 +29,6 @@ const BASELINE = {
   'src/features/prs/NewPRDialogView.jsx': 6,
   'src/features/prs/collisions/view.jsx': 1,
   'src/features/prs/comments.jsx': 2,
-  'src/features/prs/detail.jsx': 3,
   'src/features/prs/diff/render.jsx': 7,
   'src/features/settings/index.jsx': 7,
 }
@@ -78,7 +77,6 @@ const HANDLERS = {
   'src/features/prs/diff/render.jsx': ['src/features/prs/diff/state.js'],
   'src/features/issues/detail-view.jsx': ['src/features/issues/detail.jsx'],
   'src/features/issues/list-view.jsx': ['src/features/issues/list.jsx'],
-  'src/features/prs/detail.jsx': ['src/features/prs/detail.jsx'],
 }
 // The last-resort error screen must not depend on the config (it renders when config may be broken).
 const NOT_REGISTRY = new Set(['src/components/ErrorBoundary.jsx'])
