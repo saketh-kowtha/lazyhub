@@ -64,7 +64,13 @@ describe('invariant wording agrees across the authority docs (#516)', () => {
 })
 
 describe('the TOML examples on the public pages are valid config (#285)', () => {
-  const decode = (html) => html.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+  // Strip tags until none are left (a single pass can leave a tag behind), then decode entities.
+  const stripTags = (html) => {
+    let text = html
+    for (let prev = ''; prev !== text;) { prev = text; text = text.replace(/<[^<>]*>/g, '') }
+    return text
+  }
+  const decode = (html) => stripTags(html).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
   const readme = [...read('README.md').matchAll(/```toml\n([\s\S]*?)```/g)].map((m, i) => [`README.md example ${i + 1}`, m[1]])
   // A <pre><code> block whose first line is a [table] header is a config example; shell blocks start with "$ " or "#".
   const pages = ['docs/config.html', 'docs/guide.html', 'docs/index.html'].flatMap(file => [...read(file).matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g)]
