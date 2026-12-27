@@ -87,8 +87,9 @@ export function StatusBar({ repo, pane, count, filterState, scopeIndicator, mode
         </Text>
       </Box>
 
-      {/* Right zone: banner · mode chip · scope · refresh age */}
-      <Box gap={1} flexShrink={0}>
+      {/* Right zone: banner · mode chip · scope · refresh age. Never shrunk, always after a gap, so a
+          truncated left zone never runs into it (#201). */}
+      <Box gap={1} flexShrink={0} marginLeft={2}>
         {errorText && <Text color={t.ci?.fail || t.ui.selected} bold wrap="truncate">{errorText}</Text>}
         {noticeText && <Text color={ghHealth?.toast ? (t.ci?.fail || t.ui.selected) : t.ui.dim} wrap="truncate">{noticeText}</Text>}
         {mode !== 'NORMAL' && (
