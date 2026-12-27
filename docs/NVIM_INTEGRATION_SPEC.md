@@ -1,5 +1,7 @@
 # lazyhub.nvim — Deep Editor Integration Spec
 
+> **Superseded.** This spec is replaced by issue #716. The current install and usage docs are in `docs/nvim/INSTALL.md` and `integrations/nvim/doc/lazyhub.txt`. The text below is kept for history and is not the current design.
+
 > **Status:** Proposed
 > **Owner:** integrations/nvim
 > **Related:** `src/ipc.js`, `integrations/nvim/`, `ARCHITECTURE.md`

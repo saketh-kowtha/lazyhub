@@ -125,6 +125,26 @@ Press `?` in any view for the authoritative list. `Space` is the leader key; `:`
 
 Defaults live in [`src/config/defaultConfig.toml`](src/config/defaultConfig.toml) and can be overridden under `[actions.*]` and `[keymaps.*]` in your config.
 
+## Neovim / Vim
+
+The Neovim plugin lives in `integrations/nvim`. It opens lazyhub in a floating window, jumps to the PR for the current branch, and can load PR review comments as diagnostics. It needs Neovim 0.10 or newer and the `lazyhub` binary on your PATH.
+
+With lazy.nvim or LazyVim:
+
+```lua
+{
+  'saketh-kowtha/lazyhub',
+  version = '*',
+  opts = {},
+  config = function(plugin, opts)
+    vim.opt.rtp:append(plugin.dir .. '/integrations/nvim')
+    require('lazyhub').setup(opts)
+  end,
+}
+```
+
+Other plugin managers, the full option list, and every command are in [docs/nvim/INSTALL.md](docs/nvim/INSTALL.md) and `:help lazyhub` (`integrations/nvim/doc/lazyhub.txt`). Run `:checkhealth lazyhub` after install.
+
 ## Configuration
 
 Configuration is TOML at `~/.config/lazyhub/lazyhub.toml`, created when first-run setup completes. For example:
