@@ -1,0 +1,92 @@
+name: Neovim e2e
+
+# Headless end-to-end run of the Neovim plugin against a stub IPC server built from the real
+# src/ipc registry and wire (fake GitHub executor, temp HOME/XDG, no network, no real gh), #716 D6.
+# Path-filtered: unrelated PRs never start it. Supply chain (D3.10): actions pinned by full commit
+# SHA, Neovim pinned release binaries verified by sha256, `npm ci --ignore-scripts`, read-only token.
+
+on:
+  pull_request:
+    paths:
+      - 'integrations/nvim/**'
+      - 'src/ipc.js'
+      - 'src/ipc/**'
+      - 'src/daemon/**'
+      - 'src/secure-fs.js'
+      - '.github/workflows/nvim-e2e.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'integrations/nvim/**'
+      - 'src/ipc.js'
+      - 'src/ipc/**'
+      - 'src/daemon/**'
+      - 'src/secure-fs.js'
+      - '.github/workflows/nvim-e2e.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nvim-e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  e2e:
+    name: e2e (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: nvim 0.10.4
+            tag: v0.10.4
+            sha256: 95aaa8e89473f5421114f2787c13ae0ec6e11ebbd1a13a1bd6fcf63420f8073f
+            experimental: false
+          - name: nvim stable (0.13.0)
+            tag: v0.13.0
+            sha256: c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0
+            experimental: false
+          # Nightly moves; it is verified against the authenticated release API digest and never blocks.
+          - name: nvim nightly
+            tag: nightly
+            sha256: ''
+            experimental: true
+    steps:
+      # actions/checkout v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      # actions/setup-node v7 (same major as ci.yml; the app supports node >= 20, CI runs 22)
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (no lifecycle scripts)
+        run: npm ci --ignore-scripts
+
+      - name: Install Neovim ${{ matrix.tag }} (sha256-verified)
+        env:
+          TAG: ${{ matrix.tag }}
+          SHA256: ${{ matrix.sha256 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base="https://github.com/neovim/neovim/releases/download/$TAG"
+          curl -fsSL -o nvim.tar.gz "$base/nvim-linux-x86_64.tar.gz"
+          if [ -z "$SHA256" ]; then
+            SHA256="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/neovim/neovim/releases/tags/$TAG" \
+              | jq -r '.assets[] | select(.name == "nvim-linux-x86_64.tar.gz") | .digest' | sed 's/^sha256://')"
+          fi
+          echo "$SHA256  nvim.tar.gz" | sha256sum -c -
+          tar -xzf nvim.tar.gz
+          echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+
+      - name: Headless e2e
+        working-directory: integrations/nvim
+        run: bash tests/e2e/run.sh

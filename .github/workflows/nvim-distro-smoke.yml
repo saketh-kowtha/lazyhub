@@ -1,0 +1,56 @@
+name: Neovim distro smoke
+
+# Boots clean, commit-pinned starter configs of LazyVim and AstroNvim, adds the plugin from this
+# checkout through the documented lazy.nvim spec (lazyextras/lazyhub.lua with `dir=` pointing at the
+# workspace), runs `Lazy! sync` and `:checkhealth lazyhub`, and fails on any ERROR line (#716, D6).
+# Slow and network-heavy on purpose: it only runs weekly, on demand, and when the spec or this
+# harness changes. No secrets are used; the token is the default read-only GITHUB_TOKEN (contents: read).
+
+on:
+  schedule:
+    - cron: '23 5 * * 1' # Mondays 05:23 UTC
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'integrations/nvim/lazyextras/**'
+      - 'integrations/nvim/tests/e2e/distro_smoke.sh'
+      - 'integrations/nvim/tests/e2e/health_dump.lua'
+      - '.github/workflows/nvim-distro-smoke.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nvim-distro-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: ${{ matrix.distro }} (nvim 0.13.0)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: false
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [lazyvim, astronvim]
+    steps:
+      # actions/checkout v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Install Neovim v0.13.0 (sha256-verified)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o nvim.tar.gz https://github.com/neovim/neovim/releases/download/v0.13.0/nvim-linux-x86_64.tar.gz
+          echo "c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0  nvim.tar.gz" | sha256sum -c -
+          tar -xzf nvim.tar.gz
+          echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+
+      # The starters pin their own commit SHAs inside the script; plugins they pull in follow their lockfiles.
+      - name: Boot ${{ matrix.distro }}, sync, :checkhealth lazyhub
+        env:
+          DISTRO: ${{ matrix.distro }}
+        run: bash integrations/nvim/tests/e2e/distro_smoke.sh "$DISTRO"
