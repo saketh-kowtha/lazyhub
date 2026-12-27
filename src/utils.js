@@ -8,6 +8,7 @@
 import React, { useState, useEffect } from 'react'
 import { Box, Text } from 'ink'
 import { useInput } from './hooks/useSafeInput.js'
+import { useTextFieldScope } from './keyscope.js'
 /* eslint-enable no-unused-vars */
 import chalk from 'chalk'
 import { getHljs } from './highlight.js'
@@ -434,6 +435,8 @@ export function shortAge(ts) {
  */
 export function TextInput({ value = '', onChange, placeholder, focus, mask, onEnter }) {
   const { t } = useTheme()
+  // A focused field owns the keyboard: global prefixes (`g`) and pane keys stand down (#484, #689).
+  useTextFieldScope(!!focus)
   const safeValue = String(value || '')
   const [cursor, setCursor] = useState(safeValue.length)
 

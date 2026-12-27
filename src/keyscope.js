@@ -20,7 +20,7 @@
  */
 
 import React from 'react'
-import { FocusProvider, useFocusEntry, useFocusScope } from './focus/FocusProvider.js'
+import { FocusProvider, useBadgeScope as useFocusBadgeScope, useFocusEntry, useFocusScope } from './focus/FocusProvider.js'
 import { focusRouter } from './focus/router.js'
 import { SCOPE_LEVEL, isModalScope } from './focus/scopes.js'
 
@@ -65,9 +65,23 @@ export function KeyScopeProvider({ children }) {
  */
 export const useKeyScope = (scope, active = true) => useFocusEntry(null, null, { scope, active })
 
+/**
+ * The claim a focused text box makes for itself (#484, #689): `input`, so typed letters never
+ * reach a global prefix (`g`) or pane key even where the parent forgot to claim a modal scope.
+ * The status bar chip looks through it to the dialog or overlay that holds the field.
+ * @param {boolean} [active=true] - claim only while the field has focus
+ * @returns {{ isActive: boolean, activeScope: string }} current scope activation state
+ */
+export const useTextFieldScope = (active = true) => useFocusEntry(null, null, { scope: 'input', active, field: true })
+
 /** Read the current scope without claiming one. */
 export function useActiveScope() {
   return useFocusScope()
+}
+
+/** The scope the status bar chip names: the active scope, looking through a text field's own claim. */
+export function useBadgeScope() {
+  return useFocusBadgeScope()
 }
 
 /**
