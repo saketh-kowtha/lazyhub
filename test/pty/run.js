@@ -739,9 +739,10 @@ async function runMultiMarkFlow() {
     const showing = (re, want = true) => () => (re.test(screen.text()) === want ? true : screen.text())
     await waitUntil(showing(/Focus/), 'multi-mark flow startup')
     await settle()
-    await sendUntil(() => writeChord(term, 'gp'), () => screen.text(), /Fixture PR 302/, 'PR list for the multi-mark flow')
-    term.write('v')
-    await waitUntil(showing(/1 marked/), 'v marks the first row')
+    // Wait for the PR pane's status-bar label: Focus may list the same fixture PRs, so a title alone can
+    // match before `g p` has switched panes. The first `v` is resent until it lands (slow runners).
+    await sendUntil(() => writeChord(term, 'gp'), () => screen.text(), /⎇ {2}Pull Requests[\s\S]*Fixture PR 302|Fixture PR 302[\s\S]*⎇ {2}Pull Requests/, 'PR list for the multi-mark flow')
+    await sendUntil(() => term.write('v'), () => screen.text(), /1 marked/, 'v marks the first row')
     term.write('v')
     await waitUntil(showing(/2 marked/), 'v marks the second row')
     assert.doesNotMatch(screen.text(), /\[Enter\] confirm/, 'marking never prompts')
