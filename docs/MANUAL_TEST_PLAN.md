@@ -83,39 +83,53 @@ The read-only maintainer journey on the same fixture the PTY gate uses, so it ne
 Setup (nothing here touches your real config or GitHub):
 
 ```sh
-T=$(mktemp -d) && mkdir -p $T/bin $T/work/platform $T/home
+T=$(mktemp -d) && mkdir -p $T/bin $T/work/platform
 node -e "import('./test/support/gh-shim/shim.mjs').then(m => m.installShim(process.argv[1], 'alpha'))" $T/bin
+printf '#!/bin/sh\necho "$0 $*" >> %s/opened.log\n' $T > $T/bin/open && chmod +x $T/bin/open && cp $T/bin/open $T/bin/xdg-open && cp $T/bin/open $T/bin/pbcopy
 cd $T/work/platform && git init -q -b main && git remote add origin https://github.com/acme/platform.git
-PATH=$T/bin:$PATH HOME=$T LAZYHUB_NO_DAEMON=1 LAZYHUB_GH_LOG=$T/gh.log node /path/to/lazyhub/dist/lazyhub.js
+PATH=$T/bin:$PATH HOME=$T XDG_CONFIG_HOME=$T/.config LAZYHUB_NO_DAEMON=1 LAZYHUB_GH_LOG=$T/gh.log node /path/to/lazyhub/dist/lazyhub.js
 ```
 
-Fixture queue: `acme/platform#412` (review requested of you), `acme/ledger#88` (review requested via a team; its file list always fails to load), `acme/platform#409` (yours, one failing check), and `acme/platform#77` on a second page. Variants: `LAZYHUB_ALPHA_QUEUE=empty|auth|rate`, `LAZYHUB_ALPHA_HOSTILE=1` (every GitHub string carries terminal control sequences).
+Fixture queue: `acme/platform#412` (review requested of you by name, CI passing), `acme/ledger#88` (review requested via a team; its file list always fails to load), `acme/platform#409` (yours, one failing check), and `acme/platform#77` on a second page. Variants: `LAZYHUB_ALPHA_QUEUE=empty|auth|rate|sso|ghes` (run `ghes` with `GH_HOST=ghe.acme.io` and an `https://ghe.acme.io/acme/platform.git` remote), `LAZYHUB_ALPHA_HOSTILE=1` (every GitHub string carries terminal control sequences).
 
 ### A-01 — First launch inside a repo
-- [ ] The first-run list offers `acme/platform (current directory)`; one Enter opens Focus.
+- [ ] The first-run list offers `acme/platform (current directory)`; one Enter opens Focus and writes `$T/.config/lazyhub/lazyhub.toml`.
 
 ### A-02 — Queue, and why
 `g` then `q`.
-- [ ] Rows `platform#412` and `ledger#88` show a reason (`review requested of you`, `via team @acme/core`); the strip under the list repeats the reason for the cursor row with its evidence.
-- [ ] The header says `scope: account`, `read-only` and `updated ...`; a `not all loaded ... + loads more` note is shown, and `+` loads `platform#77`.
+- [ ] On this first launch the scope line says `scope: account` (a repository picked in the first-run flow does not narrow the queue). Quit and launch again from the same directory, then `g q`: now it says `scope: repo acme/platform (from this directory) · read-only · s: account` and lists only `platform#…` rows; `s` switches to `scope: account` and `ledger#88` appears.
+- [ ] The queue opens on `Start here` with `NEEDS YOU` and `STALE` headings; the `rank` line names the sort keys of the cursor row; `sig` says `blocking @alice` for `platform#412`.
+- [ ] Rows `platform#412` and `ledger#88` show a reason (`review requested of you`, `via team @acme/core`); the `why` strip repeats the reason for the cursor row with its evidence; the header says `updated …`.
+- [ ] A `not all loaded … + loads more` note is shown, and `+` loads `platform#77`.
 
 ### A-03 — Evidence, freshness, unknown
 `j` to `ledger#88`, `Enter`.
-- [ ] Header `Evidence acme/ledger#88 ... read-only`; `Revision` shows the head, `inspected same head`, and `read Ns ago`.
-- [ ] Scroll (`j`): the `files` row says `unknown (gh: ...)` and a `Not read` section lists it; nothing about the files is stated as fine.
+- [ ] Header `Evidence acme/ledger#88  inspected <sha> … read-only`; Attention says `review_requested … via team @acme/core`.
+- [ ] Sections are `1 Conversation`, `2 Commits`, `3 Checks`, `4 Files changed`; `3`, `2`, `1` move the cursor to the first row of that section. `2 Commits` has `read Ns ago`.
+- [ ] Under `4 Files changed` the `files` row says `unknown (gh: …)` and a `Not read` section lists it; nothing about the files is stated as fine. The selected row has a `why:` line and a `source` line.
+- [ ] `r` reads again (`reading…`) and keeps the rows on screen.
+- [ ] `d` opens `Files changed  read-only` with an `evidence` line under its header; `Esc` returns to the same evidence row.
 - [ ] `Esc` returns to the queue with the cursor still on `ledger#88` and the same group; `$T/gh.log` shows no new queue request.
 
 ### A-04 — Nothing can write from here
-In the queue and again in the evidence view press `a`, `m`, `x`, `X`, `M`, `A`, `c`, `l`, `e`.
-- [ ] No dialog opens and the footer and `?` help list no write verb.
+In the queue, in the evidence view and in the read-only diff press `a`, `m`, `x`, `X`, `M`, `A`, `c`, `l`, `e` (in the diff also `v`).
+- [ ] No dialog opens, and the footer and `?` help list no write verb.
+- [ ] Repeat with approve and merge rebound in `$T/.config/lazyhub/lazyhub.toml` (`[actions."pr.approve"] keys = ["a", "Y"]`, `[actions."pr.merge"] keys = ["m", "W"]`): `Y` and `W` open their dialog in the PR detail (`g p`, Enter) and do nothing in the queue, the evidence view or the read-only diff.
 - [ ] `$T/gh.log` has no `pr merge`, `pr review`, `pr close`, REST write or GraphQL mutation.
 
-### A-05 — Footer keys are live
-- [ ] `]` and `[` change group, `r` refreshes, `+` loads more, `o` opens the browser (put a stub `open` on PATH), `?` opens help, `q` returns to the pane you came from.
+### A-05 — The labelled way into management
+From the evidence view of `platform#412`:
+- [ ] The footer shows `[Enter] manage`. Enter opens the PR detail, whose footer offers `a approve` and `m merge`; `a` opens a confirm dialog. Cancel it with `Esc`.
+- [ ] `Esc` from the PR detail returns to the queue on `platform#412`. `$T/gh.log` still has no write.
 
-### A-06 — Terminals and states
-- [ ] 80x24: every row fits, nothing wraps or flashes. `LANG=C` or `NO_COLOR=1`: ASCII glyphs, no colour.
-- [ ] `LAZYHUB_ALPHA_QUEUE=empty` shows `Nothing needs your attention here`; `auth` says you are not signed in; `rate` names the rate limit; none show stale rows as current.
+### A-06 — Footer keys are live
+- [ ] In the queue `]` and `[` change group, `r` refreshes, `+` loads more, `o` calls the stub opener (`$T/opened.log`), `/` finds (`/ledger`, Enter keeps the filter, Esc clears it, no new gh call), `?` opens help listing the queue's own keys first, `q` returns to Focus.
+- [ ] Set `[app] default_pane = "queue"`: plain launch opens the queue. On `platform#409` (red), `K`, `S` and `f` open collisions, the story and why-red, and `Esc` returns to the same row; `f` on `platform#412` (green) says CI is not red and stays in the queue; `q` lands on Focus.
+
+### A-07 — Terminals and states
+- [ ] 80x24: every row fits, nothing wraps or flashes, also on the PR list (`g p`) with the focused row's popover open. `LANG=C` or `NO_COLOR=1`: ASCII glyphs, no colour.
+- [ ] Launched from a folder that is not a git checkout (with the saved repository): the queue says `scope: account` and has no repo scope.
+- [ ] `LAZYHUB_ALPHA_QUEUE=empty` shows `Nothing needs your attention here`; `auth` says you are not signed in with `Fix: gh auth login`; `rate` names the rate limit; `sso` names SAML SSO with `Fix: gh auth refresh -h github.com`; `ghes` (with `GH_HOST=ghe.acme.io`) gives `Fix: gh auth login --hostname ghe.acme.io`. None show stale rows as current, and the header says `not read`, not `loading`.
 - [ ] `LAZYHUB_ALPHA_HOSTILE=1`: titles, bodies, branch names, file paths, check names and the check log cause no beep, cursor jump, clipboard write or link; the inert words stay visible with a visible escape picture where the control byte was.
 
 ---

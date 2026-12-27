@@ -55,13 +55,13 @@
 
 <span class="c"># no install</span>
 <span class="p">$ </span>npx lazyhub</code></pre>
-    <p>This is <code>saketh-kowtha/lazyhub</code>, not the unrelated Go project <code>ryo-ma/lazyhub</code> that also documents a Homebrew tap. Published npm and Homebrew versions can lag the repository's <code>main</code> branch. If a feature on this site is missing, compare <code>lazyhub --version</code> with the <a href="https://github.com/saketh-kowtha/lazyhub/releases">releases</a> and check <code>lazyhub --help</code>.</p>
+    <p>This is <code>saketh-kowtha/lazyhub</code>, not the unrelated Go project <code>ryo-ma/lazyhub</code> that also documents a Homebrew tap. This guide describes release 26.7.0 (2026-12-26), the current npm and Homebrew version. Published versions can lag the repository's <code>main</code> branch. If a feature on this site is missing, compare <code>lazyhub --version</code> with the <a href="https://github.com/saketh-kowtha/lazyhub/releases">releases</a> and check <code>lazyhub --help</code>.</p>
 
     <h2 id="first-run">First run</h2>
     <ol class="steps">
       <li>Run <code>lazyhub</code>. It checks that Node is new enough, that <code>gh</code> is installed and that you are signed in. Each failure prints one line saying what is wrong and the exact command to fix it, never a stack trace.</li>
-      <li>Inside a clone of a GitHub repository, lazyhub uses that repository. Elsewhere, on the first interactive run, a short picker lets you search your repositories or type <code>owner/name</code>. When setup completes it writes <code>~/.config/lazyhub/lazyhub.toml</code>. Cancelling saves nothing.</li>
-      <li>You land on <strong>Focus</strong>: PRs waiting for your review, your open PRs and issues assigned to you. Press <kbd>g</kbd> <kbd>q</kbd> for the review queue, <kbd>?</kbd> for help in any view, <kbd>q</kbd> or <kbd>Esc</kbd> to go back.</li>
+      <li>On the first interactive run (no config file yet) a short picker opens. Inside a clone of a GitHub repository, that repository is listed first as <em>(current directory)</em> and selected, so <kbd>Enter</kbd> opens it; you can also search your repositories or type <code>owner/name</code>. The picker only reads through <code>gh</code>. When you pick, lazyhub writes <code>~/.config/lazyhub/lazyhub.toml</code> with that repository; cancelling saves nothing. Later launches skip the picker.</li>
+      <li>You land on <strong>Focus</strong>: PRs waiting for your review, your open PRs and issues assigned to you. Press <kbd>g</kbd> <kbd>q</kbd> for the review queue, <kbd>?</kbd> for help in any view, <kbd>q</kbd> or <kbd>Esc</kbd> to go back. To land on the review queue instead, set <code>default_pane = "queue"</code> under <code>[app]</code> (<a href="config.html#queue">config</a>).</li>
     </ol>
     <p>Rerun the picker any time with <code>lazyhub --onboarding</code>.</p>
 
@@ -70,7 +70,7 @@
     <pre><code><span class="p">$ </span>gh auth login
 <span class="p">$ </span>gh auth status</code></pre>
     <ul>
-      <li>An interactive launch with no session can start the <code>gh</code> login flow for you.</li>
+      <li>With no session, an interactive launch asks before it runs <code>gh auth login</code> for you; only <code>y</code> or <code>yes</code> accepts, and otherwise it prints the command and exits. If <code>GITHUB_TOKEN</code> is set, it first tries to sign <code>gh</code> in with that token, passed on stdin. On the very first run the picker instead shows that you are not signed in, with the command, and changes nothing. lazyhub never asks you for a token itself.</li>
       <li>In scripts and CI, set <code>GH_TOKEN</code> instead.</li>
       <li>With several accounts, switch with <code>gh auth switch</code>; lazyhub follows the active one.</li>
       <li>Behind SAML SSO, lazyhub tells you when an organization has not authorized your token and prints <code>gh auth refresh -h github.com</code>.</li>
@@ -94,10 +94,10 @@
 
     <h2 id="review">Review a pull request</h2>
     <ol class="steps">
-      <li>Press <kbd>g</kbd> <kbd>q</kbd>. Each row says why the PR needs you. <kbd>]</kbd> and <kbd>[</kbd> change status group. Launched inside a clone, the queue shows that repository; <kbd>s</kbd> switches to your whole account, an organisation or a repository set (see <a href="config.html#queue"><code>[queue]</code></a>).</li>
-      <li>Press <kbd>Enter</kbd> to open its <strong>evidence</strong>: facts with their source and read time. From there <kbd>d</kbd> opens the diff and <kbd>Enter</kbd> the full PR. <kbd>Esc</kbd> returns you to the queue where you were.</li>
+      <li>Press <kbd>g</kbd> <kbd>q</kbd>. The queue opens on <em>Start here</em>, ranked into needs you, waiting on others and stale; the strip under the list says why the selected PR is there and which keys ranked it. <kbd>]</kbd> and <kbd>[</kbd> change status group and <kbd>/</kbd> finds in the loaded rows. Launched inside a clone, the queue shows that repository; <kbd>s</kbd> switches to your whole account, an organisation or a repository set (see <a href="config.html#queue"><code>[queue]</code></a>). From a row, <kbd>S</kbd> opens the review story, <kbd>f</kbd> why CI is red and <kbd>K</kbd> collisions.</li>
+      <li>Press <kbd>Enter</kbd> to open its <strong>evidence</strong>: facts with their source and read time, under GitHub's section names (<kbd>1</kbd>-<kbd>4</kbd> jump to Conversation, Commits, Checks, Files changed). <kbd>r</kbd> reads again. <kbd>d</kbd> opens the diff read-only, with the evidence beside it. <kbd>Enter</kbd>, labelled <em>manage</em>, opens the full PR, which is where write actions live. <kbd>Esc</kbd> returns you to the queue on the same row, group and filter.</li>
       <li>From a PR, <kbd>f</kbd> shows why CI is red, <kbd>V</kbd> checks the description's claims against the diff, <kbd>K</kbd> lists open PRs that touch the same files and <kbd>s</kbd> walks the diff step by step.</li>
-      <li>Press <kbd>d</kbd> for the diff, <kbd>c</kbd> to comment, and <kbd>a</kbd>, <kbd>x</kbd> or <kbd>m</kbd> to approve, request changes or merge. Writes you start yourself ask for confirmation first.</li>
+      <li>In the full PR, press <kbd>d</kbd> for the diff, <kbd>c</kbd> to comment, and <kbd>a</kbd>, <kbd>x</kbd> or <kbd>m</kbd> to approve, request changes or merge. Writes you start yourself ask for confirmation first.</li>
     </ol>
     <p>The queue, evidence, claims, collisions, story and why-red views are read-only and show <em>unknown</em> when GitHub did not return a fact. In the PR list, <kbd>Enter</kbd> opens the plain detail. To have it jump to a failing check log, Files changed or the merge conflict instead, set <code>smartEnter = true</code> under <code>[state]</code> in your config.</p>
 
@@ -114,7 +114,7 @@
     <ul>
       <li><code>lazyhub ai status</code> shows which AI provider is usable and why. AI runs a CLI you already have (<code>claude</code>, <code>codex</code>, <code>gemini</code>) in a sandbox using an API key or token from the environment.</li>
       <li><code>lazyhub ai login enable codex</code> opts in to using Codex's own signed-in subscription (asks for typed consent); <code>disable</code> revokes it. For Claude, run <code>claude setup-token</code> and export the token. Gemini login mode is not implemented.</li>
-      <li><code>lazyhub --mcp</code> (or <code>lazyhub mcp-server</code>) is a stdio MCP server with read-only tools for pull requests, diffs, checks, issues, notifications and branches. It never prompts and writes nothing to GitHub. Review-queue, evidence and why-red MCP tools are not shipped yet. See the <a href="https://github.com/saketh-kowtha/lazyhub/blob/main/docs/CONTRACT.md">contract</a>.</li>
+      <li><code>lazyhub --mcp</code> (or <code>lazyhub mcp-server</code>) is a stdio MCP server with read-only tools for pull requests, diffs, checks, issues, notifications and branches. It also offers the review tools <code>review_queue</code>, <code>pr_evidence</code>, <code>why_ci_red</code>, <code>claims_check</code>, <code>collisions</code> and <code>review_story</code>, with versioned JSON that says when GitHub answered only part of a read. It never prompts and writes nothing to GitHub. The same tools run from a shell: <code>lazyhub queue --json</code>, <code>lazyhub evidence 123 --json</code>, <code>why-red</code>, <code>claims</code>, <code>collisions</code> and <code>story</code> (<code>lazyhub queue --help</code>). See the <a href="https://github.com/saketh-kowtha/lazyhub/blob/main/docs/CONTRACT.md">contract</a>.</li>
     </ul>
 
     <h2 id="doctor">doctor and the other commands</h2>

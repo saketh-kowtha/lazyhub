@@ -34,13 +34,13 @@ lazyhub is in its Review Alpha stage ([roadmap](docs/ROADMAP.md)).
 
 - **An approval or enforcement system.** No GitHub App or required check enforces anything, and `doctor` reports coverage as advisory. Approval enforcement is a separate, optional stage that is not built.
 - **A verdict.** lazyhub shows facts, their sources and what is unknown. It never says a change is safe, and the claims check is a fixed set of rules, not a proof.
-- **An agent that writes.** The MCP server and the AI assistant are read-only. Review tools over MCP, a Claude Code plugin, hand-off to a coding agent and a GitHub Action that comments on PRs are not shipped.
+- **An agent that writes.** The MCP server and the AI assistant are read-only. Write tools over MCP (posting reviews or comments), a Claude Code plugin, hand-off to a coding agent and a GitHub Action that comments on PRs are not shipped.
 - **A stable 1.0.** Keys, views and config may still change between releases. Check `lazyhub --version` against the [changelog](CHANGELOG.md).
 - **Watching you.** There is no telemetry. The project only learns what you choose to send.
 
 ## Install
 
-Requirements: Node.js 20 or later and the [`gh` CLI](https://cli.github.com/), authenticated with `gh auth login` (check with `gh auth status`). If no session is found, an interactive start opens the GitHub CLI login flow.
+Requirements: Node.js 20 or later and the [`gh` CLI](https://cli.github.com/), authenticated with `gh auth login` (check with `gh auth status`). lazyhub has no login of its own. If `gh` has no session, an interactive start asks before it runs `gh auth login` for you (only `y` accepts; otherwise it prints the command and exits; with `GITHUB_TOKEN` set it first tries that token, on stdin), and the first-run picker shows the same message instead. It never asks you for a token.
 
 ```sh
 npm install -g lazyhub                  # npm
@@ -48,7 +48,7 @@ brew install saketh-kowtha/tap/lazyhub  # Homebrew
 npx lazyhub                             # try it without installing
 ```
 
-npm and Homebrew are the supported channels. A published release can lag `main`, so a feature below may be missing from an older install: check `lazyhub --version` and `lazyhub --help`.
+npm and Homebrew are the supported channels. This page describes release 26.7.0 (2026-12-26), the current npm and Homebrew version. A published release can lag `main`, so a feature below may be missing from an older install: check `lazyhub --version` against the [changelog](CHANGELOG.md).
 
 If your shell says `lazyhub: command not found` right after installing, open a new terminal or run `hash -r`, and make sure the npm global bin directory (`npm prefix -g`, then its `bin` folder) is on your `PATH`.
 
@@ -59,10 +59,12 @@ cd path/to/a-github-repo
 lazyhub
 ```
 
-1. First run only: pick a repository in the short setup (rerun any time with `lazyhub --onboarding`). The `Focus` pane opens with your review requests, your open PRs and your assigned issues.
-2. `g q` opens the review queue. Launched inside a clone, it starts on that repository; `s` switches to your whole account, an organisation or a repository set. `j`/`k` move, `Enter` opens the PR's evidence.
-3. In the evidence view, `d` opens the diff and `Enter` the full PR. In the PR, `f` shows why CI is red, `V` checks the description's claims and `e` opens the evidence. From the evidence view, `Esc` returns to the queue on the same row.
+1. First run only (no config file yet): a short picker lists your repositories, with the current directory's first and selected, so `Enter` opens it. Picking writes `~/.config/lazyhub/lazyhub.toml` with that repository; it reads through `gh` and changes nothing on GitHub (rerun any time with `lazyhub --onboarding`). The `Focus` pane opens with your review requests, your open PRs and your assigned issues.
+2. `g q` opens the review queue on "Start here": what needs you, what waits on others, what has gone stale, each row with the reason. Launched inside a clone it starts on that repository (after the first run); `s` switches to your whole account, an organisation or a repository set. `j`/`k` move, `/` finds, `Enter` opens the PR's evidence.
+3. In the evidence view, `1`-`4` jump to Conversation, Commits, Checks and Files changed, `d` opens the diff read-only, and `Enter` (labelled `manage`) opens the full PR, where write actions live. In the PR, `f` shows why CI is red, `V` checks the description's claims and `e` opens the evidence. From the evidence view, `Esc` returns to the queue on the same row.
 4. `?` shows the keys for the current view. `:` opens the command palette. `q` goes back.
+
+To start on the review queue instead of Focus, set `default_pane = "queue"` under `[app]`.
 
 Other ways in: `lazyhub owner/repo#123` (also `'#123'`, `123` or a PR/issue URL) opens an item directly and read-only; `lazyhub --repo owner/name` opens another repository for that launch without saving it; `:` then "Switch repository" changes it without restarting.
 
@@ -70,7 +72,7 @@ Other ways in: `lazyhub owner/repo#123` (also `'#123'`, `123` or a PR/issue URL)
 
 ### Triage: find work that needs you
 
-- **Review queue** (`g q`): open PRs that request your review or that you opened, each with the reason it needs attention. It starts on the repository you launched in (from the current directory or `--repo`); `s` cycles to the whole account, the organisations in `[queue].orgs` and the repository sets in `[queue.sets]`. `]`/`[` change status group, `Enter` opens the PR's evidence, `o` opens it in the browser, `+` loads more.
+- **Review queue** (`g q`): open PRs that request your review or that you opened, each with the reason it needs attention. It opens on "Start here", which ranks them into needs you, waiting on others and stale and names the sort keys for the selected row (there is no score). Row badges show size, failing CI, merge conflicts, collisions and bot authors, plus a PR that changed since your review and a review of yours that is blocking someone. It starts on the repository you launched in (from the current directory or `--repo`); `s` cycles to the whole account, the organisations in `[queue].orgs` and the repository sets in `[queue.sets]`. `]`/`[` change status group, `/` finds within the loaded rows, `Enter` opens the PR's evidence, `S`, `f` and `K` open the row's review story, why CI is red and collisions, `o` opens it in the browser, `+` loads more. `Esc` from any of them returns to the same row, group and filter.
 - **Focus, PRs, Issues, Branches, Actions and Notifications** panes (`g h`, `g p`, `g i`, `g b`, `g a`, `g n`, or `1`-`9`). Lists page through what GitHub returns and say so when GitHub's own search cap applies, for example `1000 of 5000`.
 - **Fewer key presses.** Row actions work without opening the PR (`a` approve, `x` request changes, `c` comment, `m` merge, `l` labels, `b` checkout; destructive ones still confirm). The PR state filter is remembered per repository, and the PR scope (mine, reviewing, all) is remembered across launches.
 - **Smart Enter** is opt-in: set `[state] smartEnter = true` and `Enter` on an open PR row jumps to the failed check log, the diff (when your review is requested) or the conflict summary. By default `Enter` opens the plain PR detail.
@@ -78,7 +80,7 @@ Other ways in: `lazyhub owner/repo#123` (also `'#123'`, `123` or a PR/issue URL)
 
 ### Review: understand the change
 
-- **Review evidence** (`e` in a PR, or `Enter` in the queue): read-only facts, their sources, how fresh they are, and the head commit that was inspected. `r` reads again, `d` opens the diff, `Enter` the full PR, and `Esc` returns to the queue where you left it.
+- **Review evidence** (`e` in a PR, or `Enter` in the queue): read-only facts under GitHub's section names, each with its source, how fresh it is and a plain sentence on what it means and what it does not. The header names the head commit that was inspected; the view warns when the reading is stale, when the head moves or when the base branch changes, and anything GitHub did not return says `unknown`. `1`-`4` jump to a section, `r` reads again, `d` opens the diff read-only with the evidence beside it, `Enter` (`manage`) opens the full PR, and `Esc` returns to the queue where you left it.
 - **Review story** (`s`): a guided step-by-step walkthrough of the diff (`n`/`p` step, `Enter` opens the diff at the file, `Space` expands the noise step).
 - **Claims check** (`V`): finds claims such as "adds tests" in the description and marks each verified, contradicted or unverifiable against the changed files and patches, with evidence. It is deterministic and uses no AI unless you press `A`: then a configured AI provider may propose free-form claims, which are marked AI and checked against the diff like the rest. The AI never sets a status. Prose that is not a recognised claim is ignored.
 - **Diff** (`d`): files load per file, unified or split (`w`), file tree (`T`), file jump (`t`), comment threads (`{`/`}`), inline comment, edit and delete (`c`, `e`, `Ctrl+X`), open in `$EDITOR` (`E`).
@@ -108,15 +110,15 @@ Press `?` in any view for the authoritative list. `Space` is the leader key; `:`
 |---|---|
 | Everywhere | `?` help, `:` palette, `,` settings, `Tab`/`Shift+Tab` next/previous pane, `1`-`9` jump to pane (list views), `g h/p/i/b/a/n/q` go to Focus/PRs/Issues/Branches/Actions/Notifications/queue, `q` back (quits at the root), `Esc` back (never quits), `Ctrl+A` AI assistant |
 | Lists | `j`/`k` move, `gg`/`G` top/bottom, `/` search, `r` refresh, `Enter` open |
-| PR list | `d` diff, `a` approve, `x` request changes, `c` comment, `m` merge, `X` close, `l` labels, `A` assignees, `R` reviewers, `b` checkout, `y` copy URL, `o` browser, `f` cycle state filter, `O`/`C`/`M` open/closed/merged, `s` cycle scope, `@` author, `p` preview, `n` new PR |
-| Review queue | `Enter` evidence, `o` browser, `]`/`[` group, `s` scope, `+` more |
-| Evidence | `j`/`k` scroll, `r` refresh, `d` diff, `Enter` PR detail, `Esc` back |
+| PR list | `d` diff, `a` approve, `x` request changes, `c` comment, `m` merge, `X` close, `l` labels, `A` assignees, `R` reviewers, `b` checkout, `v` mark row, `y` copy URL (every marked one), `o` browser, `f` cycle state filter, `O`/`C`/`M` open/closed/merged, `s` cycle scope, `@` author, `p` preview, `n` new PR |
+| Review queue | `Enter` evidence, `/` find, `S` story, `f` why red, `K` collisions, `o` browser, `]`/`[` group, `s` scope, `+` more, `r` refresh |
+| Evidence | `j`/`k` scroll, `1`-`4` section, `r` refresh, `d` read-only diff, `Enter` PR detail (manage), `Esc` back |
 | PR detail | `e` evidence, `s` story, `V` claims, `K` collisions, `f` why red, `c` checks, `d` diff, `v` comments, `C` conflicts / CI, `D` draft/ready, `B` base branch, `E` editor, plus `a` `x` `m` `X` `l` `A` `R` `o` |
 | Review story | `n`/`p` next/previous step, `Enter` open diff, `Space` expand |
 | Checks | `Enter` log, `o` browser, `Ctrl+R` re-run, `Esc` back |
 | Diff | `]`/`[` file, `}`/`{` thread, `t` file jump, `T` tree, `w` split/unified, `n`/`N` match, `g l` go to line, `c` comment, `e` edit, `Ctrl+X` delete, `A` AI review, `v` comments, `E` editor |
 | Comments | `c` reply, `e` edit, `Ctrl+X` delete, `z` resolve, `f` filter, `J` jump to diff |
-| Issues | `n` new, `X` close, `l` labels, `A` assignees, `f` filter, `O`/`C` open/closed, `s` sort, `y` copy URL, `o` browser; in detail `c` reply, `Q` quote, `e` edit, `n` show new comments |
+| Issues | `n` new, `X` close, `l` labels, `A` assignees, `f` filter, `O`/`C` open/closed, `s` sort, `v` mark row, `y` copy URL (every marked one), `o` browser; in detail `c` reply, `Q` quote, `e` edit, `n` show new comments |
 | Branches | `Enter` checkout, `n` new, `p` push, `Ctrl+X` delete |
 | Actions | `Enter`/`l` logs, `Ctrl+R` re-run, `X` cancel, `F` clear branch filter |
 | Notifications | `Enter` open, `u` mark read, `U` mark all |
@@ -133,6 +135,9 @@ name = "lazyhub-dark"
 
 [defaults]
 repo = "owner/name"
+
+[app]
+default_pane = "queue"   # opt in: start on the review queue (default "focus")
 
 [state]
 smartEnter = true   # opt in: Enter jumps to the failed log, diff or conflicts

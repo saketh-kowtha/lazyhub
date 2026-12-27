@@ -472,7 +472,8 @@ function QueueScreen({ onOpen, onOpenRow, onPaneState, innerWidth, listHeight, q
       <Box height={1} overflow="hidden" justifyContent="space-between">
         <Text wrap="truncate">
           <Text color={t.ui.selected} bold>Review queue</Text>
-          <Text color={t.ui.dim}>{`  ${meta ? `${scope.kind === 'account' ? `account @${sanitizePath(String(meta.account))}` : sanitize(scope.label)} · ${sanitize(meta.host)}` : 'loading'}`}</Text>
+          {/* No reading yet: still loading, or the first read failed (then it is not loading any more). */}
+          <Text color={t.ui.dim}>{`  ${meta ? `${scope.kind === 'account' ? `account @${sanitizePath(String(meta.account))}` : sanitize(scope.label)} · ${sanitize(meta.host)}` : failure && !queue.loading ? 'not read' : 'loading'}`}</Text>
         </Text>
         <Text color={failure && hasRows ? t.ci.pending : t.ui.dim} wrap="truncate">{fresh}</Text>
       </Box>
