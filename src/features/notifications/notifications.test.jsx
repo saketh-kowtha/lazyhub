@@ -114,3 +114,45 @@ describe('notification list selection memory (R8)', () => {
     expect(onNavigateTo).toHaveBeenCalledWith(expect.objectContaining({ id: '2' }))
   })
 })
+
+describe('notification list keys while a dialog is open (R8, no `if (dialog) return`)', () => {
+  it('the confirm dialog owns the keys: j, r and u reach neither the list nor the writes', async () => {
+    const mk = (id) => ({ id, unread: true, reason: 'mention', updatedAt: '2026-06-06T10:00:00Z', repository: { name: 'repo' }, subject: { title: `Thread ${id}`, type: 'Issue' } })
+    const refetch = vi.fn()
+    useGh.mockReturnValue({ data: [mk('1'), mk('2'), mk('3')], loading: false, error: null, refetch })
+    const onNavigateTo = vi.fn()
+    const onPaneState = vi.fn()
+    const view = renderWithProviders(<NotificationList repo="owner/repo" onNavigateTo={onNavigateTo} onPaneState={onPaneState} />)
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Thread 1'))
+    await sendInput('U')
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Mark all notifications as read?'))
+    expect(onPaneState).toHaveBeenCalledWith({ dialogHint: 'markAll' })
+    await sendInput('j'); await sendInput('r'); await sendInput('u')
+    await flush(30)
+    expect(refetch).not.toHaveBeenCalled()
+    expect(markNotificationRead).not.toHaveBeenCalled()
+    await sendInput('', { escape: true })
+    await waitForExpectation(() => expect(view.lastFrame()).not.toContain('Mark all notifications as read?'))
+    expect(onPaneState).toHaveBeenLastCalledWith({ dialogHint: null })
+    // Back on the list: the cursor did not move while the dialog was open, and keys reach the list again.
+    await sendInput('j')
+    await flush(20)
+    await sendInput('', { return: true })
+    expect(onNavigateTo).toHaveBeenCalledWith(expect.objectContaining({ id: '2' }))
+  })
+
+  it('reports loading, error and count to the shell when they change, not when the callback does', async () => {
+    useGh.mockReturnValue({ data: [], loading: true, error: null, refetch: vi.fn(), isStale: false })
+    const onPaneState = vi.fn()
+    // The parent re-renders three times and hands down a new callback each time.
+    function Parent() {
+      const [n, setN] = React.useState(0)
+      React.useEffect(() => { if (n < 3) { const id = setTimeout(() => setN(n + 1), 5); return () => clearTimeout(id) } }, [n])
+      return <NotificationList repo="owner/repo" onNavigateTo={() => {}} onPaneState={s => onPaneState(s)} />
+    }
+    renderWithProviders(<Parent />)
+    await flush(60)
+    const reports = onPaneState.mock.calls.filter(([s]) => 'count' in s)
+    expect(reports).toEqual([[{ loading: true, error: null, count: 0, isStale: false }]])
+  })
+})

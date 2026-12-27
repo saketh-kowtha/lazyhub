@@ -213,8 +213,9 @@ makes is declared in `src/data/mutations/` with the key prefixes it invalidates 
 that PR's reads and the PR lists; a merge: the repository; an issue comment: that issue and
 the issue lists); an undeclared write falls back to the whole repository.
 
-**Planned (#486, #487).** The panes still page by hand; moving them onto
-`useInfiniteQuery`, `useListController` and `QueryBoundary` is the pane migration.
+**Planned (#487).** The shared primitives are built and Notifications runs on them (R8 #486). The Issues and PR lists
+still page by hand; moving them onto `useInfiniteQuery` (and the remaining panes onto `useListController` and
+`QueryBoundary`) is the pane migration.
 
 ### D15 - Services layer
 
