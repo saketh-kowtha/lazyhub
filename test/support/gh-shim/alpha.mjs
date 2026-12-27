@@ -14,8 +14,11 @@
 //   LAZYHUB_ALPHA_QUEUE=empty     the queue searches return nothing
 //   LAZYHUB_ALPHA_QUEUE=rate      the queue search fails with GitHub's GraphQL rate-limit wording
 //   LAZYHUB_ALPHA_QUEUE=auth      the queue search fails as if gh were not signed in
+//   LAZYHUB_ALPHA_QUEUE=sso       the queue search fails with GitHub's SAML SSO enforcement wording (an org has not authorized the token)
+//   LAZYHUB_ALPHA_QUEUE=ghes      the queue search fails as gh does when it has no login for the Enterprise host (run with GH_HOST)
 //   LAZYHUB_ALPHA_HOSTILE=1       every GitHub-authored string carries terminal control sequences
-import { appendFileSync } from 'node:fs'
+import { appendFileSync, existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { node, requestedTeam, requestedUser, checkRollup, PASS, FAIL } from '../../../src/features/queue/queue.fixtures.js'
 import { GH_STDERR } from '../../../src/executor/gh-stderr-fixtures.js'
 import pty from './pty.mjs'
@@ -48,8 +51,15 @@ const viewer = { login: 'octocat' }
 const queryOf = args => (args.find(a => a.startsWith('query=')) || '').slice(6)
 const field = (args, name) => (args.find(a => a.startsWith(`${name}=`)) || '').slice(name.length + 1)
 
+const QUEUE_FAILURES = {
+  auth: GH_STDERR.not_signed_in,
+  rate: GH_STDERR.rate_graphql,
+  sso: GH_STDERR.sso_graphql,
+  ghes: GH_STDERR.not_signed_in_ghes,
+}
+
 function failQueue(mode) {
-  const fixture = mode === 'auth' ? GH_STDERR.not_signed_in : { stderr: GH_STDERR.rate_graphql.stderr, exitCode: 1 }
+  const fixture = QUEUE_FAILURES[mode]
   process.stderr.write(fixture.stderr)
   process.exit(fixture.exitCode)
 }
@@ -65,7 +75,7 @@ export default function handle(args, out) {
     const pr = prs().find(p => p.number === number && p.repository.nameWithOwner === repo)
     if (query.includes('reviewRequested: search')) {
       const mode = process.env.LAZYHUB_ALPHA_QUEUE
-      if (mode === 'auth' || mode === 'rate') failQueue(mode)
+      if (Object.hasOwn(QUEUE_FAILURES, mode)) failQueue(mode)
       // A repo:owner/name qualifier in the search narrows the result, as GitHub does (the repo scope of the queue).
       const only = /(?:^|\s)repo:(\S+)/.exec(field(args, 'reviewQuery'))?.[1]
       const all = mode === 'empty' ? [] : prs().filter(p => !only || p.repository.nameWithOwner === only)
@@ -106,6 +116,11 @@ export default function handle(args, out) {
     if (a0 === 'run' && a1 === 'view' && args.includes('--log-failed')) out(`test\tRun npm test\t2026-11-06T12:00:00Z AssertionError: ${h('boom')}\n`)
   }
   // The repository this fixture's account works in (the launch directory's origin is acme/platform).
+  // Like gh, `repo view` without a repository argument needs a git checkout: launched elsewhere it fails.
+  if (a0 === 'repo' && a1 === 'view' && (!args[2] || args[2].startsWith('-')) && !existsSync(join(process.cwd(), '.git'))) {
+    process.stderr.write('failed to run git: fatal: not a git repository (or any of the parent directories): .git\n')
+    process.exit(1)
+  }
   if (a0 === 'repo' && a1 === 'view') out({ name: 'platform', owner: { login: 'acme' }, nameWithOwner: 'acme/platform' })
   if (a0 === 'api' && a1?.startsWith('user/repos')) out([{ full_name: 'acme/platform' }])
   if (a0 === 'repo' && a1 === 'list') out([{ name: 'platform', nameWithOwner: 'acme/platform' }])

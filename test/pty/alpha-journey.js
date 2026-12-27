@@ -2,12 +2,16 @@
 // in test/support/gh-shim/alpha.mjs. No provider, App, MCP or AI configuration exists in any run.
 //
 // Flows (each has its own throwaway HOME, repository and stub `open`):
-//   journey      first launch inside a repo (picker) -> Focus -> queue -> why -> evidence -> back (row kept) -> queue keys -> q
-//   boundary     approve / merge / request-changes / close / merged-filter keys in the queue and the evidence view:
-//                no gh write, no confirm dialog (with a positive control: the same key opens a dialog in the PR detail)
+//   journey      first launch inside a repo (picker) -> Focus -> queue -> why -> evidence (1-4 sections, r) -> diff -> back
+//                (row kept) -> queue keys -> find -> q -> PR list with the row popover open
+//   boundary     approve / merge / request-changes / close / merged-filter keys, and approve / merge rebound to extra keys
+//                in [actions.*] (a configured alias), in the queue, the evidence view and the read-only diff: no gh write,
+//                no confirm dialog (with positive controls: the same keys open a dialog in the PR detail). Then the one
+//                labelled way out, Enter `manage` in the evidence view, reaches the management PR detail; Esc returns to the queue row
 //   narrow       the journey at 80x24 as a return launch (saved repository, no picker): every frame fits, nothing wraps
 //   ascii        LANG=C at 120x30: the whole journey is ASCII; NO_COLOR is set in every flow, so no colour codes at all
-//   empty/auth/rate   the queue's empty state and its two day-one failures, each with the cause
+//   outside      launched outside any git checkout (saved repository): the queue is account-wide, there is no repo scope
+//   empty/auth/rate/sso/ghes   the queue's empty state and its day-one failures, each with the cause and the fix
 //   hostile      GitHub text full of OSC 52 / OSC 8 / CSI / BEL / ESC reaches the terminal as none of them
 //   start queue  [app].default_pane = "queue": plain lazyhub opens the queue; K / S / f on a row open collisions,
 //                the story and why-red, Esc returns with the row kept; the blocking signal is on the sig line (#177)
@@ -46,7 +50,7 @@ async function waitUntil(check, label, timeoutMs = 10000) {
 }
 
 /** Start lazyhub inside a throwaway repository whose origin is acme/platform, with the alpha fixture gh. */
-function start({ cols = 100, rows = 30, env = {}, saved = true, config = '' } = {}) {
+function start({ cols = 100, rows = 30, env = {}, saved = true, config = '', outside = false, origin = 'https://github.com/acme/platform.git' } = {}) {
   const temp = mkdtempSync(join(tmpdir(), 'lazyhub-pty-alpha-'))
   const bin = join(temp, 'bin')
   mkdirSync(bin, { recursive: true })
@@ -57,7 +61,9 @@ function start({ cols = 100, rows = 30, env = {}, saved = true, config = '' } = 
     writeFileSync(join(bin, name), `#!/bin/sh\necho "${name} $*" >> ${JSON.stringify(opened)}\n`)
     chmodSync(join(bin, name), 0o755)
   }
-  const cwd = makeRepo(join(temp, 'work', 'platform'), { origin: 'https://github.com/acme/platform.git' })
+  // Outside a checkout the launch directory is a plain folder: no remote, and `gh repo view` fails there as it does for real.
+  const cwd = outside ? join(temp, 'work', 'plain') : makeRepo(join(temp, 'work', 'platform'), { origin })
+  if (outside) mkdirSync(cwd, { recursive: true })
   // A return launch has a saved repository (#290) and goes straight to Focus; a first launch shows the picker.
   if (saved || config) {
     mkdirSync(join(temp, '.config', 'lazyhub'), { recursive: true })
@@ -132,6 +138,16 @@ function start({ cols = 100, rows = 30, env = {}, saved = true, config = '' } = 
     const at = lines.findIndex(l => /^\s*>\s/.test(l))
     return at < 0 ? '' : `${at}:${lines[at].trim().slice(0, 24)}`
   }
+  /** The evidence section heading the selected row sits under ("3 Checks"): the nearest heading above the `>` line. */
+  s.sectionOfSelection = () => {
+    const lines = screen.text().split('\n')
+    const at = lines.findIndex(l => /^\s*>\s/.test(l))
+    for (let i = at - 1; i >= 0; i -= 1) {
+      const head = /^\s*(Attention|[1-4] (?:Conversation|Commits|Checks|Files changed)|Written by the author.*|Not read)\s*$/.exec(lines[i])
+      if (head) return head[1]
+    }
+    return ''
+  }
   /** Scroll a long view with j until a row is on screen (a short terminal shows only the top of the evidence). Each j is seen to land, so none is still queued when this returns. */
   s.scrollTo = async (re, label) => {
     for (let step = 0; step < 40 && !re.test(screen.text()); step += 1) await s.settle('j', s.selection, `${label}: j moves the cursor`)
@@ -185,9 +201,13 @@ async function runJourney({ cols, rows, label, ascii = false, firstRun = false }
     // 1. Focus -> queue. Every row says why it is there; the strip repeats it for the cursor row.
     await s.openQueue()
     await s.waitFor(/scope: (repo|account)/, `${label}: the scope line`)
-    // Once the repo scope (#177 amendment, #643) is on main the queue starts on the launch repository and this
-    // branch is the only path; before that the queue is account-wide from the start and the branch is skipped.
-    if (/scope: repo/.test(s.text())) {
+    // Repository precedence decides the scope (#177 amendment, #643): a repository picked in the first-run flow
+    // does not narrow the queue, so a first launch is account-wide; a return launch inside the clone takes its
+    // repository from the directory and starts on it, with the account one key (s) away.
+    if (firstRun) {
+      assert.match(s.text(), /scope: account/, `${label}: a first launch (repository picked in the first-run flow) is account-wide`)
+    } else {
+      await s.waitFor(/scope: repo/, `${label}: a return launch inside the clone starts on its repository`)
       assert.match(s.text(), /scope: repo acme\/platform\b/, `${label}: the queue starts on exactly the launch repository`)
       await s.waitFor(/platform#412/, `${label}: the launch repository's rows`)
       assert.doesNotMatch(s.text(), /ledger#88/, `${label}: no other repository's PR is shown in the repo scope`)
@@ -252,6 +272,18 @@ async function runJourney({ cols, rows, label, ascii = false, firstRun = false }
     assert.doesNotMatch(s.text(), /no_test_files_changed/, `${label}: no file observation is invented when the list failed`)
     // The selected row is explained in plain words (#175).
     await s.waitFor(/why: /, `${label}: the selected row has a plain explanation`)
+    // The evidence footer's own keys do what it says (#127, #175): Enter is labelled as the way into
+    // management, 1-4 jump to the GitHub-named sections, r reads every fact again with the rows kept.
+    await s.waitFor(/\[Enter\] manage/, `${label}: the footer labels Enter as the way into management`)
+    for (const [key, section] of [['3', '3 Checks'], ['2', '2 Commits'], ['1', '1 Conversation']]) {
+      s.write(key)
+      await waitUntil(() => (s.sectionOfSelection() === section ? true : `${s.sectionOfSelection() || 'no section'}\n${s.text()}`), `${label}: ${key} jumps to ${section}`)
+    }
+    const evidenceReads = () => s.ghCalls().filter(a => a.some(x => x.includes('EvidenceFields'))).length
+    const readsBefore = evidenceReads()
+    s.write('r')
+    await waitUntil(() => (evidenceReads() > readsBefore ? true : 'r did not read the evidence again'), `${label}: r reads the evidence again`)
+    await s.waitFor(/1 Conversation/, `${label}: the rows stay on screen while the evidence is read again`)
 
     // 4b. Evidence -> read-only diff -> back: the same row is still selected (#127).
     const selectedRow = () => (s.text().split('\n').find(l => /^\s*>\s/.test(l)) || '').trim()
@@ -295,6 +327,11 @@ async function runJourney({ cols, rows, label, ascii = false, firstRun = false }
     await s.gone(/Review queue/, `${label}: the queue is closed`)
     await s.waitFor(/Focus|Review requested/, `${label}: q returns to the pane`)
 
+    // 6. The PR list with the focused row's auto-popover open (its branch and checks drawn under the row). The frame
+    // checks below then cover it too: nothing wider than 80 columns at 80x24, ASCII only under LANG=C at 120x30.
+    await s.keys('gp')
+    await s.waitFor(/feature\/pty (?:→|>) main/, `${label}: the PR list with the focused row's popover open`)
+
     // eslint-disable-next-line no-control-regex
     if (ascii) assert.doesNotMatch(s.text(), /[^\x00-\x7f]/, `${label}: LANG=C renders ASCII only`)
     // eslint-disable-next-line no-control-regex
@@ -310,22 +347,30 @@ async function runJourney({ cols, rows, label, ascii = false, firstRun = false }
   }
 }
 
+// A user who rebinds approve and merge to extra keys (Y, W) in [actions.*]: the review context must refuse the
+// action, not just its default key (#295 reconciliation, "any configured alias").
+const ALIAS_CONFIG = '[actions."pr.approve"]\nkeys = ["a", "Y"]\n\n[actions."pr.merge"]\nkeys = ["m", "W"]\n'
+
 async function runBoundary() {
-  const s = start()
+  const s = start({ config: ALIAS_CONFIG })
   try {
     await s.ready()
-    // Positive control: in the PR detail the same key does open a write dialog, so DIALOG can see one.
+    // Positive controls: in the PR detail the default key and the configured alias do open a write dialog, so
+    // DIALOG can see one and the alias is live.
     await s.keys('gp')
     await s.waitFor(/PTY harness fixture PR|Pull Requests/, 'the PR list')
     await s.sendUntil('\r', /Fixture body/, 'control: the PR detail')
-    await s.sendUntil('a', DIALOG, 'control: a opens the approve dialog in the PR detail')
-    s.write('\x1b')
-    await s.gone(DIALOG, 'control: the dialog closes')
+    for (const key of ['a', 'Y', 'W']) {
+      await s.sendUntil(key, DIALOG, `control: ${key} opens a write dialog in the PR detail`)
+      s.write('\x1b')
+      await s.gone(DIALOG, `control: the dialog opened by ${key} closes`)
+    }
 
     await s.openQueue()
     await s.waitFor(/platform#412/, 'queue rows')
-    // approve, merge, request changes, close, merged filter, auto-merge, comment, labels, edit: none may act.
-    const KEYS = 'amxXMAcle'
+    // approve, merge, request changes, close, merged filter, auto-merge, comment, labels, edit, and the
+    // configured approve / merge aliases: none may act.
+    const KEYS = 'amxXMAcleYW'
     await s.keys(KEYS)
     // r (a refetch) seen in the gh log: the keys above were all read, so ] below arrives on its own.
     await s.settle('r', () => queueReads(s).length, 'the queue read the keys before r')
@@ -352,7 +397,7 @@ async function runBoundary() {
     // The evidence it was opened from sits beside the patch: inspected head, freshness, unknowns (#127).
     await s.waitFor(/evidence\s+\S/, 'the evidence strip in the read-only diff')
     await s.waitFor(/^▶/m, 'the diff rows with the cursor')
-    await s.keys('amxcAv')
+    await s.keys('amxcAvYW')
     // j moving the diff cursor shows the app read the keys above before it, so the Esc arrives alone.
     await s.settle('j', diffCursor, 'the diff read the keys before j')
     assert.doesNotMatch(s.text(), DIALOG, 'no confirm or review dialog in the read-only diff')
@@ -365,19 +410,41 @@ async function runBoundary() {
     assert.deepEqual(s.ghCalls().filter(mutating), [], 'no gh write from any key')
     const reviewStream = s.stream.slice(s.stream.lastIndexOf('Review queue'))
     assert.doesNotMatch(reviewStream, /Approve PR|Merge PR|Close PR|Request changes/, 'no write dialog was ever drawn in the review context')
+
+    // The one way out of the review context is labelled (#201 reconciliation): Enter `manage` in the evidence
+    // view opens the management PR detail, where the write keys are offered again behind their confirm
+    // dialog. Esc leaves management for the queue row the review started from.
+    await s.waitFor(cursorOn('platform#412'), 'transition: the cursor is on the reviewed row')
+    s.write('\r')
+    await s.waitFor(/Evidence\s+acme\/platform#412/, 'transition: the evidence view')
+    await s.waitFor(/\[Enter\] manage/, 'transition: the footer names Enter as the way into management')
+    s.write('\r')
+    await s.gone(/Evidence\s+acme\/platform#412/, 'transition: Enter leaves the evidence view')
+    await s.waitFor(/Fixture body/, 'transition: the management PR detail')
+    await s.waitFor(/a approve/, 'transition: the management detail offers its write keys')
+    await s.sendUntil('a', DIALOG, 'transition: a opens the approve confirm dialog in management')
+    s.write('\x1b')
+    await s.gone(DIALOG, 'transition: the dialog closes without a write')
+    s.write('\x1b')
+    await s.waitFor(/Review queue/, 'transition: Esc from the management detail returns to the queue')
+    await s.waitFor(cursorOn('platform#412'), 'transition: on the same row')
+    assert.deepEqual(s.ghCalls().filter(mutating), [], 'no gh write: the confirm dialog was cancelled')
     await s.quit()
   } finally {
     await s.close()
   }
 }
 
-async function runQueueState({ name, env, expected, forbidden }) {
-  const s = start({ env })
+async function runQueueState({ name, env, expected, also = [], forbidden, failed = false, origin, cols }) {
+  const s = start({ env, origin, cols })
   try {
     await s.ready()
     await s.openQueue()
     await s.waitFor(expected, `${name}: ${expected}`)
+    for (const re of also) await s.waitFor(re, `${name}: ${re}`)
     if (forbidden) assert.doesNotMatch(s.text(), forbidden, `${name}: ${forbidden}`)
+    // A read that failed is not still loading: the header says it was not read (#295).
+    if (failed) assert.match(s.text(), /Review queue\s+not read/, `${name}: the header says the queue was not read, not "loading"`)
     assert.deepEqual(s.ghCalls().filter(mutating), [], `${name}: no GitHub write`)
     // The queue is still a working view: q goes back.
     s.write('q')
@@ -414,6 +481,25 @@ async function runHostile() {
     assert.ok(s.stream.includes('LINK'), 'the hostile text was rendered (its visible words are on screen)')
     assert.ok(!existsSync(s.opened), 'nothing opened a browser or touched the clipboard')
     assert.deepEqual(s.ghCalls().filter(mutating), [], 'no GitHub write')
+    await s.quit()
+  } finally {
+    await s.close()
+  }
+}
+
+async function runOutside() {
+  const s = start({ outside: true })
+  try {
+    await s.ready()
+    await s.openQueue()
+    // Launched outside a checkout, the saved repository does not narrow the queue (#177 amendment, #643).
+    await s.waitFor(/scope: account/, 'outside: the queue is account-wide')
+    await s.waitFor(/ledger#88/, 'outside: rows from every repository')
+    assert.doesNotMatch(s.text(), /scope: repo/, 'outside: no repository scope without a launch repository')
+    assert.match(s.text(), /platform#412/, 'outside: the saved repository is still in the account-wide rows')
+    assert.deepEqual(s.ghCalls().filter(mutating), [], 'outside: no GitHub write')
+    s.write('q')
+    await s.gone(/Review queue/, 'outside: q leaves the queue')
     await s.quit()
   } finally {
     await s.close()
@@ -470,9 +556,16 @@ await timed('first launch 100x30', () => runJourney({ cols: 100, rows: 30, label
 await timed('read-only boundary', runBoundary)
 await timed('narrow 80x24', () => runJourney({ cols: 80, rows: 24, label: 'narrow 80x24' }))
 await timed('ascii 120x30', () => runJourney({ cols: 120, rows: 30, label: 'ascii 120x30', ascii: true }))
+await timed('outside a checkout', runOutside)
 await timed('empty queue', () => runQueueState({ name: 'empty queue', env: { LAZYHUB_ALPHA_QUEUE: 'empty' }, expected: /Nothing needs your attention here/ }))
-await timed('auth failure', () => runQueueState({ name: 'auth failure', env: { LAZYHUB_ALPHA_QUEUE: 'auth' }, expected: /not signed in/i, forbidden: /platform#412/ }))
-await timed('rate limit', () => runQueueState({ name: 'rate limit', env: { LAZYHUB_ALPHA_QUEUE: 'rate' }, expected: /rate limit/i, forbidden: /platform#412/ }))
+await timed('auth failure', () => runQueueState({ name: 'auth failure', env: { LAZYHUB_ALPHA_QUEUE: 'auth' }, expected: /not signed in/i, also: [/Fix: gh auth login/], forbidden: /platform#412/, failed: true, cols: 140 }))
+await timed('rate limit', () => runQueueState({ name: 'rate limit', env: { LAZYHUB_ALPHA_QUEUE: 'rate' }, expected: /rate limit/i, forbidden: /platform#412/, failed: true }))
+await timed('SSO not authorized', () => runQueueState({ name: 'SSO not authorized', env: { LAZYHUB_ALPHA_QUEUE: 'sso' }, expected: /has not authorized your gh token \(SAML SSO\)/, also: [/Fix: gh auth refresh -h github\.com/], forbidden: /platform#412/, failed: true, cols: 140 }))
+// GitHub Enterprise Server: the clone's remote and GH_HOST name the Enterprise host, and gh has no login for it.
+await timed('GHES not signed in', () => runQueueState({
+  name: 'GHES not signed in', env: { LAZYHUB_ALPHA_QUEUE: 'ghes', GH_HOST: 'ghe.acme.io' }, origin: 'https://ghe.acme.io/acme/platform.git',
+  expected: /not signed in/i, also: [/Fix: gh auth login --hostname ghe\.acme\.io/], forbidden: /platform#412/, failed: true, cols: 140,
+}))
 await timed('display safety', runHostile)
 await timed('start on the queue', runStartQueue)
 process.stdout.write(`PTY Alpha journey passed in ${Math.round((Date.now() - started) / 1000)}s\n`)

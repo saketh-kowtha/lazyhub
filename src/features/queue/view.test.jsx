@@ -237,6 +237,15 @@ describe('ReviewQueue empty and failed states', () => {
     await waitForExpectation(() => expect(frame(view)).toContain('GitHub CLI (gh) is not installed'))
   })
 
+  it('does not say "loading" in the header once the first load has failed (#295)', async () => {
+    const err = Object.assign(new Error('gh: command not found'), { code: 'ENOENT' })
+    const { view } = mount({ fetcher: vi.fn().mockRejectedValue(err) })
+    await waitForExpectation(() => expect(frame(view)).toContain('GitHub CLI (gh) is not installed'))
+    const header = frame(view).split('\n').find(l => l.includes('Review queue')) || ''
+    expect(header).toMatch(/Review queue\s+not read/)
+    expect(header).not.toMatch(/loading/)
+  })
+
   it('keeps the rows and says the refresh failed when a later fetch fails', async () => {
     const fetch = vi.fn().mockResolvedValueOnce(queueResult(sampleItems()))
     const { view } = mount({ fetcher: fetch })

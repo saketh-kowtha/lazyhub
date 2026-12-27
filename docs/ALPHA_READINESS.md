@@ -6,6 +6,35 @@ This is the evidence record for the Review Alpha gate in #134 and its 2026-10-22
 - **Verified on:** 2026-11-15.
 - **Verdict today: NO-GO.** Several gates are met in source, but the release gates cannot be met until a candidate is published with provenance, the read-only journey (#295) exists, and the pilot has run. See [Blocking for Dec 1](#blocking-for-dec-1).
 
+## Re-check 2026-12-27
+
+This section updates the per-gate status from the 2026-11-15 record below; where they differ, this section is current. It is a re-check of evidence, not a new go/no-go decision, which stays with the maintainer.
+
+- **Source checked:** `origin/main` at `a4ee887`. Release `26.7.0` is tag `v26.7.0` at `91cb9ee` (2026-12-26); `main` after it has only demo and docs commits (#692, #693, #694).
+- **Published:** `npm view lazyhub version dist-tags` gives `26.7.0` for both `latest` and `next`; `npm view lazyhub@26.7.0 dist.attestations` gives an SLSA v1 provenance attestation. The Homebrew formula in `saketh-kowtha/homebrew-tap` points at the `26.7.0` tarball. Release run 51990285458 (publish, post-publish smoke, GitHub release) succeeded.
+- **Verdict:** still not ready to call. The engineering gates are met or have a named gap; the pilot (#286) has not run (window Jan 5 to Feb 2, `PILOT_PLAN.md`) and #248 still has maintainer checklist items. The Dec 1 target window in the title has passed; [LAUNCH_PLAN.md](LAUNCH_PLAN.md) treats it as a target that moves with the gates (#629), and the pilot window is in [PILOT_PLAN.md](PILOT_PLAN.md).
+
+| # | Gate | Status now | Evidence |
+|---|---|---|---|
+| 1 | Agent write containment (#276) | met | #276 closed. The containment merges #332 (`0296a78`) and #324 (`58caa6c`) are ancestors of `v26.7.0` (`git merge-base --is-ancestor`), so the published artifact carries them. |
+| 2 | Release provenance (#248) | maintainer action (artifact side observed) | Attestation on `26.7.0` and the passing release run above. #248 stays open for its own checklist; revoking the old npm token is the item `PILOT_PLAN.md` records as still open (owner steps this record cannot see). |
+| 3 | Reproducible graph (#282) | met (closed; not re-run here) | #282 closed. The release workflow runs `scripts/record-toolchain.mjs --verify-clean` before and after the build. |
+| 4 | Read-only journey (#295) | met in source | `node test/pty/alpha-journey.js`, 12 flows: first launch, read-only boundary (default keys and `[actions.*]` aliases in queue, evidence and read-only diff; the labelled `manage` transition), 80x24 return launch, `LANG=C` 120x30, outside a checkout, empty, auth, rate limit, SAML SSO, GHES host, display safety, queue as start view. Flow table in [TEST_PLAN.md](TEST_PLAN.md); manual twin in [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md) Section 1b. |
+| 5 | Queue with in-repo filter (#177) | met, one named gap | #177 closed (#643 scopes, #657 ranking, #687 find and states, #690 start view and row keys). Gap: no cold-start cached first paint (no disk cache for the queue). |
+| 6 | Open by reference (#315) | met | closed; `runReferenceFlow` in `test/pty/run.js`. |
+| 7 | Day-one messages (#313) | met | closed; the queue's not-signed-in, rate-limit, SSO and GHES failures now run end to end in the journey. |
+| 8 | Memory and terminal budget (#311) | met | closed; the memory job pages the queue to 1,000 PRs across 500 repositories (#687). |
+| 9 | Keys via the registry (#312) | met | closed. |
+| 10 | SECURITY.md | not re-checked | unchanged since the record below. |
+| 11 | Public wording (#285) | met in source | README, `docs/index.html`, `docs/guide.html` and `docs/config.html` describe 26.7.0; the TOML examples on those pages are parsed and validated against the schema in `src/docs-sync.test.js`. |
+| 12 | Fixture demo | met | `docs/demo/tapes/tour.tape` (refreshed in #692, #693): queue, find, evidence, why CI is red, collisions, back to the queue; captioned as fixture data and no safety verdict. |
+| 13 | Pilot learning gates (#286) | not met (maintainer action) | `PILOT_PLAN.md` pins `26.7.0`; no session has run. |
+| 14 | Deprecation, supported versions, recovery | not re-checked | [RELEASING.md](RELEASING.md) and SECURITY.md unchanged since the record below. |
+
+The optional approval-release gates further down are unchanged and still not claimed.
+
+## Record of 2026-11-15
+
 Status vocabulary: **met** (evidence observed), **partial** (some acceptance criteria evidenced, some not), **not met**, **in progress** (work underway elsewhere), **maintainer action** (needs an owner step that code cannot perform). Nothing below is marked met without an observed result.
 
 ## Evidence run

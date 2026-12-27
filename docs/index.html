@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>lazyhub: review pull requests at terminal speed</title>
+  <title>lazyhub: review pull requests, evidence and CI from your terminal</title>
   <meta name="description" content="lazyhub is a keyboard-driven terminal workspace for reviewing GitHub pull requests, human or agent-authored: a review queue, evidence for each PR, claims check, collision radar and why CI is red. It uses your existing gh session and sends no telemetry.">
   <link rel="canonical" href="https://saketh-kowtha.github.io/lazyhub/">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1117'/%3E%3Cpath d='M9 8v14h9' fill='none' stroke='%237ee787' stroke-width='3'/%3E%3C/svg%3E">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="lazyhub: review pull requests at terminal speed">
+  <meta property="og:title" content="lazyhub: review pull requests, evidence and CI from your terminal">
   <meta property="og:description" content="A terminal workspace for reviewing GitHub pull requests: review queue, evidence, claims check, collision radar, why CI is red. Uses your gh session. No telemetry.">
   <meta property="og:url" content="https://saketh-kowtha.github.io/lazyhub/">
   <meta property="og:image" content="https://saketh-kowtha.github.io/lazyhub/demo/out/tour-queue.png">
@@ -34,7 +34,7 @@
 <main id="main">
   <div class="wrap">
     <section class="hero" aria-labelledby="hero-title">
-      <h1 id="hero-title">Review pull requests at terminal speed</h1>
+      <h1 id="hero-title">Review pull requests, evidence and CI from your terminal</h1>
       <p class="lede">lazyhub is a keyboard-driven terminal workspace for reviewing GitHub pull requests, whether a person or an agent wrote them. It tells you what needs your attention, shows the evidence behind a PR, and explains why CI is red. It runs on the <code>gh</code> session you already have.</p>
 
       <div class="tabs" role="group" aria-label="Install lazyhub">
@@ -94,13 +94,15 @@
       <div class="feature">
         <div>
           <h3>Review queue</h3>
-          <p>An explainable attention queue grouped by status: needs your review, CI failing, changes requested, waiting, ready. Launched inside a clone it shows that repository; <kbd>s</kbd> switches to your whole account, an organisation or a repository set from <code>[queue]</code> in your config. Open a row to land on its evidence and press <kbd>Esc</kbd> to come back to the same place.</p>
+          <p>An explainable attention queue. It opens on <em>Start here</em>, which ranks what needs you, what waits on others and what has gone stale, and names the sort keys for the selected row (no score). The other groups are by status: needs your review, CI failing, changes requested, waiting, ready. Row badges show size, failing CI, conflicts, collisions and bots, plus a PR that changed since your review or a review of yours that blocks someone. Launched inside a clone it shows that repository; <kbd>s</kbd> switches to your whole account, an organisation or a repository set from <code>[queue]</code> in your config. Open a row to land on its evidence and press <kbd>Esc</kbd> to come back to the same row, group and filter. To start on the queue instead of Focus, set <code>default_pane = "queue"</code> under <code>[app]</code>.</p>
         </div>
         <ul class="keys" aria-label="Review queue keys">
           <li><kbd>g</kbd> <kbd>q</kbd> open the queue</li>
           <li><kbd>]</kbd> <kbd>[</kbd> next and previous status group</li>
           <li><kbd>Enter</kbd> open the PR's evidence</li>
           <li><kbd>s</kbd> repository, account, organisation or set</li>
+          <li><kbd>/</kbd> find in the loaded rows</li>
+          <li><kbd>S</kbd> story, <kbd>f</kbd> why red, <kbd>K</kbd> collisions of the row</li>
           <li><kbd>+</kbd> load more, <kbd>o</kbd> open in the browser</li>
         </ul>
       </div>
@@ -108,10 +110,12 @@
       <div class="feature">
         <div>
           <h3>Evidence</h3>
-          <p>One screen of observed facts about a PR: the head commit, required checks, changed files, unresolved threads and who acted. Each fact names its source and when it was read. If the head moves while you look, the view says the earlier reading no longer applies. PR text written by the author sits under its own heading.</p>
+          <p>One screen of observed facts about a PR, under GitHub's own section names (Conversation, Commits, Checks, Files changed): the inspected head commit, required checks, changed files, unresolved threads and who acted. Each fact names its source and when it was read, with a plain sentence on what it means and what it does not. The read age ticks and the view warns once it is stale. If the head moves or the base branch changes while you look, the view says the earlier reading no longer applies. PR text written by the author sits under its own heading. The diff opened from here is read-only and keeps the evidence beside it; <kbd>Enter</kbd>, labelled <em>manage</em>, is the one way into the PR detail where write actions live.</p>
         </div>
         <ul class="keys" aria-label="Evidence keys">
           <li><kbd>e</kbd> from a PR: evidence</li>
+          <li><kbd>1</kbd>-<kbd>4</kbd> jump to a section, <kbd>r</kbd> read again</li>
+          <li><kbd>d</kbd> read-only diff, <kbd>Enter</kbd> manage</li>
           <li><kbd>Esc</kbd> back to where you were</li>
         </ul>
       </div>
@@ -130,7 +134,7 @@
       <div class="feature">
         <div>
           <h3>Claims check</h3>
-          <p>A PR description says what it does. The claims check reads a fixed set of claim phrasings from it and marks each one verified, contradicted or unverifiable against the changed files and linked issues. A claim is never verified without evidence rows. It is deterministic and uses no AI, and the description is treated as data, never as instructions.</p>
+          <p>A PR description says what it does. The claims check reads a fixed set of claim phrasings from it and marks each one verified, contradicted or unverifiable against the changed files and linked issues. A claim is never verified without evidence rows. The check is deterministic; an optional AI pass (<kbd>A</kbd>, with a provider you configured) may propose extra claims, which are labelled AI and checked against the diff like the rest, and the AI never sets a status. The description is treated as data, never as instructions.</p>
         </div>
         <ul class="keys" aria-label="Claims keys">
           <li><kbd>V</kbd> from a PR: claims</li>
@@ -181,7 +185,7 @@
         </div>
         <div class="card">
           <h3>MCP server (read-only)</h3>
-          <p><code>lazyhub --mcp</code> serves pull request, diff, check, issue, notification and branch reads to coding agents over stdio. It advertises no write tools. Review-queue, evidence and why-red tools over MCP are not shipped yet.</p>
+          <p><code>lazyhub --mcp</code> serves pull request, diff, check, issue, notification and branch reads to coding agents over stdio, plus the review tools <code>review_queue</code>, <code>pr_evidence</code>, <code>why_ci_red</code>, <code>claims_check</code>, <code>collisions</code> and <code>review_story</code> with versioned JSON. The same tools run from a shell as <code>lazyhub queue --json</code>, <code>evidence</code>, <code>why-red</code>, <code>claims</code>, <code>collisions</code> and <code>story</code>. It advertises no write tools, and GitHub text comes back marked as untrusted data.</p>
         </div>
         <div class="card">
           <h3>Themes and plain terminals</h3>
@@ -221,7 +225,7 @@
       <ul>
         <li><strong>Not an enforcement system.</strong> No GitHub App or required check enforces approval. That is a separate, optional stage that is not built.</li>
         <li><strong>Not a verdict.</strong> It shows facts, sources and unknowns, and never says a change is safe.</li>
-        <li><strong>Not an agent that writes.</strong> The MCP server and the AI assistant are read-only. Review tools over MCP, a Claude Code plugin, hand-off to a coding agent and a GitHub Action are not shipped.</li>
+        <li><strong>Not an agent that writes.</strong> The MCP server and the AI assistant are read-only. Write tools over MCP (posting reviews or comments), a Claude Code plugin, hand-off to a coding agent and a GitHub Action are not shipped.</li>
         <li><strong>Not a stable 1.0.</strong> Keys, views and config may still change between releases.</li>
       </ul>
       <p>The project learns only what you choose to send: an issue, <code>lazyhub feedback</code>, or a pilot session you agreed to.</p>
@@ -237,7 +241,7 @@
 
     <section aria-labelledby="start">
       <h2 id="start">Try it</h2>
-      <p>Run <code>lazyhub</code> inside a clone, or <code>lazyhub owner/repo#123</code> to open one PR. On a first run it helps you pick a repository, then opens the Focus dashboard.</p>
+      <p>Run <code>lazyhub</code> inside a clone, or <code>lazyhub owner/repo#123</code> to open one PR. On a first run it helps you pick a repository, then opens the Focus dashboard; <kbd>g</kbd> <kbd>q</kbd> opens the review queue.</p>
       <p class="cta" style="justify-content:flex-start">
         <a class="btn primary" href="guide.html">Read the guide</a>
         <a class="btn" href="https://github.com/saketh-kowtha/lazyhub">Star or report an issue on GitHub</a>

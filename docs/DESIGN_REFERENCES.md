@@ -31,3 +31,11 @@ Do not borrow: wide-screen-only assumptions. Every list has an 80-column layout 
 Borrow: restrained accent usage, calm empty states, and text-first command palettes. Overlay and help variants use `bg.overlay`, `accent.secondary`, and `fg.inverse` as sparse highlights.
 
 Do not borrow: large decorative whitespace or playful branding inside work screens. lazyhub is a repeated-use review tool, not a landing page.
+
+## Review journey (#201)
+
+The selected direction for queue -> evidence/diff -> return, the first-run transition and the labelled way into management is in `docs/mockups/review-journey.md`, with each frame mapped to its acceptance criteria and #295 flow test. Rules that apply to every review screen:
+
+- The review context (queue, evidence, read-only diff, row views) shows and reaches no write. Leaving it is one labelled action (`[Enter] manage`); refuse actions by id so rebound keys are refused too.
+- Use GitHub's names for sections and states (*Conversation · Commits · Checks · Files changed*, `REVIEW_REQUIRED`), and keep observed data, inspection progress, GitHub review and authorization in separate words.
+- Unknown is written as `unknown (<reason>)`, never as a passing value; warnings come before facts so a narrow terminal cuts facts first.
