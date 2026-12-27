@@ -10,6 +10,7 @@ import { EmptyState } from '../../components/EmptyState.jsx'
 import { FetchCell } from './FetchCell.jsx'
 import { sanitize, sanitizeRaw } from '../../utils.js'
 import { firstActionKey } from '../../config/actions.js'
+import { planRow } from '../../ui/row-layout.js'
 import { Popover } from '../../ui/Popover.jsx'
 import { clearMarksHint } from '../../hooks/useRowMarks.js'
 import {
@@ -61,7 +62,9 @@ export function PRListView({
   const listWidth = innerWidth || termCols - 2
   const { width: panelWidth, fits: panelFits } = previewPanelLayout({ listWidth, termRows, previewWidth })
   const popoverVisible = !!selectedPR && !dialog && !popoverDismissed && panelFits
-  const titleWidth = innerWidth ? innerWidth - PR_ROW_FIXED_COLS - (popoverVisible ? panelWidth : 0) : undefined
+  // The rows' width comes from the pane (planRow, the shared row contract): the fixed cells keep
+  // their columns and the title takes the rest. Without a pane width the row keeps its default.
+  const titleWidth = innerWidth ? planRow(innerWidth - (popoverVisible ? panelWidth : 0), { fixed: PR_ROW_FIXED_COLS }).titleWidth : undefined
   const popoverAnchor = { x: listWidth - panelWidth, y: 1, width: 0, height: 1 }
 
   return (

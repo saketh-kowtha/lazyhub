@@ -10,6 +10,8 @@ import { useKeymapInput } from '../../config/keymap.js'
 import { useGh } from '../../hooks/useGh.js'
 import { useListController } from '../../hooks/useListController.js'
 import { useMutation } from '../../hooks/useMutation.js'
+import { usePaneDialog, usePaneReport } from '../../hooks/usePaneReport.js'
+import { useInput } from '../../hooks/useSafeInput.js'
 import { listBranches, listOpenPRBranches } from '../../executor.js'
 import { ghQueryKey } from '../../data/ghKeys.js'
 import { deleteBranchMutation, pushBranchMutation, checkoutBranchMutation, createBranchMutation } from '../../data/mutations/branches.js'
@@ -24,7 +26,7 @@ import { TextInput, sanitize, sanitizePath } from '../../utils.js'
 import { fitCell, paneWidth } from '../../ui/row-layout.js'
 import { logger } from '../../utils-core.js'
 import { BranchListSkeleton } from '../../components/Skeleton.jsx'
-import { matchesAction } from '../../config/actions.js'
+import { hintLine, matchesAction } from '../../config/actions.js'
 
 // One line per branch, never wider than the pane (#495): the markers and badges keep their
 // columns and only the name is cut.
@@ -43,6 +45,25 @@ const BranchRow = memo(({ branch, isSelected, isCurrent, hasPR, width }) => {
     </ListRow>
   )
 })
+
+// The new-branch box: the shared TextInput takes the text and Enter; Esc (dialog.cancel) closes it here,
+// so the pane's handler never has to run while the box is open.
+function NewBranchDialog({ value, onChange, onSubmit, onCancel }) {
+  const { t } = useTheme()
+  useInput((input, key) => { if (matchesAction('dialog.cancel', input, key)) onCancel() })
+  return (
+    <Box flexDirection="column" flexGrow={1} paddingX={2} paddingY={1}>
+      <Text color={t.ui.selected} bold>Create new branch</Text>
+      <Box marginTop={1} gap={1}>
+        <Text color={t.ui.muted}>Name: </Text>
+        <TextInput value={value} onChange={onChange} placeholder="branch-name" focus={true} onEnter={onSubmit} />
+      </Box>
+      <Box marginTop={1}>
+        <Text color={t.ui.dim}>{hintLine([['dialog.confirm', 'create'], 'dialog.cancel'])}</Text>
+      </Box>
+    </Box>
+  )
+}
 
 export function BranchList({ repo, listHeight = 10, innerWidth, onPaneState }) {
   useKeyScope('pane')
@@ -79,21 +100,13 @@ export function BranchList({ repo, listHeight = 10, innerWidth, onPaneState }) {
   }, [localDir])
 
   useEffect(() => { refreshCurrentBranch() }, [refreshCurrentBranch])
-  const [dialog, setDialog] = useState(null)
+  // Claims the dialog scope while one is open and reports it to the shell.
+  const [dialog, setDialog] = usePaneDialog(onPaneState)
   const [newBranchName, setNewBranchName] = useState('')
 
   const items = branches || []
   const list = useListController({ items, height: visibleHeight, getId: b => b.name })
-
-  useEffect(() => {
-    if (onPaneState) onPaneState({ loading, error, count: items.length, isStale })
-  }, [loading, error, items.length, isStale]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  useKeyScope('dialog', !!dialog)
-  useEffect(() => {
-    if (onPaneState) onPaneState({ dialogHint: dialog || null })
-    return () => { if (onPaneState) onPaneState({ dialogHint: null }) }
-  }, [dialog]) // eslint-disable-line react-hooks/exhaustive-deps
+  usePaneReport(onPaneState, { loading, error, count: items.length, isStale })
 
   // Every write runs through one useMutation (#453): pending line, double-submit guard,
   // sticky failure. `op` is { label, success, run, failPrefix? }.
@@ -127,13 +140,9 @@ export function BranchList({ repo, listHeight = 10, innerWidth, onPaneState }) {
 
   const hasOpenPR = !!selectedBranch && openPRHeads.has(selectedBranch.name)
 
+  // yieldToModal: while a dialog (search, confirm, the new-branch box) owns the keys this handler stays silent.
   useKeymapInput((input, key) => {
     if (status?.persist) { dismissStatus(); return }
-    if (dialog === 'new-branch') {
-      if (key.escape) { setDialog(null); setNewBranchName(''); return }
-      return
-    }
-    if (dialog) return
     if (list.handleKey(input, key)) return
     if (matchesAction('list.refresh', input, key)) { refetch(); return }
     if (matchesAction('list.search', input, key)) { setDialog('fuzzy'); return }
@@ -163,7 +172,7 @@ export function BranchList({ repo, listHeight = 10, innerWidth, onPaneState }) {
       push.mutate({ dir: localDir, remote: local.remote })
       return
     }
-  })
+  }, { yieldToModal: true })
 
   if (dialog === 'fuzzy') {
     return (
@@ -222,32 +231,22 @@ export function BranchList({ repo, listHeight = 10, innerWidth, onPaneState }) {
 
   if (dialog === 'new-branch') {
     return (
-      <Box flexDirection="column" flexGrow={1} paddingX={2} paddingY={1}>
-        <Text color={t.ui.selected} bold>Create new branch</Text>
-        <Box marginTop={1} gap={1}>
-          <Text color={t.ui.muted}>Name: </Text>
-          <TextInput
-            value={newBranchName}
-            onChange={setNewBranchName}
-            placeholder="branch-name"
-            focus={true}
-            onEnter={async () => {
-              const name = newBranchName.trim()
-              if (!name) { setDialog(null); return }
-              if (/[\s~^:?*\[\\]|\.\.|\.$|^-|\.lock$/.test(name)) {
-                showNotice(`Invalid branch name: "${name}"`, true)
-                setDialog(null)
-                return
-              }
-              setDialog(null)
-              create.mutate({ dir: localDir, name })
-            }}
-          />
-        </Box>
-        <Box marginTop={1}>
-          <Text color={t.ui.dim}>[Enter] create  [Esc] cancel</Text>
-        </Box>
-      </Box>
+      <NewBranchDialog
+        value={newBranchName}
+        onChange={setNewBranchName}
+        onCancel={() => { setDialog(null); setNewBranchName('') }}
+        onSubmit={async () => {
+          const name = newBranchName.trim()
+          if (!name) { setDialog(null); return }
+          if (/[\s~^:?*\[\\]|\.\.|\.$|^-|\.lock$/.test(name)) {
+            showNotice(`Invalid branch name: "${name}"`, true)
+            setDialog(null)
+            return
+          }
+          setDialog(null)
+          create.mutate({ dir: localDir, name })
+        }}
+      />
     )
   }
 

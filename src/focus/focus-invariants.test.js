@@ -63,7 +63,6 @@ const GUARD_BASELINE = {
   'src/features/prs/detail.jsx': 1,
   'src/features/prs/diff/state.js': 1,
   'src/features/issues/detail.jsx': 1,
-  'src/features/branches/index.jsx': 1,
 }
 
 describe('dialogs own keys through the focus stack (AGENTS.md invariant 10, #484)', () => {
