@@ -1,14 +1,8 @@
--- Distro smoke helper (#716, D6): load the lazyhub plugin through lazy.nvim, run :checkhealth lazyhub and
--- write the report to $SMOKE_OUT. Run as `nvim --headless "+luafile health_dump.lua"` inside a distro config.
+-- Distro smoke helper (#716, D6): run :checkhealth lazyhub and write the report to $SMOKE_OUT. Run as
+-- `nvim --headless "+luafile health_dump.lua"` inside a distro config. The plugin is NOT loaded first: the
+-- spec lazy-loads it, and :checkhealth lazyhub must work before the first command does (the spec's `init`
+-- puts integrations/nvim on the runtimepath at startup).
 local out = assert(vim.env.SMOKE_OUT, 'SMOKE_OUT not set')
-
-local loaded, err = pcall(function()
-  require('lazy').load({ plugins = { 'lazyhub' } })
-end)
-if not loaded then
-  vim.fn.writefile({ 'ERROR: lazy.nvim could not load the lazyhub spec: ' .. tostring(err) }, out)
-  vim.cmd('cquit 1')
-end
 
 vim.cmd('checkhealth lazyhub')
 local function lines()
@@ -19,5 +13,9 @@ vim.wait(30000, function()
   local text = table.concat(lines(), '\n')
   return text:find('lazyhub', 1, true) ~= nil and text:find('Running healthchecks', 1, true) == nil
 end, 50)
-vim.fn.writefile(lines(), out)
+local report = lines()
+if table.concat(report, '\n'):find('No healthcheck found', 1, true) then
+  report[#report + 1] = 'ERROR: :checkhealth lazyhub found no health check before the plugin loaded'
+end
+vim.fn.writefile(report, out)
 vim.cmd('qa!')
