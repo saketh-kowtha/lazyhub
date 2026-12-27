@@ -1,0 +1,155 @@
+name: Neovim plugin
+
+# Lint + tests for integrations/nvim (#716, D6). Path-filtered: unrelated PRs never start it.
+# Supply chain (D3.10): every action is pinned by full commit SHA; Neovim, stylua and selene
+# are pinned release binaries verified by sha256; mini.nvim is fetched at a pinned commit
+# by scripts/test.sh; nothing is installed from luarocks.
+
+on:
+  pull_request:
+    paths:
+      - 'integrations/nvim/**'
+      - 'src/ipc.js'
+      - 'src/ipc/**'
+      - 'test/fixtures/ipc-contract.json'
+      - '.github/workflows/nvim.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'integrations/nvim/**'
+      - 'src/ipc.js'
+      - 'src/ipc/**'
+      - 'test/fixtures/ipc-contract.json'
+      - '.github/workflows/nvim.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nvim-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Lint (stylua, selene)
+    runs-on: ubuntu-24.04
+    steps:
+      # actions/checkout v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Install stylua 2.7.0 and selene 0.33.0 (sha256-verified)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o stylua.zip https://github.com/JohnnyMorganz/StyLua/releases/download/v2.7.0/stylua-linux-x86_64.zip
+          echo "0614b17b21f02f8ac6f39723c5a2f1920c3421ecefa4e5a79e0e7a871d821849  stylua.zip" | sha256sum -c -
+          curl -fsSL -o selene.zip https://github.com/Kampfkarren/selene/releases/download/0.33.0/selene-0.33.0-linux.zip
+          echo "713a9c35758e51ca008a00f6fdc2bdfe36504a04212f06e63013fa5a6fe41168  selene.zip" | sha256sum -c -
+          unzip -q stylua.zip -d bin
+          unzip -q selene.zip -d bin
+          chmod +x bin/stylua bin/selene
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: stylua
+        working-directory: integrations/nvim
+        run: stylua --check .
+
+      - name: selene
+        working-directory: integrations/nvim
+        run: selene .
+
+  test:
+    name: Test (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: nvim 0.10.4
+            tag: v0.10.4
+            sha256: 95aaa8e89473f5421114f2787c13ae0ec6e11ebbd1a13a1bd6fcf63420f8073f
+            experimental: false
+          - name: nvim stable (0.13.0)
+            tag: v0.13.0
+            sha256: c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0
+            experimental: false
+          # Nightly moves; it is verified against the release API digest and never blocks.
+          - name: nvim nightly
+            tag: nightly
+            sha256: ''
+            experimental: true
+    steps:
+      # actions/checkout v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Install Neovim ${{ matrix.tag }} (sha256-verified)
+        env:
+          TAG: ${{ matrix.tag }}
+          SHA256: ${{ matrix.sha256 }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base="https://github.com/neovim/neovim/releases/download/$TAG"
+          curl -fsSL -o nvim.tar.gz "$base/nvim-linux-x86_64.tar.gz"
+          if [ -z "$SHA256" ]; then
+            SHA256="$(curl -fsSL "https://api.github.com/repos/neovim/neovim/releases/tags/$TAG" \
+              | jq -r '.assets[] | select(.name == "nvim-linux-x86_64.tar.gz") | .digest' | sed 's/^sha256://')"
+          fi
+          echo "$SHA256  nvim.tar.gz" | sha256sum -c -
+          tar -xzf nvim.tar.gz
+          echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+
+      - name: Core purity (D4)
+        working-directory: integrations/nvim
+        run: nvim -l scripts/check_core.lua lua/lazyhub/core
+
+      - name: Unit + shell + contract tests
+        working-directory: integrations/nvim
+        run: bash scripts/test.sh all --fetch-deps
+
+  test-macos:
+    name: Test (macOS, nvim stable)
+    runs-on: macos-14
+    steps:
+      # actions/checkout v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Install Neovim v0.13.0 (sha256-verified)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o nvim.tar.gz https://github.com/neovim/neovim/releases/download/v0.13.0/nvim-macos-arm64.tar.gz
+          echo "e7370c530d093f0e3091fb49a0251f541bfa2dcadc09f39acc78521e0f011c47  nvim.tar.gz" | shasum -a 256 -c -
+          tar -xzf nvim.tar.gz
+          echo "$RUNNER_TEMP/nvim-macos-arm64/bin" >> "$GITHUB_PATH"
+
+      - name: Unit + shell + contract tests
+        working-directory: integrations/nvim
+        run: bash scripts/test.sh all --fetch-deps
+
+  vim:
+    name: Vim shim (stub until tests/vim lands)
+    runs-on: ubuntu-24.04
+    steps:
+      # actions/checkout v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Install Vim (Ubuntu 24.04 package, Vim 9.1)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends vim
+          vim --version | head -1
+
+      # P8 adds integrations/nvim/tests/vim/run.sh (vim -Nu NONE -es with a stub lazyhub on PATH).
+      - name: Run tests/vim if present
+        working-directory: integrations/nvim
+        run: |
+          set -euo pipefail
+          if [ -f tests/vim/run.sh ]; then
+            bash tests/vim/run.sh
+          else
+            echo "tests/vim/run.sh not present yet: skipping"
+          fi

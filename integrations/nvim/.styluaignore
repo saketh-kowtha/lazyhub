@@ -1,0 +1,5 @@
+# Owned by later lanes (P5: float, statusline; P7: review). Each removes its entry when it migrates.
+lua/lazyhub/review.lua
+lua/lazyhub/float.lua
+lua/lazyhub/statusline.lua
+.deps/
