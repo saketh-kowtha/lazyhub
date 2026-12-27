@@ -1,0 +1,283 @@
+*lazyhub.txt*  Neovim integration for lazyhub                          *lazyhub*
+
+Requires Neovim 0.10 or newer. The `lazyhub` binary must be installed
+(`npm install -g lazyhub`).
+
+==============================================================================
+CONTENTS                                                    *lazyhub-contents*
+
+    1. Introduction ............................ |lazyhub-intro|
+    2. Install ................................. |lazyhub-install|
+    3. Setup ................................... |lazyhub-setup|
+    4. Options ................................. |lazyhub-options|
+    5. Commands ................................ |lazyhub-commands|
+    6. Keymaps ................................. |lazyhub-keymaps|
+    7. Health .................................. |lazyhub-health|
+    8. Security ................................ |lazyhub-security|
+    9. Coming soon ............................. |lazyhub-coming-soon|
+
+==============================================================================
+1. INTRODUCTION                                                *lazyhub-intro*
+
+The plugin connects Neovim to lazyhub. It opens the lazyhub terminal UI in a
+floating window. It jumps to the pull request for the current branch. It can
+load pull request review comments as diagnostics. It can also show inline
+review comments in a buffer.
+
+The plugin runs `lazyhub` and `gh` as argument lists. It does not use a shell.
+
+==============================================================================
+2. INSTALL                                                    *lazyhub-install*
+
+The plugin lives in the `integrations/nvim` folder of the lazyhub repository.
+Each plugin manager needs that folder on the runtime path. See
+`docs/nvim/INSTALL.md` in the repository for a snippet per manager.
+
+For lazy.nvim: >
+
+    {
+      'saketh-kowtha/lazyhub',
+      version = '*',
+      cmd = { 'LazyHub', 'LazyHubPR', 'LazyHubBlame', 'LazyHubDiag', 'LazyHubState',
+        'LazyHubReview', 'LazyHubReviewRefresh', 'LazyHubReviewDetach' },
+      opts = {},
+      config = function(plugin, opts)
+        vim.opt.rtp:append(plugin.dir .. '/integrations/nvim')
+        require('lazyhub').setup(opts)
+      end,
+    }
+<
+
+`version = '*'` tracks release tags. Tags have the form `vX.Y.Z`, and they
+match the npm version of the `lazyhub` package.
+
+==============================================================================
+3. SETUP                                                        *lazyhub-setup*
+
+>
+    require('lazyhub').setup({
+      -- options, see |lazyhub-options|
+    })
+<
+
+`setup({opts})` checks the options, stores them, and registers the commands
+and keymaps. It also starts the optional features. Calling it more than once
+replaces the stored options.
+
+An invalid option raises an error that names the bad key. Unknown keys are
+errors too.
+
+Setup is optional. The commands work with the defaults if you never call
+`setup()`.
+
+==============================================================================
+4. OPTIONS                                                     *lazyhub-options*
+
+All options are optional. The defaults are listed here.
+
+                                                          *lazyhub-opt-width*
+width = 0.9
+    Width of the floating window. A value from 0 to 1 is a fraction of the
+    screen. A larger value is a number of columns.
+
+                                                         *lazyhub-opt-height*
+height = 0.9
+    Height of the floating window. Same rules as `width`.
+
+                                                        *lazyhub-opt-border*
+border = 'rounded'
+    Border style. One of `none`, `single`, `double`, `rounded`, `solid`,
+    `shadow`.
+
+                                                     *lazyhub-opt-close_key*
+close_key = '<C-q>'
+    Key that closes the floating window.
+
+                                                           *lazyhub-opt-cmd*
+cmd = nil
+    The `lazyhub` command as a list of strings, for example
+    `{ '/opt/bin/lazyhub' }`. A plain string is an error. The first entry is
+    resolved with `exepath`.
+
+                                                     *lazyhub-opt-allow_npx*
+allow_npx = false
+    When true, and `lazyhub` is not found on the path, run
+    `npx --yes lazyhub@<version>`. This is off by default.
+
+                                                   *lazyhub-opt-npx_version*
+npx_version = nil
+    Exact version for the npx fallback, for example `27.0.0`. When nil, the
+    plugin uses its own version.
+
+                                                          *lazyhub-opt-socket*
+socket = nil
+    Path to the lazyhub IPC socket. When nil, the plugin finds the socket
+    itself. The `LAZYHUB_SOCKET` environment variable overrides this option.
+
+                                                *lazyhub-opt-request_timeout_ms*
+request_timeout_ms = 10000
+    Time in milliseconds before an IPC request fails. Minimum is 100.
+
+                                                          *lazyhub-opt-gh_host*
+gh_host = 'github.com'
+    GitHub host name. Browser links are opened only when they start with
+    `https://<gh_host>/`.
+
+                                                  *lazyhub-opt-auto_diagnostics*
+auto_diagnostics = false
+    When true, load review comments as diagnostics on every |BufEnter|.
+
+                                              *lazyhub-opt-diagnostics_severity*
+diagnostics_severity = 'INFO'
+    Severity of the review diagnostics. One of `ERROR`, `WARN`, `INFO`,
+    `HINT`.
+
+                                                         *lazyhub-opt-statusline*
+statusline = false
+    When true, start the statusline poller. The statusline component is
+    `require('lazyhub.statusline').component()`.
+
+                                                             *lazyhub-opt-debug*
+debug = false
+    When true, log IPC frames at DEBUG level with `vim.notify`. The `auth`
+    field is redacted.
+
+                                                           *lazyhub-opt-keymaps*
+keymaps = {}
+    Maps an action name to a key. The default is empty, so no keys are set.
+    Set an action to `false` to skip it. See |lazyhub-keymaps|.
+
+                                                          *lazyhub-opt-features*
+features = {}
+    Maps a feature name to `false` to turn it off. For example,
+    `features = { review = false }` stops the review module from starting.
+
+Example: >
+
+    require('lazyhub').setup({
+      border = 'single',
+      keymaps = {
+        open = '<leader>gho',
+        pr = '<leader>ghp',
+        review = '<leader>grr',
+      },
+    })
+<
+
+==============================================================================
+5. COMMANDS                                                  *lazyhub-commands*
+
+                                                                  *:LazyHub*
+:LazyHub
+    Open the lazyhub terminal UI in a floating window. If `lazyhub` is not
+    found, a warning names the install command.
+
+                                                                *:LazyHubPR*
+:LazyHubPR
+    Open lazyhub on the pull request for the current git branch. If lazyhub
+    is running, the plugin asks it for the number. Otherwise it runs
+    `gh pr list --head <branch>`. If no pull request is found, lazyhub opens
+    without one.
+
+                                                              *:LazyHubBlame*
+:LazyHubBlame
+    Find the commit that last changed the line under the cursor, using
+    `git blame`. Then find its pull request with `gh pr list --search`, and
+    open it in lazyhub. The buffer must have a file on disk.
+
+                                                               *:LazyHubDiag*
+:LazyHubDiag
+    Load the review comments of the pull request open in lazyhub as
+    diagnostics. The diagnostics use the source `lazyhub`. This command needs
+    the running lazyhub app, because it reads the pull request number from it.
+
+                                                              *:LazyHubState*
+:LazyHubState
+    Show the repo, pane, view, pull request and issue of the running lazyhub
+    app in a notification.
+
+                                                              *:LazyHubReview*
+:LazyHubReview
+    Attach the inline review overlay. It loads review comments for the
+    current pull request and shows them as virtual text on the lines they
+    annotate.
+
+                                                       *:LazyHubReviewRefresh*
+:LazyHubReviewRefresh
+    Load the review comments again and redraw the overlay.
+
+                                                        *:LazyHubReviewDetach*
+:LazyHubReviewDetach
+    Remove the review overlay from all buffers.
+
+==============================================================================
+6. KEYMAPS                                                    *lazyhub-keymaps*
+
+The plugin sets no keys by default. Map actions in `opts.keymaps`:
+
+    action   command            what it does
+    ------   -----------------  ----------------------------------------
+    open     :LazyHub           open lazyhub
+    pr       :LazyHubPR         open the pull request for this branch
+    blame    :LazyHubBlame      open the pull request for this line
+    diag     :LazyHubDiag       load review comments as diagnostics
+    state    :LazyHubState      show the IPC state
+    review   :LazyHubReview     attach the review overlay
+
+The review module also defines these `<Plug>` mappings. Bind them yourself:
+
+    <Plug>(lazyhub-review-reply)     reply to the thread under the cursor
+    <Plug>(lazyhub-review-resolve)   resolve the thread under the cursor
+    <Plug>(lazyhub-review-next)      jump to the next review comment
+    <Plug>(lazyhub-review-prev)      jump to the previous review comment
+
+Reply and resolve are writes. The app refuses them unless `[ipc].allow_writes`
+is `true` (see |lazyhub-security|).
+
+==============================================================================
+7. HEALTH                                                      *lazyhub-health*
+
+Run `:checkhealth lazyhub`. It reports:
+
+- The Neovim version. It must be 0.10 or newer.
+- The `lazyhub` binary: where it was found, the source (`opts.cmd`, the
+  path, or npx), and the version.
+- The `gh` command, and whether it is signed in to `gh_host`. The output of
+  `gh auth status` is not shown.
+- The IPC sockets found, and any that were ignored. Each ignored endpoint
+  gives the reason.
+- Whether the running app answers, and which protocol version it speaks.
+- Whether writes are enabled in the app.
+- The picker, terminal and which-key backends found.
+
+Health never shows the contents of a token file. It shows only the path and
+the permission problem, if any.
+
+==============================================================================
+8. SECURITY                                                  *lazyhub-security*
+
+- The IPC socket and its token file (`<socket>.token`) are used only when
+  they are owned by you, are not symbolic links, and the token file has mode
+  `0600`. Anything else is ignored, and |lazyhub-health| reports why.
+- The token is read from the file. It is never logged or shown.
+- Writes need `[ipc].allow_writes = true` in the lazyhub config. The default
+  is `false`. The app checks this on its own side.
+- The plugin runs `lazyhub`, `gh` and `git` as argument lists. Nothing is
+  passed through a shell. The plugin never runs `gh auth token`.
+- Text from GitHub, such as comments and titles, is cleaned before it is
+  shown. Control characters are removed.
+- The npx fallback is off unless `opts.allow_npx = true`. It runs a pinned
+  version only.
+
+==============================================================================
+9. COMING SOON (#716)                                    *lazyhub-coming-soon*
+
+These features are planned under issue #716. They are not in this release.
+
+- Pickers for pull requests, the review queue, issues, checks and runs.
+- Review from a buffer: draft comments and submit them as one review.
+- A Vim plugin for classic Vim 8.2 and Vim 9. It will open lazyhub in a
+  terminal and fill the quickfix list.
+- Native terminal, notification and statusline adapters.
+
+vim:tw=78:ts=8:ft=help:norl:
