@@ -2,7 +2,8 @@
 
 Issue #201 with its 2026-10-22 amendment (GitHub-familiar layout), feeding #177
 (queue to evidence to back) and #312 (key consistency). Protocol B step 1.
-Maintainer picks a variant; nothing here is implemented.
+Maintainer picked variant A (2026-10-22). Not implemented for the management detail: the redesign is
+not Alpha scope and is tracked in #688 (maintainer, 2026-12-27).
 
 ## What exists today (checked in the source)
 
@@ -291,13 +292,27 @@ maintainer wants literal github.com parity now, pick B.
 
 ## Open questions for the maintainer
 
+Status as of 2026-12-27 (#201). The read-only review surfaces (evidence view, read-only diff) shipped
+with GitHub's section names and the maintainer confirmed them on 2026-12-27. The management PR detail
+redesign in this file (variant A for `detail.jsx`) is **not Alpha scope**; it is tracked in #688, and the
+questions that only concern that screen move there with it.
+
 1. `1`-`4` conflict with the global pane-jump digits. Proposed: digits are section keys
    inside PR detail and diff, pane jumps move to `g` chords everywhere (see
    `keymap-canonical.md`). Acceptable?
+   **Answered (maintainer, 2026-10-22):** pane jumps move to `g` chords; `1`-`4` switch sections inside
+   detail views (shipped in the evidence view); digits still jump panes from list views.
 2. Is `g m` the right label and key for the read-only to manage transition, and should
    the manage banner stay for the whole session once entered?
+   **Answered (maintainer, 2026-12-27):** the transition is `[Enter] manage` in the evidence footer, as
+   shipped, not `g m`. No manage banner is shipped; whether the management detail gets one is part of
+   #688.
 3. "Stale approval" is computed by comparing the review commit to the head SHA. Is that
    deterministic enough to show without a caveat, given force-pushes?
+   **Moved to #688** (management detail only).
 4. Should "Inspected this session" count a file as inspected when the diff cursor passes
    it, or only on an explicit key? (Transient state only until #294.)
+   **Moved to #688.** What shipped on the review side tracks the inspected head (`inspected <sha>`,
+   `same head as when you opened this`), not files.
 5. Commits section: list only, or also per-commit diff? This mockup assumes list only.
+   **Moved to #688** (management detail only; the evidence view's Commits section shows the head).

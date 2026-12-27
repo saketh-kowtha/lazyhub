@@ -126,6 +126,16 @@ const FOOTER_IDS = {
 
 const FOOTER_GROUP = { nav: 1, meta: 3 }
 
+// Extra footer ids for one pane, inserted after a given id. Focus names the review queue (first-run
+// transition T2, docs/mockups/review-journey.md section 2): the screen every first run lands on shows
+// where the queue is.
+const FOOTER_EXTRA = { focus: { after: 'tab.open-browser', ids: ['go.queue'] } }
+
+// Hints dropped before the rest when the footer is narrow, the LAST one first; any other hint is
+// dropped from the end of the row after these (FooterKeys). On Focus: settings and refresh, then
+// `o browser`, then `g q queue` (T2).
+const FOOTER_SHED = { focus: ['go.queue', 'tab.open-browser', 'list.refresh', 'app.settings'] }
+
 // Shared 'list' verbs a full-screen view does not implement (kept out of its help).
 const UNSUPPORTED = {
   'tab-list': new Set(['list.search']),
@@ -159,7 +169,8 @@ function describeAction(id, config) {
 
 /**
  * Footer hints for a context, generated from the registry. Actions whose
- * precondition fails, or that have no key, are left out. `?` is last.
+ * precondition fails, or that have no key, are left out. `?` is last. A hint with `shed` is dropped
+ * before the others when the row is too narrow (highest `shed` first).
  * @param {string} pane pane id
  * @param {string} view view id
  * @param {object} [ctx] view-reported state used by action preconditions
@@ -173,6 +184,9 @@ export function contextFooterHints(pane, view, ctx = {}, config = getActionConfi
     ...(FOOTER_IDS[scope] || ['cursor.down']),
     ...(isList ? ['app.next-pane', 'list.refresh', 'app.settings'] : []),
   ]
+  const extra = isList && scope === 'tab-list' ? FOOTER_EXTRA[pane] : null
+  if (extra) ids.splice(ids.indexOf(extra.after) + 1, 0, ...extra.ids)
+  const shed = isList && scope === 'tab-list' ? FOOTER_SHED[pane] || [] : []
   const seen = new Set()
   const hints = []
   for (const id of ids) {
@@ -185,6 +199,7 @@ export function contextFooterHints(pane, view, ctx = {}, config = getActionConfi
     // List footers are grouped: navigation | actions | meta (FooterKeys draws the separators).
     const item = { id, key: hint.key, label: hint.label }
     if (isList) item.group = FOOTER_GROUP[hint.group] ?? 2
+    if (shed.includes(id)) item.shed = shed.indexOf(id) + 1
     hints.push(item)
   }
   const help = describeAction('app.help', config)
