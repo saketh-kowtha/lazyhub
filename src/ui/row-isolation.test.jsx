@@ -70,9 +70,16 @@ describe('animation leaves never re-render list rows', () => {
         <NotificationList repo="owner/repo" onNavigateTo={() => {}} listHeight={20} />
       </Box>,
     )
-    await flush(20)
+    // Wait for mount to settle first: on a loaded runner the initial commits (focus registration,
+    // measured widths) can land after a fixed 20ms flush and would be counted as tick renders.
     let renders = 0
     setRowRenderProbe(() => { renders++ })
+    for (let i = 0; i < 20; i++) {
+      renders = 0
+      await flush(50)
+      if (renders === 0) break
+    }
+    renders = 0
     await new Promise(r => setTimeout(r, TICK_MS * 4 + 40))
     expect(renders).toBe(0)
   })
