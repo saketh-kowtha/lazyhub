@@ -14,7 +14,7 @@ import { editIssueMembersDeclared } from '../../data/mutations/issues.js'
 import { MultiSelect } from '../../components/dialogs/MultiSelect.jsx'
 import { FailureNotice } from '../../components/FailureNotice.jsx'
 import { useKeyScope } from '../../keyscope.js'
-import { matchesAction, firstActionKey } from '../../config/actions.js'
+import { hintLine, matchesAction } from '../../config/actions.js'
 import { useTheme } from '../../theme.js'
 import { sanitize } from '../../utils.js'
 
@@ -24,13 +24,13 @@ function PickerStatus({ children, title = '', onCancel, onRetry = undefined, pad
   useKeyScope('dialog')
   useInput((input, key) => {
     if (matchesAction('dialog.cancel', input, key)) { onCancel(); return }
-    if (onRetry && input === firstActionKey('list.refresh', 'r')) onRetry()
+    if (onRetry && matchesAction('list.refresh', input, key)) onRetry()
   })
   return (
     <Box flexDirection="column" paddingX={padding}>
       {title ? <Text color={t.ui.selected} bold>{title}</Text> : null}
       {children}
-      <Text color={t.ui.dim}>{onRetry ? `[${firstActionKey('list.refresh', 'r')}] retry  ` : ''}[Esc] close</Text>
+      <Text color={t.ui.dim}>{`${onRetry ? `${hintLine([['list.refresh', 'retry']])}  ` : ''}${hintLine([['dialog.cancel', 'close']])}`}</Text>
     </Box>
   )
 }

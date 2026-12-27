@@ -879,6 +879,7 @@ await import('./alpha-journey.js') // Review Alpha gate (#295): the read-only ma
 await import('./claims.js') // claims check (#361): fixture PR, every status with evidence, AI pass fails closed, hostile text
 await import('./sync-output.js') // synchronized output gate (#618): begin/end-sync always paired, runs on import
 await import('./echo.js') // key echo check (#295): no key is echoed into a frame once waitForRawMode resolves
+await import('./keypaths.js') // key paths (#485): checks re-run, command palette, a text box owns g, real stdin
 
 if (spawnSync('tmux', ['-V']).status === 0) {
   await runLazyhubFlow({ useTmux: true })

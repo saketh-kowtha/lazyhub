@@ -381,8 +381,11 @@ export function PRComments({ prNumber, repo, onBack, onJumpToDiff }) {
       }
       // reply / edit: exit keys handled here, text by TextInput
       if (key.escape) { setAction(null); setActionText(''); return }
+      const answer = resolveConfirm(input, key)
+      // Ctrl+G sends, like Enter and like the diff's compose box (the hint always said so, #485)
+      if (answer === 'dialog.submit') { submitAction(); return }
       // Ctrl+E opens editor; bare 'e' is a normal character typed in TextInput
-      if (resolveConfirm(input, key) === 'dialog.editor') {
+      if (answer === 'dialog.editor') {
         const result = openEditor(actionText)
         setActionText(result)
         return

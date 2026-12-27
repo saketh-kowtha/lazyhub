@@ -8,7 +8,7 @@ import { Box, Text } from 'ink'
 import { useInput } from '../../hooks/useSafeInput.js'
 import { useTheme } from '../../theme.js'
 import { useKeyScope } from '../../keyscope.js'
-import { matchesAction } from '../../config/actions.js'
+import { effectiveHintKey, hintLine, matchesAction } from '../../config/actions.js'
 import { sanitizeLog } from '../../utils.js'
 
 export function ConfirmDialog({ message, destructive = false, onConfirm, onCancel, requireText = null }) {
@@ -97,8 +97,8 @@ export function ConfirmDialog({ message, destructive = false, onConfirm, onCance
       <Box marginTop={1}>
         <Text color={t.ui.dim}>
           {requireText
-            ? `Type ${requireText}, then ←, then Enter  [Esc] cancel`
-            : '[←→ / j/k] choose  [Enter] confirm  [Esc] cancel'}
+            ? `Type ${requireText}, then ←, then ${effectiveHintKey('dialog.confirm') ?? 'Enter'}  ${hintLine(['dialog.cancel'])}`
+            : `[←→ / ${effectiveHintKey('dialog.down') ?? 'j/k'}] choose  ${hintLine(['dialog.confirm', 'dialog.cancel'])}`}
         </Text>
       </Box>
     </Box>

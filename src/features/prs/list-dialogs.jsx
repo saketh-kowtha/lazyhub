@@ -9,7 +9,7 @@ import { classifyGhFailure, listLabels, listCollaborators, editPRMembers, valida
 import { MultiSelect } from '../../components/dialogs/MultiSelect.jsx'
 import { TextInput, sanitize } from '../../utils.js'
 import { useKeyScope } from '../../keyscope.js'
-import { matchesAction, firstActionKey, hintLine } from '../../config/actions.js'
+import { matchesAction, hintLine } from '../../config/actions.js'
 import { useVirtualList } from '../../hooks/useVirtualList.js'
 import { buildAuthorCandidates, rankAuthors, loadRecentAuthors } from './author-candidates.js'
 import { FailureNotice } from '../../components/FailureNotice.jsx'
@@ -22,13 +22,13 @@ function PickerStatus({ title, children, onCancel, onRetry = undefined }) {
   useKeyScope('dialog')
   useInput((input, key) => {
     if (matchesAction('dialog.cancel', input, key)) { onCancel(); return }
-    if (onRetry && input === firstActionKey('list.refresh', 'r')) onRetry()
+    if (onRetry && matchesAction('list.refresh', input, key)) onRetry()
   })
   return (
     <Box flexDirection="column" paddingX={1}>
       {title ? <Text color={t.ui.selected} bold>{title}</Text> : null}
       {children}
-      <Text color={t.ui.dim}>{onRetry ? `[${firstActionKey('list.refresh', 'r')}] retry  ` : ''}[Esc] close</Text>
+      <Text color={t.ui.dim}>{`${onRetry ? `${hintLine([['list.refresh', 'retry']])}  ` : ''}${hintLine([['dialog.cancel', 'close']])}`}</Text>
     </Box>
   )
 }
@@ -226,8 +226,8 @@ export function SearchQueryDialog({ current, onSubmit, onCancel }) {
   useKeyScope('dialog')
 
   useKeymapInput((input, key) => {
-    if (key.escape) { onCancel(); return }
-    if (key.return) {
+    if (matchesAction('dialog.cancel', input, key)) { onCancel(); return }
+    if (matchesAction('dialog.confirm', input, key)) {
       try { onSubmit(validatePRSearch(text)) } catch (err) { setProblem(err.message) }
     }
   })
@@ -240,7 +240,7 @@ export function SearchQueryDialog({ current, onSubmit, onCancel }) {
         <TextInput value={text} onChange={v => { setText(v); setProblem(null) }} focus={true} placeholder="author:alice flaky test" />
       </Box>
       {problem && <Text color={t.ci.fail}>{sanitize(problem)}</Text>}
-      <Text color={t.ui.dim}>GitHub search, any age. [Enter] apply  [Esc] cancel  (empty = clear)</Text>
+      <Text color={t.ui.dim}>{`GitHub search, any age. ${hintLine([['dialog.confirm', 'apply'], 'dialog.cancel'])}  (empty = clear)`}</Text>
     </Box>
   )
 }

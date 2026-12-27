@@ -83,6 +83,16 @@ describe('PR comments keep loaded pages across writes (#507)', () => {
     await flush(30)
     expect(listPRTimelinePage).toHaveBeenCalledTimes(1)
   })
+
+  it('Ctrl+G sends a reply, as the compose hint says (#485)', async () => {
+    listPRTimelinePage.mockResolvedValue(page({ conversation: range(1, 2), conversationPage: info({ total: 2 }), threads: info() }))
+    const view = await mount()
+    await sendInput('c')
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('posts a new PR comment'))
+    expect(view.lastFrame()).toContain('[Ctrl+G / Enter] send')
+    await sendInput('g', { ctrl: true })
+    await waitForExpectation(() => expect(addPRComment).toHaveBeenCalledTimes(1))
+  })
 })
 
 describe('section paging and selection anchor (#507)', () => {

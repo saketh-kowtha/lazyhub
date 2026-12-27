@@ -9,7 +9,7 @@
 import React, { useState, useEffect, useRef, useCallback, useContext } from 'react'
 import { Box, Text } from 'ink'
 import { useInput } from '../hooks/useSafeInput.js'
-import { matchesAction } from '../config/actions.js'
+import { effectiveHintKey, matchesAction } from '../config/actions.js'
 import { useTheme } from '../theme.js'
 import { useKeyScope } from '../keyscope.js'
 import { AppContext } from '../context.js'
@@ -102,7 +102,7 @@ export function AIAssistant({ repo, pane, selectedItem, onClose, onNavigate, aiC
       return
     }
 
-    if (key.escape) { onClose(); return }
+    if (matchesAction('dialog.cancel', input, key)) { onClose(); return }
 
     // Scroll bindings avoid plain j/k/g/G — those are typed into the prompt.
     if (matchesAction('dialog.filter-down', input, key)) { setScrollOffset(s => Math.min(s + 1, maxOffset)); return }
@@ -237,7 +237,8 @@ export function AIAssistant({ repo, pane, selectedItem, onClose, onNavigate, aiC
           <Spinner label={thinkingStatus} />
         ) : !hasApiKey ? (
           <Text color={t.ci.fail}>
-            No API key — press [S] to open Settings → AI Provider
+            {/* No key opens Settings from here: the overlay owns the keyboard (#485, the hint said S). */}
+            {`No API key: close with ${effectiveHintKey('dialog.cancel') ?? 'Esc'}, then open Settings (${effectiveHintKey('app.settings') ?? ','}) → AI Provider`}
           </Text>
         ) : (
           <Box flexGrow={1}>
