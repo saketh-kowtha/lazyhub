@@ -14,7 +14,8 @@ import { Box, Text, useStdout } from 'ink'
 import { useActionResolver, useKeymapInput } from '../../config/keymap.js'
 import { firstActionKey } from '../../config/actions.js'
 import { useGh } from '../../hooks/useGh.js'
-import { getIssueHeader, listIssueTimelinePage, addIssueComment, editIssueComment, deleteIssueComment } from '../../executor.js'
+import { getIssueHeader, listIssueTimelinePage } from '../../executor.js'
+import { addIssueCommentDeclared, editIssueCommentDeclared, deleteIssueCommentDeclared } from '../../data/mutations/issues.js'
 import { usePendingWrite } from '../../hooks/usePendingWrite.js'
 import { loadConfig } from '../../config.js'
 import { AppContext } from '../../context.js'
@@ -231,7 +232,7 @@ export function IssueDetail({ issueNumber, repo, onBack }) {
         ran = true
         setCompose(null)
         setReplyText('')
-        return editIssueComment(repo, target.id, text)
+        return editIssueCommentDeclared(repo, issueNumber, target.id, text)
       })
         .then(() => {
           if (!ran) return
@@ -248,18 +249,19 @@ export function IssueDetail({ issueNumber, repo, onBack }) {
       ran = true
       setCompose(null)
       setReplyText('')
-      return addIssueComment(repo, issueNumber, text)
+      return addIssueCommentDeclared(repo, issueNumber, text)
     })
-      .then(() => { if (!ran) return; setStatus('Reply sent', 3000); refetchHeader(); catchUp() })
+      // The declared write revalidates the header; the pages after page 1 live here, so catch up on them.
+      .then(() => { if (!ran) return; setStatus('Reply sent', 3000); catchUp() })
       .catch(err => setStatus(`Failed: ${sanitize(err.message)}`, 5000, true))
-  }, [compose, replyText, repo, issueNumber, refetchHeader, runWrite, setStatus, catchUp])
+  }, [compose, replyText, repo, issueNumber, runWrite, setStatus, catchUp])
 
   const confirmDeletion = useCallback(() => {
     const target = confirmDelete
     setConfirmDelete(null)
     if (!target) return
     let ran = false
-    runWrite('Deleting comment', () => { ran = true; return deleteIssueComment(repo, target.id) })
+    runWrite('Deleting comment', () => { ran = true; return deleteIssueCommentDeclared(repo, issueNumber, target.id) })
       .then(() => {
         if (!ran) return
         setStatus('Comment deleted', 3000)
@@ -271,7 +273,7 @@ export function IssueDetail({ issueNumber, repo, onBack }) {
         setCursor(c => Math.max(0, Math.min(c, (dataRef.current?.items.length || 1) - 1)))
       })
       .catch(err => setStatus(`Failed: ${sanitize(err.message)}`, 5000, true))
-  }, [confirmDelete, repo, runWrite, setStatus])
+  }, [confirmDelete, repo, issueNumber, runWrite, setStatus])
 
   // ── Keyboard ──────────────────────────────────────────────────────────────
 

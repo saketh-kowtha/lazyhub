@@ -31,15 +31,9 @@
  * the which-key popup all show what the keyboard really does (#312).
  */
 
-import {
-  mergePR,
-  checkoutBranch,
-  closePR,
-  reviewPR,
-  enableAutoMerge,
-  disableAutoMerge,
-  getRepoInfo,
-} from '../executor.js'
+import { checkoutBranch, getRepoInfo } from '../executor.js'
+// Writes are declared (R3 #481): each refreshes exactly the reads it changes.
+import { mergePRDeclared, closePRDeclared, reviewPRDeclared, enableAutoMergeDeclared, disableAutoMergeDeclared } from '../data/mutations/prs.js'
 import { getActionConfig } from '../config/actions.js'
 import { copyToClipboard } from '../services/platform.js'
 import { sanitize } from '../utils.js'
@@ -573,7 +567,7 @@ export function buildActions({ onNavigate, onTheme, onClose, onQuit, themes = []
     run:      (ctx) => {
       if (ctx.selectedItem?.number && ctx.repo) {
         onClose()
-        return mergePR(ctx.repo, ctx.selectedItem.number, 'merge')
+        return mergePRDeclared(ctx.repo, ctx.selectedItem.number, 'merge')
       }
     },
   })
@@ -590,7 +584,7 @@ export function buildActions({ onNavigate, onTheme, onClose, onQuit, themes = []
     run:      (ctx) => {
       if (ctx.selectedItem?.number && ctx.repo) {
         onClose()
-        return mergePR(ctx.repo, ctx.selectedItem.number, 'squash')
+        return mergePRDeclared(ctx.repo, ctx.selectedItem.number, 'squash')
       }
     },
   })
@@ -607,7 +601,7 @@ export function buildActions({ onNavigate, onTheme, onClose, onQuit, themes = []
     run:      (ctx) => {
       if (ctx.selectedItem?.number && ctx.repo) {
         onClose()
-        return mergePR(ctx.repo, ctx.selectedItem.number, 'rebase')
+        return mergePRDeclared(ctx.repo, ctx.selectedItem.number, 'rebase')
       }
     },
   })
@@ -626,10 +620,10 @@ export function buildActions({ onNavigate, onTheme, onClose, onQuit, themes = []
     run:      async (ctx) => {
       if (!ctx.selectedItem?.number || !ctx.repo) return undefined
       onClose()
-      if (ctx.selectedItem.autoMergeRequest) return disableAutoMerge(ctx.repo, ctx.selectedItem.number)
+      if (ctx.selectedItem.autoMergeRequest) return disableAutoMergeDeclared(ctx.repo, ctx.selectedItem.number)
       const info = await getRepoInfo(ctx.repo)
       const method = info?.squashMergeAllowed ? 'squash' : info?.mergeCommitAllowed === false && info?.rebaseMergeAllowed ? 'rebase' : 'merge'
-      return enableAutoMerge(ctx.repo, ctx.selectedItem.number, method)
+      return enableAutoMergeDeclared(ctx.repo, ctx.selectedItem.number, method)
     },
   })
 
@@ -645,7 +639,7 @@ export function buildActions({ onNavigate, onTheme, onClose, onQuit, themes = []
     run:      (ctx) => {
       if (ctx.selectedItem?.number && ctx.repo) {
         onClose()
-        return reviewPR(ctx.repo, ctx.selectedItem.number, 'approve')
+        return reviewPRDeclared(ctx.repo, ctx.selectedItem.number, 'approve')
       }
     },
   })
@@ -662,7 +656,7 @@ export function buildActions({ onNavigate, onTheme, onClose, onQuit, themes = []
     run:      (ctx) => {
       if (ctx.selectedItem?.number && ctx.repo) {
         onClose()
-        return reviewPR(ctx.repo, ctx.selectedItem.number, 'request-changes')
+        return reviewPRDeclared(ctx.repo, ctx.selectedItem.number, 'request-changes')
       }
     },
   })
@@ -715,7 +709,7 @@ export function buildActions({ onNavigate, onTheme, onClose, onQuit, themes = []
     run:      (ctx) => {
       if (ctx.selectedItem?.number && ctx.repo) {
         onClose()
-        return closePR(ctx.repo, ctx.selectedItem.number)
+        return closePRDeclared(ctx.repo, ctx.selectedItem.number)
       }
     },
   })

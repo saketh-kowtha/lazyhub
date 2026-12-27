@@ -56,7 +56,10 @@ afterEach(cleanup)
 
 describe('"inline comments incomplete" banner is carried in the payload (#507)', () => {
   it('survives an inline edit of the comment list (mutate)', async () => {
-    listPRCommentsPage.mockResolvedValue({ comments: [comment(9), comment(10)], truncated: TRUNC })
+    // The delete is a declared write (R3 #481): it revalidates the comments, which then no longer have #9.
+    listPRCommentsPage
+      .mockResolvedValueOnce({ comments: [comment(9), comment(10)], truncated: TRUNC })
+      .mockResolvedValue({ comments: [comment(10)], truncated: TRUNC })
     const view = mount(pr)
     await waitForExpectation(() => expect(view.lastFrame()).toContain('inline comments incomplete'))
     await act(async () => { currentState.setCompose({ mode: 'delete', commentId: 9 }) })

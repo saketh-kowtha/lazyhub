@@ -3,7 +3,8 @@
 /** Active PR list dialog rendering and confirmed actions; no list state is owned here. */
 import React from 'react'
 import { Box } from 'ink'
-import { enableAutoMerge, disableAutoMerge, mergePR, closePR, checkoutBranch, reviewPR, addPRComment } from '../../executor.js'
+import { checkoutBranch } from '../../executor.js'
+import { enableAutoMergeDeclared, disableAutoMergeDeclared, mergePRDeclared, closePRDeclared, reviewPRDeclared, addPRCommentDeclared } from '../../data/mutations/prs.js'
 import { FormCompose } from '../../components/dialogs/FormCompose.jsx'
 import { OptionPicker } from '../../components/dialogs/OptionPicker.jsx'
 import { ConfirmDialog } from '../../components/dialogs/ConfirmDialog.jsx'
@@ -86,7 +87,7 @@ export function renderPRListDialog({
           closeDialog()
           await runWrite(`Merging #${selectedPR.number}`, async () => {
             try {
-              await mergePR(repo, selectedPR.number, mergeOptions.strategy, mergeOptions.msg)
+              await mergePRDeclared(repo, selectedPR.number, mergeOptions.strategy, mergeOptions.msg)
               showStatus(`✓ Merged PR #${selectedPR.number}`)
               refreshPR(selectedPR.number)
             } catch (err) {
@@ -128,8 +129,8 @@ export function renderPRListDialog({
         onConfirm={() => {
           closeDialog()
           const request = () => disabling
-            ? disableAutoMerge(repo, selectedPR.number)
-            : enableAutoMerge(repo, selectedPR.number, repoInfo?.squashMergeAllowed ? 'squash' : 'merge')
+            ? disableAutoMergeDeclared(repo, selectedPR.number)
+            : enableAutoMergeDeclared(repo, selectedPR.number, repoInfo?.squashMergeAllowed ? 'squash' : 'merge')
           return runWrite(`${disabling ? 'Disabling' : 'Enabling'} auto-merge on #${selectedPR.number}`, () => request()
             .then(() => { showStatus(disabling ? '✓ Auto-merge disabled' : '⟳ Auto-merge enabled'); refreshPR(selectedPR.number) })
             .catch(err => { showStatus(`✗ Auto-merge failed: ${sanitize(err.message)}`, true); refreshPR(selectedPR.number) }))
@@ -148,7 +149,7 @@ export function renderPRListDialog({
           closeDialog()
           await runWrite(`Closing #${selectedPR.number}`, async () => {
             try {
-              await closePR(repo, selectedPR.number)
+              await closePRDeclared(repo, selectedPR.number)
               showStatus(`Closed PR #${selectedPR.number}`)
               refreshPR(selectedPR.number)
             } catch (err) {
@@ -182,7 +183,7 @@ export function renderPRListDialog({
           closeDialog()
           await runWrite(approving ? `Approving #${selectedPR.number}` : `Requesting changes on #${selectedPR.number}`, async () => {
             try {
-              await reviewPR(repo, selectedPR.number, approving ? 'approve' : 'request-changes', body)
+              await reviewPRDeclared(repo, selectedPR.number, approving ? 'approve' : 'request-changes', body)
               showStatus(approving ? `✓ Approved PR #${selectedPR.number}` : `✓ Requested changes on PR #${selectedPR.number}`)
               refreshPR(selectedPR.number) // the row's review state is stale otherwise (#439)
             } catch (err) {
@@ -206,7 +207,7 @@ export function renderPRListDialog({
           closeDialog()
           await runWrite(`Commenting on #${selectedPR.number}`, async () => {
             try {
-              await addPRComment(repo, selectedPR.number, values.body.trim())
+              await addPRCommentDeclared(repo, selectedPR.number, values.body.trim())
               showStatus(`✓ Commented on PR #${selectedPR.number}`)
             } catch (err) {
               showStatus(`✗ ${err.message}`, true)
@@ -224,7 +225,7 @@ export function renderPRListDialog({
         <NewPRDialog
           repo={repo}
           onClose={closeDialog}
-          onCreated={() => { showStatus('✓ PR created'); refetch() }}
+          onCreated={() => { showStatus('✓ PR created') }}
         />
       </Box>
     )

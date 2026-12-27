@@ -5,7 +5,8 @@ import React, { useState, useRef } from 'react'
 import { Box, Text } from 'ink'
 import { useInput } from '../../hooks/useSafeInput.js'
 import { useGh } from '../../hooks/useGh.js'
-import { classifyGhFailure, listLabels, listCollaborators, editPRMembers, validatePRSearch, collaboratorsTruncated, COLLAB_MAX_ROWS } from '../../executor.js'
+import { classifyGhFailure, listLabels, listCollaborators, validatePRSearch, collaboratorsTruncated, COLLAB_MAX_ROWS } from '../../executor.js'
+import { editPRMembersDeclared } from '../../data/mutations/prs.js'
 import { MultiSelect } from '../../components/dialogs/MultiSelect.jsx'
 import { TextInput, sanitize } from '../../utils.js'
 import { useKeyScope } from '../../keyscope.js'
@@ -91,7 +92,7 @@ function PRSelectionDialog({ repo, pr, current: currentNow, names = {}, getOptio
         try {
           await runWrite(`Updating #${pr.number}`, async () => {
             ran = true
-            await editPRMembers(repo, pr.number, kind, { add: toAdd, remove: toRemove })
+            await editPRMembersDeclared(repo, pr.number, kind, { add: toAdd, remove: toRemove })
           })
           if (!ran && onError) onError(new Error('another update is still in progress'))
         } catch (err) {
