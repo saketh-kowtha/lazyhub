@@ -100,7 +100,7 @@ const TEXT_BOXES = [
   { name: 'PR list: / fuzzy search', file: 'src/components/dialogs/FuzzySearch.jsx', open: [[['2'], /\d+ items/], [['/'], /search/i]] },
   { name: 'PR list: @ author filter', file: 'src/features/prs/list-dialogs.jsx', open: [[['2'], /\d+ items/], [['@'], /Filter by author/]] },
   { name: 'PR list: a approve body', file: 'src/components/dialogs/FormCompose.jsx', open: [[['2'], /\d+ items/], [['a'], /Approve/]] },
-  { name: 'PR detail: / search', file: 'src/features/prs/detail.jsx', open: [[['2'], /\d+ items/], [[ENTER], /\[VIEW\]/], [['/'], /\[Enter\] apply/]] },
+  { name: 'PR detail: / search', file: 'src/features/prs/detail/inputs.jsx', open: [[['2'], /\d+ items/], [[ENTER], /\[VIEW\]/], [['/'], /\[Enter\] apply/]] },
   { name: 'Issues list: / fuzzy search', file: 'src/components/dialogs/FuzzySearch.jsx', open: [[['3'], /\d+ items/], [['/'], /search/i]] },
   { name: 'Issue detail: c reply', file: 'src/features/issues/detail-view.jsx', open: [[['3'], /\d+ items/], [[ENTER], /\[VIEW\]/], [['c'], /\[Enter\] send/]] },
   { name: 'Notifications: / fuzzy search', file: 'src/components/dialogs/FuzzySearch.jsx', open: [[['6'], /Notifications/], [['/'], /search/i]] },
@@ -154,6 +154,20 @@ describe('Ctrl+A: a focused text box wins, elsewhere it opens the AI assistant (
     const view = await openPRList()
     await press('/')
     await waitForExpectation(() => expect(plain(view)).toMatch(/search/i), { timeout: 3000 })
+    await settle(view)
+    expect(textFieldFocused()).toBe(true)
+    await press('q', 'z', CTRL_A, 'x')
+    await settle(view)
+    expect(plain(view)).toContain('xqz')
+    expect(plain(view)).not.toContain('AI Assistant')
+  })
+
+  it('in the PR detail / box (a TextInput since R9 #487), Ctrl+A moves to the start of the line and opens nothing', async () => {
+    const view = await openPRList()
+    await press(ENTER)
+    await waitForExpectation(() => expect(plain(view)).toMatch(/\[VIEW\]/), { timeout: 3000 })
+    await press('/')
+    await waitForExpectation(() => expect(plain(view)).toMatch(/\[Enter\] apply/), { timeout: 3000 })
     await settle(view)
     expect(textFieldFocused()).toBe(true)
     await press('q', 'z', CTRL_A, 'x')
