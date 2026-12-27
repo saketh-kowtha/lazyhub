@@ -55,11 +55,15 @@ async function start(name, extraEnv = {}) {
   return { term, screen, waitFor, sendUntil, ghCalls, done: async () => { await stopTerminal(term); removeTempDir(temp) } }
 }
 
+// The status bar names the pane ("⎇  Pull Requests"). The fixture PR title alone is not enough:
+// Focus lists the same PR, so a wait on it can pass before `g p` has switched panes.
+const PR_LIST = /⎇ {2}Pull Requests/
+
 // 1. Checks mode re-run (#445).
 {
   const app = await start('checks', { LAZYHUB_GH_FAILED_CHECK: '1' })
   try {
-    await app.sendUntil(['g', 'p'], /PTY harness fixture PR/, 'the PR list')
+    await app.sendUntil(['g', 'p'], PR_LIST, 'the PR list')
     await app.sendUntil(['\r'], /Fixture body/, 'the PR detail')
     app.term.write('c')
     await app.waitFor(/\[Ctrl\+R\] re-run/, 'checks mode names Ctrl+R for re-run')
@@ -97,7 +101,7 @@ async function start(name, extraEnv = {}) {
 {
   const app = await start('textbox')
   try {
-    await app.sendUntil(['g', 'p'], /PTY harness fixture PR/, 'the PR list')
+    await app.sendUntil(['g', 'p'], PR_LIST, 'the PR list')
     await app.sendUntil(['/'], /Search pull requests/, 'the PR search box')
     for (const ch of 'xgp') { app.term.write(ch); await sleep(60) }
     await app.waitFor(/xgp/, 'g and p are typed into the box')
