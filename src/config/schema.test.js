@@ -298,3 +298,18 @@ describe('default pane icons', () => {
     expect(stringWidth(icon, { ambiguousIsNarrow: false })).toBe(1)
   })
 })
+
+describe('validateConfig — [ipc].write_methods (#716)', () => {
+  it('keeps a list of method names and leaves the default unset', () => {
+    const { config, warnings } = validateConfig({ ipc: { allow_writes: true, write_methods: ['review-submit', 'run-rerun-failed'] } })
+    expect(config.ipc.write_methods).toEqual(['review-submit', 'run-rerun-failed'])
+    expect(warnings).toEqual([])
+    expect(validateConfig({}).config.ipc?.write_methods).toBeUndefined()
+  })
+
+  it.each([['review-submit'], [[1]], [['Review_Submit']], [['a b']], [[['x']]]])('ignores a bad value %j with a warning', (bad) => {
+    const { config, warnings } = validateConfig({ ipc: { write_methods: bad } })
+    expect(config.ipc?.write_methods).toBeUndefined()
+    expect(warnings.length).toBeGreaterThan(0)
+  })
+})

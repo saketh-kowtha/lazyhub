@@ -97,18 +97,20 @@ describe('registry dispatch (planRequest)', () => {
 describe('registry shape', () => {
   it('reports sorted capabilities and a protocol whose minor is the highest since', () => {
     expect(capabilitiesOf(REGISTRY)).toEqual([...REGISTRY.keys()].sort())
-    expect(protocolOf(REGISTRY)).toEqual({ major: 1, minor: 1 })
+    expect(protocolOf(REGISTRY)).toEqual({ major: 1, minor: 2 })
     const bumped = buildRegistry([{ name: 'a', since: 3, write: false, params: {}, limits: {}, response: [], run() {} }])
     expect(protocolOf(bumped).minor).toBe(3)
   })
 
-  it('keeps the legacy method set (since 0), adds the P4a reads (since 1) and flags only the two thread methods as writes', () => {
+  it('keeps the legacy method set (since 0), adds the P4a reads (since 1), the P4b writes (since 2) and flags only the six write methods', () => {
     const legacy = ['invalidate', 'navigate', 'open-file', 'ping', 'pr-for-branch', 'reply-thread', 'resolve-thread', 'review-comments', 'state', 'subscribe', 'watch']
     const reads = ['checks', 'claims', 'collisions', 'evidence', 'issues-list', 'notifications-list', 'pr-diff', 'pr-files', 'prs-list', 'review-queue', 'run-log-tail', 'runs-list', 'story', 'why-red']
-    expect(capabilitiesOf(REGISTRY)).toEqual([...legacy, ...reads].sort())
+    const writes = ['notification-mark-read', 'review-submit', 'reviewers-request', 'run-rerun-failed']
+    expect(capabilitiesOf(REGISTRY)).toEqual([...legacy, ...reads, ...writes].sort())
     expect(legacy.every(n => REGISTRY.get(n).since === 0)).toBe(true)
     expect(reads.every(n => REGISTRY.get(n).since === 1)).toBe(true)
-    expect([...REGISTRY.values()].filter(m => m.write).map(m => m.name).sort()).toEqual(['reply-thread', 'resolve-thread'])
+    expect(writes.every(n => REGISTRY.get(n).since === 2)).toBe(true)
+    expect([...REGISTRY.values()].filter(m => m.write).map(m => m.name).sort()).toEqual(['reply-thread', 'resolve-thread', ...writes].sort())
   })
 
   it('rejects duplicate, malformed and incomplete entries', () => {

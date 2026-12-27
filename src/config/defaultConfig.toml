@@ -105,7 +105,8 @@ custom_command = ""
 
 [ipc]
 enabled = true
-allow_writes = false   # true lets editor integrations reply to/resolve review threads over the IDE socket
+allow_writes = false   # true lets editor integrations write over the IDE socket: reply/resolve threads, submit reviews, request reviewers, re-run failed jobs, mark notifications read
+# write_methods = ["review-submit", "reviewers-request", "run-rerun-failed", "notification-mark-read", "reply-thread", "resolve-thread"]   # optional: allow only these (default: all)
 
 # ── UI ───────────────────────────────────────────────────────────────────
 [ui]

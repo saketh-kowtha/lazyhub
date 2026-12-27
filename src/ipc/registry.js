@@ -46,15 +46,24 @@ export const REGISTRY = buildRegistry(METHODS)
  * Plan one authenticated request frame. Pure.
  * @param {ReadonlyMap<string, any>} registry
  * @param {any} msg a parsed request object (envelope + params)
- * @param {{ writesEnabled: boolean }} opts
+ * @param {{ writesEnabled: boolean, writeMethods?: readonly string[]|null, takeWrite?: (() => boolean)|null }} opts
+ *   writeMethods: the `[ipc].write_methods` allow-list (null/omitted = every write method); takeWrite: spends one
+ *   write token from the connection's bucket and says whether it was available (null/omitted = unlimited, tests only)
  * @returns {{ reply: object } | { method: any, params: Record<string, any>, id: string|number|null }}
  */
-export function planRequest(registry, msg, { writesEnabled }) {
+export function planRequest(registry, msg, { writesEnabled, writeMethods = null, takeWrite = null }) {
   const id = typeof msg.id === 'string' || typeof msg.id === 'number' ? msg.id : null
   const method = typeof msg.type === 'string' ? registry.get(msg.type) : undefined
   if (!method) return { reply: errorResponse(id, IPC_ERR.UNKNOWN_METHOD, 'unknown method') }
   // Write gating is authoritative and runs before param checks, so a refused write reveals nothing about its schema.
-  if (method.write && !writesEnabled) return { reply: writesDisabledResponse(id) }
+  // Order (D3.1/D3.4): allow_writes, then write_methods, then the rate limit, then validation.
+  if (method.write) {
+    if (!writesEnabled) return { reply: writesDisabledResponse(id) }
+    if (writeMethods && !writeMethods.includes(method.name)) {
+      return { reply: errorResponse(id, IPC_ERR.WRITES_DISABLED, 'this write method is not enabled in [ipc].write_methods') }
+    }
+    if (takeWrite && !takeWrite()) return { reply: errorResponse(id, IPC_ERR.RATE_LIMITED, 'too many writes, try again shortly') }
+  }
   const raw = Object.fromEntries(Object.entries(msg).filter(([k]) => !ENVELOPE_KEYS.has(k)))
   const checked = validateParams(method.params, raw)
   if (checked.ok === false) return { reply: errorResponse(id, IPC_ERR.BAD_PARAMS, checked.message) }
