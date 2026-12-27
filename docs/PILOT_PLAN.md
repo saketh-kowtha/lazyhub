@@ -14,8 +14,8 @@ Everything in `<angle brackets>` is the maintainer's to supply. Nothing is pre-f
 | Second person who checks the counts (or the owner re-reading the sheet cold) | `<name>` |
 | Private sheet location (not in this repository) | `<link or path>` |
 | Contact address for participants | `<email or handle>` |
-| Pinned build | `lazyhub@26.6.3` (see [Pinned build](#pinned-build)) |
-| Decision checkpoint date | `<date, on or before Jan 5>` |
+| Pinned build | `lazyhub@26.7.0` (see [Pinned build](#pinned-build)) |
+| Decision checkpoint date | Feb 2 (re-dated 2026-12-27, see [Timeline](#timeline-jan-5-to-feb-2)) |
 | Continue / narrow / pivot criteria (written before the first session) | `<criteria>` |
 
 ## Goal and scope
@@ -47,27 +47,34 @@ Participants install an exact version, never a floating tag, so that every sessi
 
 Preconditions the maintainer confirms before sending any invitation (the pilot does not start earlier):
 
-- The candidate has been published and verified per [RELEASING.md](RELEASING.md) and #248, including provenance. `<yes / no, with date>`
+- The candidate has been published and verified per [RELEASING.md](RELEASING.md) and #248, including provenance. **Yes, 2026-12-26**: `26.7.0` was published through OIDC trusted publishing, and the post-publish smoke check (tarball integrity, SLSA provenance bound to `release.yml`, `npm audit signatures`, installed `--version`) passed. Revoking the old npm token is still open in #248 and does not block the pilot.
 - The containment and safety behaviour (#276) was checked against the published artifact, not only source. `<yes / no>`
-- The candidate contains the features the script asks participants to use. `<yes / no>`
+- The candidate contains the features the script asks participants to use. **Yes, 2026-12-27**: the fixture dry-run below passed on the `26.7.0` tree.
 
 Check what is published before inviting anyone:
 
 ```
 npm view lazyhub dist-tags
-npm view lazyhub@26.6.3 version
+npm view lazyhub@26.7.0 version
 ```
 
-Install instructions for participants. `26.6.3` is the Alpha candidate. Releases go to the `next` tag and stay there until the maintainer promotes them (on 2026-11-27 `npm view lazyhub dist-tags` showed `26.6.3` on both `latest` and `next`). Tags move, so always use the explicit version:
+Install instructions for participants. `26.7.0` is the Alpha candidate. Releases go to the `next` tag and stay there until the maintainer promotes them (on 2026-12-26 `npm view lazyhub dist-tags` showed `26.7.0` on both `latest` and `next`, and the Homebrew tap formula was on `26.7.0`). Tags move, so always use the explicit version:
 
 ```
-npm install -g lazyhub@26.6.3
-lazyhub --version        # should print 26.6.3
+npm install -g lazyhub@26.7.0
+lazyhub --version        # should print 26.7.0
 ```
 
-If the maintainer cuts a different candidate, replace `26.6.3` everywhere in the invitation and the sheet, and record the change. Do not mix versions within one session. Homebrew may lag npm, so do not offer it for the pilot unless the formula is confirmed to match the pinned version.
+Homebrew is also offered, because the tap matched the pinned version on 2026-12-26:
 
-Tell participants the requirements: Node.js 20 or later (the package's `engines` floor; Node 22.14 is only needed to publish) and the GitHub CLI logged in (`gh auth status`). Lazyhub uses their existing `gh` login and is read-only in this release. To limit exposure they may run with a fine-grained read-only `GH_TOKEN` as described in SECURITY.md. To remove it afterwards: `npm uninstall -g lazyhub`.
+```
+brew install saketh-kowtha/tap/lazyhub
+lazyhub --version        # must print 26.7.0; if not, use the npm command above
+```
+
+Re-check `brew info saketh-kowtha/tap/lazyhub` before each batch of invitations: once a newer version is promoted, the tap moves and Homebrew no longer gives the pinned build. Record which path each participant used. If the maintainer cuts a different candidate, replace `26.7.0` everywhere in the invitation and the sheet, and record the change. Do not mix versions within one session.
+
+Tell participants the requirements: Node.js 20 or later (the package's `engines` floor; Node 22.14 is only needed to publish) and the GitHub CLI logged in (`gh auth status`). Lazyhub uses their existing `gh` login and is read-only in this release. To limit exposure they may run with a fine-grained read-only `GH_TOKEN` as described in SECURITY.md. To remove it afterwards: `npm uninstall -g lazyhub` or `brew uninstall lazyhub`.
 
 ## Recruiting message template
 
@@ -217,21 +224,25 @@ The second person (or a cold re-read) checks the tally against the sheet before 
 - The private sheet stays outside the repository. The final report contains only the aggregate.
 - Participants may withdraw at any time, and notes are deleted on request.
 
-## Timeline: Dec 1 to Jan 12
+## Timeline: Jan 5 to Feb 2
 
-The pilot is a bounded window inside the two-stage launch in #629 (Dec 1 Review Alpha, Jan 12 v1.0). The dates assume the pinned build exists and the preconditions above are true. If they are not true by Dec 1, the start slides and the checkpoint is not extended silently: the maintainer records the new dates and reason in #286. The maintainer decides launch timing.
+**Re-dated 2026-12-27.** The first window (Dec 1 to Jan 5) passed without sessions: no participant was invited and nothing was counted. The pinned build is now `26.7.0` (published 2026-12-26). The maintainer set the new window below. The v1.0 date in #629 (Jan 12) moves to after the decision checkpoint; the maintainer decides launch timing.
 
 | Window | Activity |
 |---|---|
-| Until Nov 30 | Dry-run the script on a fixture repository with a collaborator (does not count toward any gate). Fix unclear wording. Fill in the fields above. Prepare the private sheet. |
-| Dec 1 to Dec 5 | Confirm the pinned build and install steps. Send individual invitations (first batch). Record consent as replies arrive. |
-| Dec 3 to Dec 19 | Run sessions. Aim for about ten participants. A second small batch around Dec 8 only if too few replied, never repeated to the same person. |
-| Dec 10 to Dec 26 | Week-later return checks, each about seven days after its session. |
-| Dec 22 to Jan 4 | Holiday pause: no new invitations. Finish issue triage from sessions. |
-| By Jan 5 | Tally, second-person check, and the aggregate report in #286. Decision checkpoint: continue, narrow or pivot against the criteria written before the first session. |
-| Jan 6 to Jan 12 | Fix or document anything the pilot found that blocks launch. The v1.0 plan in #629 proceeds only on the maintainer's decision, and the D12 expansion freeze stays until evidence supports a reviewed change. |
+| Until Jan 4 | Dry-run the script with a collaborator on a fixture repository (does not count toward any gate). Fix unclear wording. Fill in the fields above. Prepare the private sheet. |
+| Jan 5 to Jan 9 | Confirm the pinned build and both install paths. Send individual invitations (first batch). Record consent as replies arrive. |
+| Jan 7 to Jan 23 | Run sessions. Aim for about ten participants. A second small batch around Jan 12 only if too few replied, never repeated to the same person. |
+| Jan 14 to Jan 30 | Week-later return checks, each about seven days after its session. |
+| By Feb 2 | Tally, second-person check, and the aggregate report in #286. Decision checkpoint: continue, narrow or pivot against the criteria written before the first session. |
+| After Feb 2 | Fix or document anything the pilot found that blocks launch. The v1.0 plan in #629 proceeds only on the maintainer's decision, and the D12 expansion freeze stays until evidence supports a reviewed change. |
 
-If ten participants are not reached by Dec 19, report the number actually reached. Do not extend the window to chase the figure without recording that it was extended.
+If ten participants are not reached by Jan 23, report the number actually reached. Do not extend the window again to chase the figure without recording that it was extended.
+
+### Dry-run record
+
+- **2026-12-27, fixture dry-run (automated, no participant):** the scripted journey was run on the `26.7.0` tree against the fixture `gh` (`node test/pty/alpha-journey.js`): first launch, the queue with reasons, evidence, why-red, return to the queue with the row kept, the read-only boundary, 80x24, ASCII, empty queue, auth failure, rate limit, display safety, and the queue as start view. All 9 flows passed. Both comprehension checks have an on-screen answer: the evidence view says "Observation only. It does not approve, merge or authorize anything.", and the author row says whether a person or an agent wrote the change cannot be verified. This does not count toward any gate.
+- **Collaborator dry-run:** `<date, and wording changes made>`
 
 ## Reporting the result
 
