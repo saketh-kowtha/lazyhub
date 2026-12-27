@@ -1,7 +1,5 @@
 std = "vim"
 exclude = [
-  # Owned by a later lane (P7: review). It removes its entry when it migrates.
-  "lua/lazyhub/review.lua",
   ".deps/**",
 ]
 
