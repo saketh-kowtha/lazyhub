@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## v27.0.0
+
+# lazyhub v27.0.0
+
+Key decisions, a first-run hint for the review queue, and a cleaner data layer under the lists and detail views.
+
+### New
+
+- **Review queue hint:** the Focus footer now shows `g q queue`, so a first run can find the queue. At narrow widths it is dropped after settings, refresh and `o browser`.
 
 ### Changed keys (#485, decided 2026-12-27)
 
@@ -10,8 +18,31 @@
 - **`Ctrl+A`:** inside a focused text box it moves to the start of the line; everywhere else it still opens the AI assistant, as does `Space a`.
 - **Diff `A`** stays AI review (assignees `A` is on the list and detail screens only).
 - **`g m`** (manage) will not be added: `Enter` (`[Enter] manage` in the evidence view) is the way into management.
+- **Focused text boxes own their keys:** in the search, find and base-branch boxes, `Enter` and `Esc` go to the box, and the screen underneath does not act on them.
 
 A `lazyhub.toml` that still holds an old default key (for example a copy written by an older release) moves to the new key automatically; a key you chose yourself is kept.
+
+### Fixed
+
+- The review queue header no longer runs the scope text into the freshness cell; the status bar keeps a gap before its right zone.
+
+### Performance
+
+- PR and issue-detail writes are declared with the data they change, so a write refreshes only those reads and the PR lists instead of refetching by hand.
+- The diff fetches the first file first; review comments, repository info and later file-list pages wait for it.
+- The PR list and the issue list page through the shared query layer; later pages are cached per query.
+
+### Internal
+
+- PR list rows use the shared width contract.
+- Pane, dialog and picker primitives across the Actions, Branches, Notifications, PR list and Issues list screens; key-ownership tables over every registry scope.
+- Terminal (PTY) test fixes for key-path and multi-mark races on slow runners.
+- Review Alpha journey gate and review-journey design docs.
+- Patched dev dependencies `ws` and `semver` within their ranges.
+
+**Full Changelog:** [`v26.7.0...v27.0.0`](https://github.com/saketh-kowtha/lazyhub/compare/v26.7.0...v27.0.0)
+
+---
 
 ## v26.7.0
 
