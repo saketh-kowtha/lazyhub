@@ -6,6 +6,8 @@
  *   - `notifyDialog` and `dialogActiveRef` are gone and stay gone, in app code and tests alike;
  *   - nothing outside the focus manager compares a focus scope name by string: use
  *     `isModalScope()` / `isViewScope()` from src/keyscope.js;
+ *   - Ink's raw `useInput` is imported by src/hooks/useSafeInput.js alone (it feeds the focus root);
+ *     ESLint's ban has file overrides (services, executor, bin), this scan has none;
  *   - the per-pane `if (dialog) return` guards that remain have a recorded count that may only go
  *     down. Each one still guards in-handler input modes (search, compose, base-branch entry) that
  *     run before it, so it cannot simply become `yieldToModal`; migrate one and lower its count.
@@ -54,6 +56,9 @@ const SCOPE_COMPARE = new RegExp(
 // Files that own the scope names: the router, its provider, the keyscope barrel, and the status-bar chip (display only).
 const SCOPE_OWNERS = new Set(['src/focus/router.js', 'src/focus/scopes.js', 'src/focus/FocusProvider.js', 'src/keyscope.js', 'src/shell/scopeIndicator.js'])
 const PANE_GUARD = /\bif\s*\(\s*dialog\s*\)\s*return\b/g
+// Ink's useInput imported by name (also `useInput as x`), from 'ink'.
+const RAW_INPUT = /import\s*\{[^}]*\buseInput\b[^}]*\}\s*from\s*['"]ink['"]/
+const RAW_INPUT_OWNER = 'src/hooks/useSafeInput.js'
 const GUARD_BASELINE = {
   'src/features/prs/detail.jsx': 1,
   'src/features/prs/list.jsx': 1,
@@ -83,6 +88,12 @@ describe('dialogs own keys through the focus stack (AGENTS.md invariant 10, #484
     expect(hits, 'use isModalScope() / isViewScope() from src/keyscope.js').toEqual([])
   })
 
+  it('only the focus root imports Ink\'s raw useInput (#484)', () => {
+    const hits = APP.filter(({ file, code }) => file !== RAW_INPUT_OWNER && RAW_INPUT.test(code)).map(({ file }) => file)
+    expect(hits, 'import useInput from src/hooks/useSafeInput.js: it registers with the focus manager').toEqual([])
+    expect(RAW_INPUT.test(APP.find(({ file }) => file === RAW_INPUT_OWNER)?.code ?? '')).toBe(true)
+  })
+
   it('per-pane `if (dialog) return` guards only go down', () => {
     const now = Object.fromEntries(APP
       .map(({ file, code }) => [file, codeLines(code).reduce((n, line) => n + (line.match(PANE_GUARD) || []).length, 0)])
@@ -104,5 +115,8 @@ describe('dialogs own keys through the focus stack (AGENTS.md invariant 10, #484
     expect('    if (dialog) return'.match(PANE_GUARD)).toHaveLength(1)
     expect("    if (dialog === 'base') {".match(PANE_GUARD)).toBeNull()
     expect(codeLines(' * the pane needs no `if (dialog) return`.')).toEqual([])
+    expect(RAW_INPUT.test("import { Box, useInput } from 'ink'")).toBe(true)
+    expect(RAW_INPUT.test("import { useInput as inkUseInput } from 'ink'")).toBe(true)
+    expect(RAW_INPUT.test("import { useInput } from './hooks/useSafeInput.js'")).toBe(false)
   })
 })

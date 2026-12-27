@@ -11,7 +11,7 @@ import { useRootInput } from '../hooks/useSafeInput.js'
 import { useCovered } from '../shell/covered.js'
 import { focusRouter } from './router.js'
 
-const FocusContext = createContext({ router: focusRouter, activeScope: 'global', provided: false })
+const FocusContext = createContext({ router: focusRouter, activeScope: 'global', badgeScope: 'global', provided: false })
 
 /**
  * Owns the single root useInput and re-renders consumers when the stack changes.
@@ -20,12 +20,13 @@ const FocusContext = createContext({ router: focusRouter, activeScope: 'global',
  */
 export function FocusProvider({ children, router = focusRouter, globals }) {
   const [activeScope, setActiveScope] = useState(() => router.activeScope())
+  const [badgeScope, setBadgeScope] = useState(() => router.badgeScope())
 
   useLayoutEffect(() => {
     // The router's own answer is synchronous; only the React-visible copy (context
     // consumers re-rendering) trails by a microtask, as the old passive-effect claim did.
     let live = true
-    const sync = () => setActiveScope(router.activeScope())
+    const sync = () => { setActiveScope(router.activeScope()); setBadgeScope(router.badgeScope()) }
     const later = () => { Promise.resolve().then(() => { if (live) sync() }) }
     later() // claims made by children's layout effects, before this subscription existed
     const off = router.subscribe(later)
@@ -42,7 +43,7 @@ export function FocusProvider({ children, router = focusRouter, globals }) {
 
   useRootInput((input, key) => { router.dispatch(input, key) })
 
-  const value = useMemo(() => ({ router, activeScope, provided: true }), [router, activeScope])
+  const value = useMemo(() => ({ router, activeScope, badgeScope, provided: true }), [router, activeScope, badgeScope])
   return React.createElement(FocusContext.Provider, { value }, children)
 }
 
@@ -70,6 +71,11 @@ export function useFocusScope() {
   return useContext(FocusContext).activeScope
 }
 
+/** The scope the status bar chip names (router.badgeScope), read without claiming one. */
+export function useBadgeScope() {
+  return useContext(FocusContext).badgeScope
+}
+
 let anonymous = 0
 
 /**
@@ -83,12 +89,13 @@ let anonymous = 0
  * @param {boolean} [opts.captures] take keys exclusively
  * @param {boolean} [opts.skipOnPrefix] ignore the continuation of an armed prefix
  * @param {boolean} [opts.yieldToModal] scope-less listener that stays silent while an overlay, dialog or input is on top
+ * @param {boolean} [opts.field] the input claim of a focused text box (the scope chip looks through it)
  * @param {boolean} [opts.isActive] extra live gate for scope-less listeners
  * @returns {{ isActive: boolean, activeScope: string }} activation state
  */
 export function useFocusEntry(id, handler, opts = {}) {
   const ctx = useContext(FocusContext)
-  const { scope = null, captures = false, skipOnPrefix = false, yieldToModal = false } = opts
+  const { scope = null, captures = false, skipOnPrefix = false, yieldToModal = false, field = false } = opts
   // A covered view (an overlay or a deeper view is on screen instead) neither claims nor receives keys (#597).
   const covered = useCovered()
   const active = (opts.active ?? true) && !covered
@@ -107,10 +114,11 @@ export function useFocusEntry(id, handler, opts = {}) {
       captures,
       skipOnPrefix,
       yieldToModal,
+      field,
       handler: hasHandler ? (input, key) => latest.current.handler?.(input, key) : null,
       isActive: () => latest.current.gate !== false,
     })
-  }, [ctx.router, ctx.provided, active, scope, captures, skipOnPrefix, yieldToModal, hasHandler])
+  }, [ctx.router, ctx.provided, active, scope, captures, skipOnPrefix, yieldToModal, field, hasHandler])
 
   // Outside a FocusProvider nothing feeds the router, so fall back to a plain listener.
   // The handler re-checks the gate itself: it must stay inert inside a provider even

@@ -187,8 +187,9 @@ through the action registry (`[actions.*]` in `defaultConfig.toml`,
 **Shipped since (#483 R5, #484 R6).** The focus manager core (synchronous claims) and the
 App/dialog migration: `app.jsx` registers its global handler with `useFocusGlobals`, every
 dialog or overlay claims its scope with `useKeyScope`, and `notifyDialog` /
-`dialogActiveRef` are deleted. Still planned: a single owner per key for non-capturing
-peers and the per-pane `if (dialog) return` guards (R7, R9).
+`dialogActiveRef` are deleted. A focused `TextInput` claims `input` itself, so no text box
+depends on its parent remembering a modal claim (#689). Still planned: a single owner per key
+for non-capturing peers and the per-pane `if (dialog) return` guards (R7, R9).
 
 ### D14 - Query layer
 

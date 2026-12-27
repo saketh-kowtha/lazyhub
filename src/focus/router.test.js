@@ -341,3 +341,32 @@ describe('focus router: yieldToModal (#485)', () => {
     expect(plain).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('focus router: text-field claims (#484, #689)', () => {
+  it('a field claim keeps the keyboard modal even when a view claims above it', () => {
+    const { router } = setup()
+    router.claim({ id: 'field', scope: 'input', field: true })
+    router.claim({ id: 'view', scope: 'view' })
+    expect(router.activeScope()).toBe('input')
+    expect(router.badgeScope()).toBe('input')
+  })
+
+  it('the chip looks through a field to the dialog or overlay holding it', () => {
+    const { router } = setup()
+    router.claim({ id: 'dlg', scope: 'dialog' })
+    const release = router.claim({ id: 'field', scope: 'input', field: true })
+    expect(router.activeScope()).toBe('input')
+    expect(router.badgeScope()).toBe('dialog')
+    release()
+    expect(router.activeScope()).toBe('dialog')
+    expect(router.badgeScope()).toBe('dialog')
+  })
+
+  it('without a field, badgeScope is the active scope', () => {
+    const { router } = setup()
+    router.claim({ id: 'pane', scope: 'pane' })
+    router.claim({ id: 'input', scope: 'input' })
+    expect(router.badgeScope()).toBe('input')
+    expect(router.activeScope()).toBe('input')
+  })
+})
