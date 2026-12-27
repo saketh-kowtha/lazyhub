@@ -15,6 +15,9 @@
  *  - `skipOnPrefix: true` makes the entry ignore the continuation key of an armed prefix.
  *  - `yieldToModal: true` makes a scope-less listener (a pane's key handler) stay silent while
  *    the top of the stack is an overlay, dialog or input, so the pane needs no `if (dialog) return`.
+ *  - `field: true` marks the `input` claim a focused text box makes for itself (#484, #689). Keys
+ *    see it like any claim; the status bar's scope chip (`badgeScope`) looks through it to the
+ *    dialog or overlay that holds the field, so a picker's filter box still reads [DIALOG].
  *
  * Dispatch order: entries in claim order (children claim before parents, as Ink's
  * listeners registered). Without a capture, every eligible entry at the active scope
@@ -39,6 +42,7 @@ const NO_TTL = null
  * @property {boolean} [captures] take the key exclusively
  * @property {boolean} [skipOnPrefix] ignore the continuation of an armed prefix
  * @property {boolean} [yieldToModal] a scope-less listener that is skipped while an overlay, dialog or input owns the keys
+ * @property {boolean} [field] the input claim of a focused text box (see badgeScope)
  * @property {() => boolean} [isActive] live gate; false skips the handler
  */
 
@@ -57,11 +61,32 @@ export function createFocusRouter({ onError = reportContained, now = Date.now } 
 
   const notify = () => { for (const l of listeners) l() }
 
-  function activeScope() {
+  // The topmost claim that is not a text field's own (see `field`).
+  function topClaim() {
     for (let i = entries.length - 1; i >= 0; i -= 1) {
-      if (entries[i].scope) return entries[i].scope
+      if (entries[i].scope && !entries[i].field) return entries[i].scope
     }
     return 'global'
+  }
+
+  const hasField = () => entries.some(e => e.field && e.scope)
+
+  // A focused text field always makes the keyboard modal: a view or pane that claims in the
+  // same commit as the field it renders (parents claim after children) cannot sit above it.
+  function activeScope() {
+    for (let i = entries.length - 1; i >= 0; i -= 1) {
+      if (!entries[i].scope) continue
+      if (entries[i].field || isModalScope(entries[i].scope)) return entries[i].scope
+      return hasField() ? 'input' : entries[i].scope
+    }
+    return 'global'
+  }
+
+  // The scope chip: a text field's own input claim shows the dialog or overlay holding it;
+  // a field under no modal claim shows INPUT.
+  function badgeScope() {
+    const below = topClaim()
+    return isModalScope(below) ? below : activeScope()
   }
 
   function liveArmed() {
@@ -100,6 +125,9 @@ export function createFocusRouter({ onError = reportContained, now = Date.now } 
 
     /** The scope of the topmost claim, or 'global'. */
     activeScope,
+
+    /** The scope the status bar names: activeScope, looking through text-field claims to a dialog or overlay. */
+    badgeScope,
 
     /**
      * Subscribe to stack changes (the React provider re-renders on them).

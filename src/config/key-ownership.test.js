@@ -10,7 +10,7 @@
  *  - every action a context advertises has a handler in the source that owns it.
  */
 
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CONFIG } from './schema.js'
 import { actionScopeMatches, createKeymap, resolveChord } from './keymap.js'
@@ -23,6 +23,7 @@ const config = DEFAULT_CONFIG
 const CONTEXTS = [
   ['focus', 'list'], ['prs', 'list'], ['issues', 'list'], ['branches', 'list'], ['actions', 'list'],
   ['notifications', 'list'], ['prs', 'detail'], ['issues', 'detail'], ['prs', 'diff'], ['prs', 'comments'],
+  ['prs', 'story'], ['focus', 'queue'],
 ]
 
 // Action ids whose handler lives in the app shell, not in a pane.
@@ -93,6 +94,8 @@ describe('every declared chord resolves', () => {
 })
 
 describe('every action a context advertises has a handler', () => {
+  // The source that owns each scope's keys. Every scope the registry declares must be listed
+  // (the test below fails on a new scope), so no bound key goes unchecked (#485).
   const SOURCES = {
     'pr-list': ['src/features/prs/list.jsx'],
     'issue-list': ['src/features/issues/list.jsx'],
@@ -105,26 +108,60 @@ describe('every action a context advertises has a handler', () => {
     diff: ['src/features/prs/diff/state.js'],
     'pr-comments': ['src/features/prs/comments.jsx'],
     'issue-detail': ['src/features/issues/detail.jsx'],
+    'queue-list': ['src/features/queue/view.jsx'],
+    'pr-story': ['src/features/prs/story/StoryView.jsx'],
+    evidence: ['src/features/prs/EvidenceView.jsx'],
+    settings: ['src/features/settings/index.jsx'],
+    conflict: ['src/features/prs/ConflictView.jsx'],
+    'new-pr': ['src/features/prs/NewPRDialogView.jsx', 'src/features/prs/useNewPRForm.js'],
+    collisions: ['src/features/prs/collisions/view.jsx'],
+    logs: ['src/features/logs/index.jsx'],
+    'custom-pane': ['src/components/CustomPane.jsx'],
+    ai: ['src/components/AIReviewPane.jsx', 'src/components/AIAssistant.jsx'],
+    onboarding: ['src/features/onboarding/Onboarding.jsx'],
+    palette: ['src/components/CommandPalette.jsx'],
+    global: ['src/app.jsx'],
+    leader: ['src/app.jsx'],
+    dialog: [...readdirSync('src/components/dialogs').filter(f => /\.jsx$/.test(f) && !/\.test\./.test(f)).map(f => `src/components/dialogs/${f}`),
+      'src/components/AIAssistant.jsx', 'src/components/AIReviewPane.jsx', 'src/features/actions/RunLogDialog.jsx',
+      'src/features/prs/list-dialogs.jsx', 'src/features/prs/useNewPRForm.js', 'src/features/prs/collisions/view.jsx',
+      'src/features/prs/diff/state.js', 'src/features/issues/detail.jsx', 'src/features/prs/comments.jsx', 'src/features/settings/index.jsx'],
   }
   // Shared list verbs are consumed by the shared list controller, not by name.
   const SHARED = new Set(['cursor.down', 'cursor.up', 'cursor.top', 'cursor.bottom'])
   // Dispatched by key through `filterKeys` (state toggles), not by action id.
   const BY_KEY = /^(pr|issue)\.filter-(open|closed|merged)$/
   // Not offered in these views: contextHelpRows() hides them (UNSUPPORTED in ui/actions.js).
-  const NOT_OFFERED = { 'tab-list': ['list.search'], 'pr-comments': ['list.search'], 'issue-detail': ['list.search'] }
+  const NOT_OFFERED = { 'tab-list': ['list.search'], 'pr-comments': ['list.search'], 'issue-detail': ['list.search'], 'pr-story': ['list.search'] }
+
+  it('every scope the registry declares has an owner listed here', () => {
+    const declared = new Set()
+    for (const action of Object.values(config.actions)) {
+      if (action.keys.length) for (const scope of String(action.scope).split(',')) declared.add(scope)
+    }
+    declared.delete('list') // shared list verbs: the list controller and every full-screen view
+    expect([...declared].filter(scope => !SOURCES[scope])).toEqual([])
+  })
 
   for (const [scope, files] of Object.entries(SOURCES)) {
-    it(`${scope}: each bound action id appears in ${files.join(', ')}`, () => {
+    it(`${scope}: each bound action id appears in its owner`, () => {
       const source = files.map(f => readFileSync(f, 'utf8')).join('\n')
       const missing = []
       for (const [id, action] of Object.entries(config.actions)) {
-        if (!actionScopeMatches(action.scope, scope) || !action.keys.length || SHARED.has(id) || BY_KEY.test(id)) continue
+        if (!String(action.scope).split(',').includes(scope) && !(scope !== 'global' && scope !== 'leader' && actionScopeMatches(action.scope, scope))) continue
+        if (!action.keys.length || SHARED.has(id) || BY_KEY.test(id)) continue
         if ((NOT_OFFERED[scope] || []).includes(id)) continue
         if (!source.includes(`'${id}'`)) missing.push(id)
       }
       expect(missing).toEqual([])
     })
   }
+})
+
+describe('the review story does not offer find (#485)', () => {
+  it('help in the story view has no / search row', () => {
+    expect(contextHelpRows('prs', 'story', {}, config).map(r => r.id)).not.toContain('list.search')
+  })
 })
 
 describe('log viewer footer (#463)', () => {
@@ -146,7 +183,7 @@ describe('every key-bearing action has an owner (#485)', () => {
   // Full-screen sub-views and overlays outside the (pane, view) model. Their handlers call
   // matchesAction() with these ids; #312 moved them off hard-coded letters.
   const MODAL_VIEW_SCOPES = new Set(['settings', 'conflict', 'new-pr', 'collisions', 'logs', 'evidence',
-    'custom-pane', 'ai', 'onboarding'])
+    'custom-pane', 'ai', 'onboarding', 'palette'])
 
   it('declares only scopes that a context resolves, so no key is bound where nothing listens', () => {
     const known = new Set([...SHELL_SCOPES, ...PANE_SCOPES, ...MODAL_VIEW_SCOPES])

@@ -212,7 +212,7 @@ The PR list stands in for the read-only queue. Counts exclude typed text.
 | 7 | Resolve a review thread | `Enter`, `v`, `z` | 3 | 3 |
 | 8 | Check out a PR branch | `b`, `y` | 2 | 2 |
 | 9 | Open the PR in the browser | `o` | 1 | 1 |
-| 10 | Find a PR by text in the queue scope | `/`, text, `Enter` (measured in `src/features/queue/view.test.jsx`, over the loaded rows) | 2 + text | 2 + text |
+| 10 | Find a PR by text in the queue scope | `/`, text, `Enter` (measured in `src/features/queue/view.test.jsx`, over the loaded rows; the PR list's GitHub search is in the budget suite, #485) | 2 + text | 2 + text |
 
 The queue-group paths (`5`, section `3`) wait for #201.
 

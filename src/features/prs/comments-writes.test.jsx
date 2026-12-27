@@ -54,10 +54,14 @@ async function mount() {
 }
 
 describe('PR comments keep loaded pages across writes (#507)', () => {
-  it('a resolve patches the list in place: loaded pages stay and nothing is refetched', async () => {
+  // The write is declared (R3 #481): it marks the PR's timeline stale, so page 1 revalidates in the
+  // background (as the repo-wide fallback already did in the app) and is folded into the loaded pages.
+  it('a resolve patches the list in place: loaded pages stay and only page 1 revalidates', async () => {
+    const first = { conversation: range(1, 3), conversationPage: info({ total: 6, hasNextPage: true, endCursor: 'C3' }) }
     listPRTimelinePage
-      .mockResolvedValueOnce(page({ conversation: range(1, 3), comments: [review(900)], conversationPage: info({ total: 6, hasNextPage: true, endCursor: 'C3' }) }))
+      .mockResolvedValueOnce(page({ ...first, comments: [review(900)] }))
       .mockResolvedValueOnce(page({ conversation: range(4, 6), conversationPage: info({ total: 6 }), threads: info({ total: 1 }) }))
+      .mockResolvedValueOnce(page({ ...first, comments: [review(900, { threadResolved: true })] }))
     const view = await mount()
     // The short list pulls the second conversation page by itself.
     await waitForExpectation(() => expect(view.lastFrame()).toContain('conversation 6 of 6'))
@@ -69,10 +73,11 @@ describe('PR comments keep loaded pages across writes (#507)', () => {
     await flush(30)
     expect(view.lastFrame()).toContain('conversation 6 of 6')
     expect(view.lastFrame()).toContain('Conv 6')
-    expect(listPRTimelinePage).toHaveBeenCalledTimes(2)
+    expect(listPRTimelinePage).toHaveBeenCalledTimes(3)
+    expect(listPRTimelinePage.mock.calls[2]).toEqual(['o/r', lastPR])
   })
 
-  it('a conversation reply appends to the loaded list without dropping pages', async () => {
+  it('a conversation reply appends to the loaded list without dropping pages; only page 1 revalidates', async () => {
     listPRTimelinePage.mockResolvedValue(page({ conversation: range(1, 2), conversationPage: info({ total: 2 }), threads: info() }))
     const view = await mount()
     await sendInput('c')
@@ -81,7 +86,18 @@ describe('PR comments keep loaded pages across writes (#507)', () => {
     await sendInput('', { return: true })
     await waitForExpectation(() => expect(addPRComment).toHaveBeenCalledTimes(1))
     await flush(30)
-    expect(listPRTimelinePage).toHaveBeenCalledTimes(1)
+    expect(listPRTimelinePage).toHaveBeenCalledTimes(2)
+    expect(listPRTimelinePage.mock.calls[1]).toEqual(['o/r', lastPR])
+  })
+
+  it('Ctrl+G sends a reply, as the compose hint says (#485)', async () => {
+    listPRTimelinePage.mockResolvedValue(page({ conversation: range(1, 2), conversationPage: info({ total: 2 }), threads: info() }))
+    const view = await mount()
+    await sendInput('c')
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('posts a new PR comment'))
+    expect(view.lastFrame()).toContain('[Ctrl+G / Enter] send')
+    await sendInput('g', { ctrl: true })
+    await waitForExpectation(() => expect(addPRComment).toHaveBeenCalledTimes(1))
   })
 })
 

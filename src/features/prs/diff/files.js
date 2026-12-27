@@ -51,6 +51,22 @@ function parseFilePatch(meta, res) {
 }
 
 /**
+ * First content (R4 #482): the file list and the focused file's patch (loaded, empty, omitted or
+ * failed) are on screen. Latched per PR, so a cursor move to a file still loading never un-sets it.
+ * @param {string} pr  `repo#number`
+ * @param {boolean} hasList
+ * @param {Array<{ path: string }>} metas
+ * @param {number} focusIndex
+ * @param {Map<string, { status: string }>} patchMap
+ */
+function useFirstContent(pr, hasList, metas, focusIndex, patchMap) {
+  const shownFor = useRef(/** @type {string | null} */ (null))
+  const focusEntry = metas[focusIndex] ? patchMap.get(metas[focusIndex].path) : undefined
+  if (hasList && (metas.length === 0 || (focusEntry && focusEntry.status !== 'loading'))) shownFor.current = pr
+  return hasList && shownFor.current === pr
+}
+
+/**
  * @param {object} args
  * @param {string} args.repo
  * @param {number} args.prNumber
@@ -88,8 +104,21 @@ export function usePRDiffFiles({ repo, prNumber, focusIndex = 0, budgetBytes = P
   // Every immutable key this visit read, so a manual refresh can drop them.
   const touched = useRef(new Map())
 
+  const metas = useMemo(() => {
+    const seen = new Set()
+    return [...(first?.files || []), ...live.files].filter(f => !seen.has(f.path) && seen.add(f.path))
+  }, [first, live.files])
+  const totalFiles = live.total ?? first?.totalCount ?? metas.length
+
+  // Patches: path -> { status, file?, bytes, error? }. A ref plus a tick, so a completed
+  // load re-renders without copying the map.
+  const patches = useRef(new Map())
+  const [tick, setTick] = useState(0)
+  const firstContent = useFirstContent(`${repo}#${prNumber}`, Boolean(first), metas, focusIndex, patches.current)
+
   useEffect(() => {
-    if (!first || !hasNext || !nextCursor || live.loading || live.error) return
+    // Later pages wait for the first file's patch (R4 #482): nothing races the call the first content needs.
+    if (!first || !firstContent || !hasNext || !nextCursor || live.loading || live.error) return
     const at = scope
     setMore(prev => ({ ...(prev.scope === at ? prev : { scope: at, files: [], cursor: null, hasNext: null, total: null }), loading: true, error: null }))
     const deps = [repo, prNumber, sha, nextCursor]
@@ -105,18 +134,8 @@ export function usePRDiffFiles({ repo, prNumber, focusIndex = 0, budgetBytes = P
       },
       err => { if (scopeRef.current === at) setMore(prev => ({ ...prev, scope: at, loading: false, error: err })) },
     )
-  }, [first, hasNext, nextCursor, live.loading, live.error, scope, repo, prNumber, sha])
+  }, [first, firstContent, hasNext, nextCursor, live.loading, live.error, scope, repo, prNumber, sha])
 
-  const metas = useMemo(() => {
-    const seen = new Set()
-    return [...(first?.files || []), ...live.files].filter(f => !seen.has(f.path) && seen.add(f.path))
-  }, [first, live.files])
-  const totalFiles = live.total ?? first?.totalCount ?? metas.length
-
-  // Patches: path -> { status, file?, bytes, error? }. A ref plus a tick, so a completed
-  // load re-renders without copying the map.
-  const patches = useRef(new Map())
-  const [tick, setTick] = useState(0)
   const inFlight = useRef(null)
   const generation = useRef(0)
   useEffect(() => {
@@ -222,7 +241,7 @@ export function usePRDiffFiles({ repo, prNumber, focusIndex = 0, budgetBytes = P
   }, [refetchFirst, refetchMeta, metaProbe])
 
   return {
-    files, stats, totalFiles, loadedFiles,
+    files, stats, totalFiles, loadedFiles, firstContent,
     listComplete: !hasNext && !live.loading,
     listError: live.error,
     mode, prMeta: meta.data ?? null,

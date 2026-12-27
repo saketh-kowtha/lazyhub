@@ -25,6 +25,8 @@ import { logSwallowed } from '../../contain.js'
  * @property {string | ((result: any, ...args: any[]) => string)} [success]
  * @property {(...args: any[]) => CachePatch[]} [optimistic]
  * @property {(result: any, args: any[]) => unknown[][]} [invalidates]
+ * @property {boolean} [invalidateOnError]  also invalidate (with `result` undefined) when the write
+ *   fails: for writes with no optimistic patch whose remote outcome can be ambiguous on error
  */
 
 /** @type {Map<string, MutationSpec>} every declaration, by name (the enumeration test reads it) */
@@ -88,10 +90,23 @@ export async function runMutation(spec, args) {
   } catch (err) {
     patch.undo()
     if (patch.count && err && typeof err === 'object') /** @type {any} */ (err).rolledBack = true
+    if (spec.invalidateOnError) invalidateDeclared(spec, undefined, args)
     throw err
   }
-  for (const key of spec.invalidates?.(result, args) ?? []) {
+  invalidateDeclared(spec, result, args)
+  return result
+}
+
+/**
+ * Mark the spec's declared key prefixes stale. Never throws.
+ * @param {MutationSpec} spec
+ * @param {any} result
+ * @param {any[]} args
+ */
+function invalidateDeclared(spec, result, args) {
+  let keys = []
+  try { keys = spec.invalidates?.(result, args) ?? [] } catch (e) { logSwallowed('mutations.invalidates', e) }
+  for (const key of keys) {
     try { queryClient.invalidate(key) } catch (e) { logSwallowed('mutations.invalidate', e) }
   }
-  return result
 }

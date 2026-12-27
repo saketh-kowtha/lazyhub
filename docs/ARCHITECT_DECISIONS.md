@@ -187,12 +187,13 @@ through the action registry (`[actions.*]` in `defaultConfig.toml`,
 **Shipped since (#483 R5, #484 R6).** The focus manager core (synchronous claims) and the
 App/dialog migration: `app.jsx` registers its global handler with `useFocusGlobals`, every
 dialog or overlay claims its scope with `useKeyScope`, and `notifyDialog` /
-`dialogActiveRef` are deleted. Still planned: a single owner per key for non-capturing
-peers and the per-pane `if (dialog) return` guards (R7, R9).
+`dialogActiveRef` are deleted. A focused `TextInput` claims `input` itself, so no text box
+depends on its parent remembering a modal claim (#689). Still planned: a single owner per key
+for non-capturing peers and the per-pane `if (dialog) return` guards (R7, R9).
 
 ### D14 - Query layer
 
-**Date and status.** Partly shipped under the name `useGh`. Decision approved 2026-10-31. `useQuery` / `useMutation` planned (R2 #480, R3 #481, R8 #486).
+**Date and status.** Shipped under the name `useGh` (R2 #480, R3 #481, R4 #482). Decision approved 2026-10-31. Pane migration to `useInfiniteQuery` / `QueryBoundary` continues in R8 #486 and R9 #487.
 
 **Decision.** All reads go through `useQuery(key, fetcher)`; all writes through
 `useMutation(fn, {invalidates})`. Structured keys, in-flight dedupe, cancellation,
@@ -203,14 +204,17 @@ built from host, account, function name and arguments; a request generation so o
 the latest request writes state; a synchronous seed from a bounded in-memory LRU
 (200 entries, 64 MB) or the startup mirror of the disk cache; stale-while-revalidate;
 health reporting (`useGhHealth`). `usePendingWrite` guards a write against a double
-submit. A finished write marks every cached read for its repository stale and mounted
-views revalidate in the background (`src/data/invalidation.js`, `queryClient.invalidate`);
-the PR list seeds the PR detail (`setQueryData`). Per-mutation `invalidates` declarations
-are still planned: invalidation is by repository.
+submit. A finished write is announced (`src/data/invalidation.js`) and the mounted views on
+the reads it invalidates revalidate in the background (`queryClient.invalidate`);
+the PR list seeds the PR detail (`setQueryData`). `src/data/queryClient.js` holds the
+structured-key cache with in-flight dedupe, abort once every caller released a fetch,
+`useQuery` and `useInfiniteQuery`; `useGh` is a shim over `useQuery`. Every write a view
+makes is declared in `src/data/mutations/` with the key prefixes it invalidates (a PR write:
+that PR's reads and the PR lists; a merge: the repository; an issue comment: that issue and
+the issue lists); an undeclared write falls back to the whole repository.
 
-**Planned (#480 to #482, #486).** `useQuery` / `useMutation` with structured keys and
-prefix invalidation, in-flight dedupe and cancellation, list-to-detail seeding, and
-the shared list primitives. There is no in-flight dedupe or cancellation today.
+**Planned (#486, #487).** The panes still page by hand; moving them onto
+`useInfiniteQuery`, `useListController` and `QueryBoundary` is the pane migration.
 
 ### D15 - Services layer
 
@@ -263,7 +267,9 @@ fixed-size `gh` call with the reason it is complete, so a new silent cap fails
 **Planned (the rest of #510).** Seeded large-data fixtures (5,000 open PRs, a 3,000-file
 diff, 250 checks, 600 notifications), PTY latency budgets against a slow fake `gh`,
 exact `getGhCallHistory()` counts per action, and a dedicated `Performance budget`
-CI job. Principle 3 (prefetch on cursor rest, detail to diff) is #482 and is not built.
+CI job. Principle 3 (prefetch on cursor rest, detail to diff) is built (#482): the file list is
+prefetched at low priority, and `d` after a detail open waits on one call, the first file's patch
+(`test/perf/gh-calls.js`).
 Until then, "measured" is true only for what the existing tests cover.
 
 ## How to read an issue body

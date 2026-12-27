@@ -21,7 +21,7 @@ import { useFocusGlobals } from './focus/FocusProvider.js'
 import { ThemeProvider, useTheme, readRawThemeCfg } from './theme.js'
 import { terminalStdout } from './theme/terminal.js'
 import { vitals } from './perf/vitals.js'
-import { KeyScopeProvider, useActiveScope, useKeyScope, isModalScope, isViewScope, liveScope } from './keyscope.js'
+import { KeyScopeProvider, useBadgeScope, useKeyScope, isModalScope, isViewScope, liveScope } from './keyscope.js'
 import { getArmedPrefix } from './config/keymap.js'
 import { useChords } from './shell/useChords.js'
 import { prefixContinuations, registeredPrefixes } from './ui/actions.js'
@@ -63,7 +63,8 @@ export function App({ repo, onSwitchRepo }) {
   const { exit } = useApp()
   const ghHealth = useGhHealth()
   const pendingInputPerf = useRef([])
-  const activeScope = useActiveScope()
+  // The status bar chip: a text field inside a dialog still reads [DIALOG] (#484).
+  const activeScope = useBadgeScope()
   const layout = useLayout()
   const { cols: columns, rows, sidebarWidth, previewWidth, borderStyle, compactFooter, showSidebar, showPreview, listHeight, tooSmall, minCols, minRows, termRows } = layout
 

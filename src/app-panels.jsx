@@ -3,7 +3,7 @@ import { Box, Text, useStdout } from 'ink'
 import { useInput } from './hooks/useSafeInput.js'
 import { useTheme } from './theme.js'
 import { useKeyScope } from './keyscope.js'
-import { matchesAction } from './config/actions.js'
+import { effectiveHintKey, hintLine, matchesAction } from './config/actions.js'
 import { APP_CONFIG as _config, GLOBAL_KEYS, LIST_GLOBAL_KEYS, LIST_VIEW_KEYS, PANE_ICONS, PANE_LABELS } from './app-keys.js'
 import { contextHelpRows } from './ui/actions.js'
 
@@ -21,6 +21,8 @@ export function HelpOverlay({ pane, view, actionCtx, onClose, availableWidth, av
         matchesAction('app.help', input, key, _config.toml)) onClose()
   })
 
+  // The keys the handler above closes on, from the registry: `[Esc/Enter/?] close`.
+  const closeAll = `[${['dialog.cancel', 'dialog.confirm', 'app.help'].map(id => effectiveHintKey(id, _config.toml)).filter(Boolean).join('/')}] close`
   const isListView = view === 'list'
   const contextKeys = [...(isListView ? LIST_VIEW_KEYS : []), ...contextHelpRows(pane, view, actionCtx, _config.toml)]
   const contextLabel = isListView
@@ -64,7 +66,7 @@ export function HelpOverlay({ pane, view, actionCtx, onClose, availableWidth, av
           <Text color={t.ui.selected} bold wrap="truncate">⌨  Keyboard Reference</Text>
           {outerWidth >= 84 && <Text color={t.ui.dim} wrap="truncate">— {contextLabel}</Text>}
         </Box>
-        {outerWidth >= 44 && <Text color={t.ui.dim} wrap="truncate">{outerWidth >= 70 ? '[Esc/Enter/?] close' : '[Esc] close'}</Text>}
+        {outerWidth >= 44 && <Text color={t.ui.dim} wrap="truncate">{outerWidth >= 70 ? closeAll : hintLine([['dialog.cancel', 'close']], _config.toml)}</Text>}
       </Box>
 
       <Box flexDirection="row" gap={narrow ? 2 : 4}>

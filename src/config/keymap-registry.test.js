@@ -64,6 +64,85 @@ describe('duplicate-binding guard', () => {
   })
 })
 
+// ── Generated over every scope the registry declares (#485 / R7) ──────────────
+// How the app's global handler treats each scope, from the focus claim its owner makes:
+//  pane   nothing modal is on top: every global key also fires (list panes, settings, logs, custom panes,
+//         and the leader, whose chord keys app.jsx reads after the other global keys);
+//  view   a full-screen view: the global handler keeps only help, the palette and the always-on keys;
+//  modal  a dialog, overlay or the leader: only the always-on keys (Ctrl+A, the debug dump).
+// A scope added to the registry without a class here fails, so a new scope is never unchecked.
+const SCOPE_CLASS = {
+  'pr-list': 'pane', 'issue-list': 'pane', 'branch-list': 'pane', 'workflow-list': 'pane',
+  'notification-list': 'pane', 'tab-list': 'pane', 'queue-list': 'pane', settings: 'pane', logs: 'pane',
+  'custom-pane': 'pane', leader: 'pane',
+  'pr-detail': 'view', 'pr-checks': 'view', 'pr-story': 'view', diff: 'view', 'pr-comments': 'view',
+  'issue-detail': 'view', conflict: 'view',
+  dialog: 'modal', palette: 'modal', evidence: 'modal', collisions: 'modal',
+  'new-pr': 'modal', ai: 'modal', onboarding: 'modal',
+}
+// Scopes that are not a place keys are typed in on their own: `global` joins the others, `list`
+// is shared by every list pane and full-screen view (actionScopeMatches).
+const JOINED = new Set(['global', 'list'])
+const ALWAYS = new Set(['app.ai-assistant', 'debug.dump-state'])
+const IN_VIEW = new Set([...ALWAYS, 'app.help', 'command-palette.open'])
+// Two actions on one key in one scope that never compete: the same verb under two names, or
+// two screens of one scope. Each entry must still collide (no stale entries).
+const SHARED_KEY = {
+  'dialog:Esc': { ids: ['dialog.cancel', 'dialog.no'], why: 'same verb: Esc cancels a picker and answers no to a prompt' },
+  'dialog:Down': { ids: ['dialog.down', 'dialog.filter-down'], why: 'same verb: a list dialog and a typing filter dialog both move down' },
+  'dialog:Up': { ids: ['dialog.up', 'dialog.filter-up'], why: 'same verb: a list dialog and a typing filter dialog both move up' },
+  'leader:?': { ids: ['app.help', 'app.leader-help'], why: 'same verb: ? opens help, with or without the Space leader first' },
+  'settings:s': { ids: ['settings.configure', 'settings.save'], why: 'two screens: configure on the settings list, save in the endpoint form' },
+}
+
+function declaredScopes() {
+  const scopes = new Set()
+  for (const action of Object.values(config.actions)) for (const s of String(action.scope).split(',')) scopes.add(s)
+  return [...scopes].filter(s => !JOINED.has(s))
+}
+
+function bindingsIn(scope) {
+  const cls = SCOPE_CLASS[scope]
+  const byToken = new Map()
+  for (const [id, action] of Object.entries(config.actions)) {
+    const own = actionScopeMatches(action.scope, scope)
+    const global = action.scope === 'global' && (cls === 'pane' || (cls === 'view' ? IN_VIEW.has(id) : ALWAYS.has(id)))
+    if (!own && !global) continue
+    for (const key of action.keys) {
+      const token = normalizeKeyToken(key)
+      if (token) byToken.set(token, [...(byToken.get(token) || []), id])
+    }
+  }
+  return byToken
+}
+
+describe('duplicate-binding guard, generated from the registry (#485)', () => {
+  it('every declared scope has a focus class', () => {
+    expect(declaredScopes().filter(s => !SCOPE_CLASS[s])).toEqual([])
+    expect(Object.keys(SCOPE_CLASS).filter(s => !declaredScopes().includes(s))).toEqual([])
+  })
+
+  for (const scope of Object.keys(SCOPE_CLASS)) {
+    it(`no two actions share a key in ${scope}`, () => {
+      const dupes = {}
+      for (const [token, ids] of bindingsIn(scope)) {
+        if (ids.length < 2) continue
+        const shared = SHARED_KEY[`${scope}:${token}`]
+        if (shared && [...ids].sort().join() === [...shared.ids].sort().join()) continue
+        dupes[token] = ids
+      }
+      expect(dupes).toEqual({})
+    })
+  }
+
+  it('every shared-key entry is still a real overlap', () => {
+    for (const [slot, { ids }] of Object.entries(SHARED_KEY)) {
+      const [scope, token] = slot.split(':')
+      expect(bindingsIn(scope).get(token), slot).toEqual(ids)
+    }
+  })
+})
+
 describe('Ctrl+G', () => {
   it('means submit and nothing else', () => {
     const owners = Object.entries(config.actions)

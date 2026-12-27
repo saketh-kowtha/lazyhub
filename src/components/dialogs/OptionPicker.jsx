@@ -14,7 +14,7 @@ import { useTheme } from '../../theme.js'
 import { TextInput, sanitizeRaw } from '../../utils.js'
 import { useVirtualList } from '../../hooks/useVirtualList.js'
 import { useKeyScope } from '../../keyscope.js'
-import { matchesAction } from '../../config/actions.js'
+import { hintLine, matchesAction } from '../../config/actions.js'
 
 export function OptionPicker({ options = [], onSubmit, onCancel, title, promptText, initialIndex = 0, promptKey = '' }) {
   useKeyScope('dialog')
@@ -80,7 +80,7 @@ export function OptionPicker({ options = [], onSubmit, onCancel, title, promptTe
           />
         </Box>
         <Box marginTop={1}>
-          <Text color={t.ui.dim}>[Enter] confirm  [Esc] cancel</Text>
+          <Text color={t.ui.dim}>{hintLine(['dialog.confirm', 'dialog.cancel'])}</Text>
         </Box>
       </Box>
     )
@@ -121,8 +121,8 @@ export function OptionPicker({ options = [], onSubmit, onCancel, title, promptTe
       <Box marginTop={1}>
         <Text color={t.ui.dim}>
           {promptKey && promptText
-            ? `[j/k] choose  [Enter] ${sanitizeRaw(options[cursor]?.label ?? 'select')}  [${promptKey}] add message  [Esc] cancel`
-            : '[j/k] navigate  [g/G] top/bottom  [Enter] select  [Esc] cancel'}
+            ? `${hintLine([['dialog.down', 'choose'], ['dialog.confirm', sanitizeRaw(options[cursor]?.label ?? 'select')]])}  [${promptKey}] add message  ${hintLine(['dialog.cancel'])}`
+            : hintLine([['dialog.down', 'navigate'], 'dialog.top', 'dialog.bottom', ['dialog.confirm', 'select'], 'dialog.cancel'])}
         </Text>
       </Box>
     </Box>

@@ -33,15 +33,20 @@ export function getAction(/** @type {any} */ id, config = getActionConfig()) {
 }
 
 /**
- *
- * @param id
- * @param config
+ * One help/footer row for an action, keyed by its effective binding (after `[keymaps.*]`
+ * rebinds), so a rebind changes what the row shows. Null for an unknown or unbound action.
+ * @param {string} id registry action id
+ * @param {Record<string, any>} [config] effective config
+ * @returns {{ id: string, key: string, label: string, description: string, group: string } | null} hint row
  */
 export function actionHint(/** @type {any} */ id, config = getActionConfig()) {
   const action = getAction(id, config)
   if (!action) return null
+  const key = effectiveHintKey(id, config)
+  if (!key) return null
   return {
-    key: action.hint || action.keys?.join(' / ') || id,
+    id,
+    key,
     label: action.label || id,
     description: action.description || '',
     group: action.group || '',
@@ -108,14 +113,25 @@ export function effectiveHintKey(id, config = getActionConfig()) {
  * @returns {string} hint line
  */
 export function hintLine(entries, config = getActionConfig()) {
-  const parts = []
+  return hintItems(entries, config).map(({ key, label }) => `[${key}] ${label}`).join('  ')
+}
+
+/**
+ * Footer items (`{ id, key, label }`, what `<Shell footer>` takes) generated from the registry,
+ * like hintLine. Unbound actions are left out; `[id, label]` overrides the registry label.
+ * @param {(string|[string, string])[]} entries action ids
+ * @param {Record<string, any>} [config] effective config
+ * @returns {{ id: string, key: string, label: string }[]} footer items
+ */
+export function hintItems(entries, config = getActionConfig()) {
+  const items = []
   for (const entry of entries) {
     const [id, label] = Array.isArray(entry) ? entry : [entry, null]
     const key = effectiveHintKey(id, config)
     if (!key) continue
-    parts.push(`[${key}] ${label ?? getAction(id, config)?.label ?? id}`)
+    items.push({ id, key, label: label ?? getAction(id, config)?.label ?? id })
   }
-  return parts.join('  ')
+  return items
 }
 
 function matchesKeyToken(/** @type {any} */ token, /** @type {any} */ input, /** @type {any} */ key) {

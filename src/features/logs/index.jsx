@@ -81,8 +81,8 @@ export function LogPane({ onBack }) {
     }
 
     if (searching) {
-      if (key.escape) { setSearching(false); setSearchQuery(''); return }
-      if (key.return) { setSearching(false); return }
+      if (matchesAction('dialog.cancel', input, key)) { setSearching(false); setSearchQuery(''); return }
+      if (matchesAction('dialog.confirm', input, key)) { setSearching(false); return }
       return
     }
 
@@ -114,7 +114,7 @@ export function LogPane({ onBack }) {
       doCopy(filteredLogs[cursor])
       return
     }
-    if (key.return && filteredLogs[cursor]) {
+    if (matchesAction('dialog.confirm', input, key) && filteredLogs[cursor]) {
       setSelectedLog(filteredLogs[cursor])
     }
   })

@@ -190,7 +190,7 @@ log: `docs/bugs/` and, up to B-91, `docs/ARCHITECTURE.md` §21). Check each one 
 9. **GraphQL integer variables use `-F`; string variables use `-f`.**
 10. **A component that opens a dialog or overlay claims its scope** with
     `useKeyScope('dialog'|'overlay'|'input', open)` (focus stack, `src/focus`); there is no
-    `notifyDialog`.
+    `notifyDialog`. Text entry uses the shared `TextInput`, which claims `input` while focused.
 11. **`ErrorBoundary` wraps every view branch** in `app.jsx`.
 12. **Shared text cleanup** (`sanitize`, `sanitizeBlock`, `sanitizeRaw`, `sanitizeLog`,
     `sanitizeCode`, `sanitizePath`): every string sourced from GitHub goes through the

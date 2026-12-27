@@ -12,7 +12,7 @@ import { editTextInEditor } from '../../services/platform.js'
 import { useTheme } from '../../theme.js'
 import { TextInput } from '../../utils.js'
 import { useKeyScope } from '../../keyscope.js'
-import { matchesAction } from '../../config/actions.js'
+import { hintLine, matchesAction } from '../../config/actions.js'
 
 export function FormCompose({ title, fields = [], onSubmit, onCancel, validate = null }) {
   useKeyScope('dialog')
@@ -43,11 +43,11 @@ export function FormCompose({ title, fields = [], onSubmit, onCancel, validate =
   useInput((input, key) => {
     if (matchesAction('dialog.cancel', input, key)) { onCancel(); return }
 
-    if (key.tab && key.shift) {
+    if (matchesAction('dialog.prev-field', input, key)) {
       setActiveField(f => (f - 1 + fields.length) % fields.length)
       return
     }
-    if (key.tab) {
+    if (matchesAction('dialog.next-field', input, key)) {
       setActiveField(f => (f + 1) % fields.length)
       return
     }
@@ -107,7 +107,7 @@ export function FormCompose({ title, fields = [], onSubmit, onCancel, validate =
                       {isActive ? '' : 'Press Ctrl+E to open editor'}
                     </Text>
                   )}
-                  {isActive && <Text color={t.ui.dim}>[Ctrl+E] open editor  [Ctrl+Enter / Ctrl+G] submit</Text>}
+                  {isActive && <Text color={t.ui.dim}>{hintLine([['dialog.editor', 'open editor'], 'dialog.submit'])}</Text>}
                 </Box>
               ) : (
                 <TextInput
@@ -125,8 +125,8 @@ export function FormCompose({ title, fields = [], onSubmit, onCancel, validate =
       <Box marginTop={1}>
         <Text color={t.ui.dim}>
           {fields[activeField]?.type !== 'multiline' && activeField === fields.length - 1
-            ? '[Enter] submit  [Tab] next field  [Esc] cancel'
-            : '[Tab] next field  [Ctrl+Enter / Ctrl+G] submit  [Esc] cancel'}
+            ? hintLine([['dialog.confirm', 'submit'], 'dialog.next-field', 'dialog.cancel'])
+            : hintLine(['dialog.next-field', 'dialog.submit', 'dialog.cancel'])}
         </Text>
       </Box>
     </Box>
