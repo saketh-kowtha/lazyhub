@@ -8,6 +8,7 @@ import { useGh } from '../../hooks/useGh.js'
 import { classifyGhFailure, listLabels, listCollaborators, validatePRSearch, collaboratorsTruncated, COLLAB_MAX_ROWS } from '../../executor.js'
 import { editPRMembersDeclared } from '../../data/mutations/prs.js'
 import { MultiSelect } from '../../components/dialogs/MultiSelect.jsx'
+import { PickerStatus, MutedLine, pickerShell, failureReason } from '../../components/dialogs/PickerBoundary.jsx'
 import { TextInput, sanitize } from '../../utils.js'
 import { useKeyScope } from '../../keyscope.js'
 import { matchesAction, hintLine } from '../../config/actions.js'
@@ -16,23 +17,6 @@ import { buildAuthorCandidates, rankAuthors, loadRecentAuthors } from './author-
 import { FailureNotice } from '../../components/FailureNotice.jsx'
 import { useKeymapInput } from '../../config/keymap.js'
 import { useTheme } from '../../theme.js'
-
-// Shell shown while options load or fail: Esc always closes, r retries (#443, #444).
-function PickerStatus({ title, children, onCancel, onRetry = undefined }) {
-  const { t } = useTheme()
-  useKeyScope('dialog')
-  useInput((input, key) => {
-    if (matchesAction('dialog.cancel', input, key)) { onCancel(); return }
-    if (onRetry && matchesAction('list.refresh', input, key)) onRetry()
-  })
-  return (
-    <Box flexDirection="column" paddingX={1}>
-      {title ? <Text color={t.ui.selected} bold>{title}</Text> : null}
-      {children}
-      <Text color={t.ui.dim}>{`${onRetry ? `${hintLine([['list.refresh', 'retry']])}  ` : ''}${hintLine([['dialog.cancel', 'close']])}`}</Text>
-    </Box>
-  )
-}
 
 function PRSelectionDialog({ repo, pr, current: currentNow, names = {}, getOptions, field, loadingText, title = '', kind, onClose, onError, runWrite = (_label, fn) => fn() }) {
   const { t } = useTheme()
@@ -43,22 +27,12 @@ function PRSelectionDialog({ repo, pr, current: currentNow, names = {}, getOptio
   // Esc while saving closes the dialog at once; the late completion must not close whatever opened next.
   const dismissed = useRef(false)
   const dismiss = () => { dismissed.current = true; onClose() }
-  const { data: options, loading, error, refetch } = useGh(getOptions, [repo])
-  const hasOptions = Array.isArray(options) && options.length > 0
-  if (saving) return <PickerStatus title={title} onCancel={dismiss}><Text color={t.ui.muted}>Updating #{pr.number}…</Text></PickerStatus>
-  if (loading && !hasOptions) {
-    return <PickerStatus title={title} onCancel={onClose}><Text color={t.ui.muted}>{loadingText}</Text></PickerStatus>
-  }
-  if (error && !hasOptions) {
-    // The classified cause says what to do; the first line of gh's own message says why (e.g. 403 needs push access).
-    const reason = sanitize(String(error?.message || '').split('\n').find(line => line.trim()) || '').slice(0, 100)
-    return (
-      <PickerStatus title={title} onCancel={onClose} onRetry={refetch}>
-        <FailureNotice failure={classifyGhFailure(error)} />
-        {reason ? <Text color={t.ui.dim}>{`  ${reason}`}</Text> : null}
-      </PickerStatus>
-    )
-  }
+  const query = useGh(getOptions, [repo])
+  const options = query.data
+  if (saving) return <PickerStatus title={title} onCancel={dismiss} padding={1}><MutedLine text={`Updating #${pr.number}…`} /></PickerStatus>
+  // Loading and failure shells (#443, #444): Esc always closes, r retries, the cause is shown.
+  const shell = pickerShell(query, { title, loadingText, onCancel: onClose, padding: 1 })
+  if (shell) return shell
 
   const selected = new Set(current)
   const items = (options || []).map(option => ({
@@ -176,7 +150,7 @@ export function AuthorSearchDialog({ current, repo, rows = [], onSubmit, onCance
   })
 
   const truncated = collaboratorsTruncated(collaborators)
-  const reason = error ? sanitize(String(error?.message || '').split('\n').find(line => line.trim()) || '').slice(0, 100) : ''
+  const reason = error ? failureReason(error) : ''
   return (
     <Box flexDirection="column" borderStyle="round" borderColor={t.ui.selected} paddingX={2} paddingY={1}>
       <Text color={t.ui.selected} bold>Filter by author</Text>

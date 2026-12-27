@@ -42,3 +42,23 @@ describe('PR state is distinguishable by glyph', () => {
     expect(Object.keys(GLYPH_MAP)).toContain(SELECTION_GLYPH)
   })
 })
+
+// Proofs for #460, copied from audit/2026-10-30-proofs (#474): src/features/issues/list-row.audit.test.jsx and
+// src/features/prs/list-row.audit.test.jsx. Only the theme is adapted: `theme/schemes/lazyhub-dark.js` and
+// `schemeToT` are gone, so the rows get the resolved github-dark theme used above.
+describe('audit proofs (#474): rows without colour', () => {
+  const auditIssue = state => ({ number: 7, title: 'Same title', state, author: { login: 'a' }, labels: [], updatedAt: new Date().toISOString() })
+  const auditPR = state => ({ number: 1, title: 'Same title', state, author: { login: 'a' }, labels: [], reviewRequests: [], headRefName: 'h', baseRefName: 'main', updatedAt: '2026-01-01T00:00:00Z' })
+
+  it('marks the selected issue row with a glyph, not only a colour/background', () => {
+    const on = frame(<IssueRow issue={auditIssue('OPEN')} isSelected={true} t={t} />)
+    const off = frame(<IssueRow issue={auditIssue('OPEN')} isSelected={false} t={t} />)
+    expect(on).not.toEqual(off)
+  })
+
+  it('distinguishes open, merged and closed PRs by more than colour', () => {
+    const row = state => frame(<PRRow pr={auditPR(state)} isSelected={false} t={t} titleWidth={30} />)
+    const [open, merged, closed] = [row('OPEN'), row('MERGED'), row('CLOSED')]
+    expect(new Set([open, merged, closed]).size, `${open}\n${merged}\n${closed}`).toBe(3)
+  })
+})
