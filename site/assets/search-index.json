@@ -168,7 +168,7 @@
    {
     "heading": "Themes and terminals",
     "anchor": "themes",
-    "text": "The default theme uses only your terminal's 16 ANSI colours, so it follows your terminal scheme. Set [theme].name to one of: terminal , lazyhub-dark , lazyhub-light , github-dark , github-light , catppuccin-mocha , catppuccin-latte , tokyo-"
+    "text": "The default theme is lazyhub-dark . terminal is an option: it uses only your terminal's 16 ANSI colours, so it follows your terminal scheme. Set [theme].name to one of: lazyhub-dark , lazyhub-light , github-dark , github-light , catppuccin-"
    },
    {
     "heading": "Environment variables",

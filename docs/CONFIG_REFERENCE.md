@@ -6,7 +6,7 @@ This page is generated from the same TOML metadata lazyhub uses at runtime.
 
 The single source of truth is `~/.config/lazyhub/lazyhub.toml`.
 
-- `[theme]` selects the active theme.
+- `[theme].name` selects the active theme. The default is `lazyhub-dark`. `terminal` is an option that uses only the terminal's ANSI colours. The built-in names are `lazyhub-dark`, `lazyhub-light`, `github-dark`, `github-light`, `catppuccin-mocha`, `catppuccin-latte`, `tokyo-night`, `terminal`, `ansi-16`, `aurora-dark` and `aurora-light`. There is no high-contrast theme.
 - `[app]`, `[panes.*]`, `[features.*]`, `[layout]`, `[diff]`, `[editor]`, `[ipc]`, `[queue]`, and `[ai]` provide app configuration.
 - `[ipc].allow_writes` (default `false`) lets editor integrations reply to and
   resolve PR review threads, submit reviews, request reviewers, re-run failed
@@ -32,7 +32,7 @@ The single source of truth is `~/.config/lazyhub/lazyhub.toml`.
 - `[features.prs].default_scope` (`mine` | `reviewing` | `all`, default `mine`) is the PR list scope on first launch; afterwards the last scope you used is remembered. `[defaults].pr_scope` is a retired alias, honoured only while `default_scope` is left at its default.
 - `[app].default_pane` (default `"focus"`) is the pane opened at startup: a pane id from `active_panes`, or `"queue"` for the review queue (#177). With `"queue"`, plain `lazyhub` opens the queue over Focus (or the first active pane when Focus is not active), and `q`/`Esc` returns there. A reference (`owner/repo#123`, `#123`), `--repo` or an in-app repository switch keeps opening that repository's pane. An empty value is ignored with a warning. The queue has no disk cache: at startup it shows a loading line until GitHub answers; reopening it in the same session shows the rows it read at once.
 - `[queue].orgs` (array of organisation names, default empty) and `[queue.sets]` (named arrays of `"owner/name"`, at most 20 per set; names are 1-32 letters, digits, space, `.`, `_` or `-`) add review queue scopes. `s` in the queue cycles: the repository you launched in (current directory or `--repo` only), the account, that repository's organisation and each listed one, then each set. Without a launch repository the queue opens on the scope used last (`[state].queueScope`), else the account.
-- Removed because nothing read them: `[ui].density`, `[ui].high_contrast` (pick the `lazyhub-high-contrast` theme instead) and `[diff].max_lines` (diffs are never cut off). Old files that still contain them load without a warning.
+- Removed because nothing read them: `[ui].density`, `[ui].high_contrast` (there is no high-contrast theme to pick instead) and `[diff].max_lines` (diffs are never cut off). Old files that still contain them load without a warning.
 - `[state]` stores auto-managed runtime state migrated from the old `state.json`.
 - `[ai.second_opinion]` controls cross-model review routing for agent-authored
   PRs. It defaults to `enabled = true`; `[ai.second_opinion.map]` maps detected

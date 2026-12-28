@@ -157,6 +157,13 @@ describe('validateConfig — theme overrides', () => {
     expect(config.theme).toEqual(raw.theme)
     expect(warnings).toEqual([])
   })
+
+  it('warns about a theme name that does not exist instead of silently using terminal (#753)', () => {
+    const { warnings } = validateConfig({ theme: { name: 'lazyhub-high-contrast' } })
+    expect(warnings.join('\n')).toMatch(/\[theme\]\.name "lazyhub-high-contrast" is not a built-in theme/)
+    expect(validateConfig({ theme: { name: 'auto' } }).warnings).toEqual([])
+    expect(validateConfig({ theme: { name: 'terminal' } }).warnings).toEqual([])
+  })
 })
 
 describe('validateConfig — keymaps with platform sub-section', () => {

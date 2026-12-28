@@ -1,5 +1,5 @@
 /**
- * terminal.js — the default theme (#566). Built only from the 16 ANSI named colours, so every
+ * terminal.js — the ANSI-only theme and the fallback when no theme resolves (#566). Built only from the 16 ANSI named colours, so every
  * colour is whatever the user's terminal scheme says it is (the way lazygit behaves). Selection
  * is a bold accent plus the gutter glyph, never colour alone. `undefined` means "the terminal's
  * own default foreground/background", which no named colour can express.

@@ -47,7 +47,7 @@ function DashboardRows({ items, cursor, active, rows = VISIBLE_ROWS, width = 60 
 export function TabPane({ pane, repo, active = false, cursor = 0, onData, repeatOf = null, rows = VISIBLE_ROWS, width = 60 }) {
   const { t } = useTheme()
   const limit = pane.limit || 25
-  const translated = useMemo(() => filterToGh(pane.filter || {}, { limit }), [pane.filter, limit])
+  const translated = useMemo(() => filterToGh(pane.filter || {}, { limit, kind: pane.kind === 'issues' ? 'issues' : 'prs' }), [pane.filter, limit, pane.kind])
   const loader = pane.kind === 'issues' ? listIssues : listPRs
   const paneRepo = pane.filter?.repo || repo
   const { data, loading, error, refetch } = useGh(loader, [paneRepo, translated.filter])

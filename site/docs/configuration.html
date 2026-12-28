@@ -112,7 +112,7 @@ work = ["acme/api", "acme/web"]   # up to 20 owner/name entries per set</code></
     <p>To start on the review queue, set <code>default_pane = "queue"</code> under <code>[app]</code>. Plain <code>lazyhub</code> then opens the queue, and <kbd>q</kbd> or <kbd>Esc</kbd> goes to Focus (or the first active pane). A reference such as <code>owner/repo#123</code>, <code>--repo</code> or switching repository inside lazyhub still opens that repository's pane. The default stays <code>"focus"</code>. The queue is read from GitHub at startup: it has no disk cache, so the first screen shows a loading line until the read returns.</p>
 
     <h2 id="themes">Themes and terminals</h2>
-    <p>The default theme uses only your terminal's 16 ANSI colours, so it follows your terminal scheme. Set <code>[theme].name</code> to one of: <code>terminal</code>, <code>lazyhub-dark</code>, <code>lazyhub-light</code>, <code>github-dark</code>, <code>github-light</code>, <code>catppuccin-mocha</code>, <code>catppuccin-latte</code>, <code>tokyo-night</code>, <code>ansi-16</code>, <code>aurora-dark</code>, <code>aurora-light</code>. Individual tokens go in <code>[theme.overrides]</code>, for example <code>"accent.primary" = "#ff7eb6"</code>.</p>
+    <p>The default theme is <code>lazyhub-dark</code>. <code>terminal</code> is an option: it uses only your terminal's 16 ANSI colours, so it follows your terminal scheme. Set <code>[theme].name</code> to one of: <code>lazyhub-dark</code>, <code>lazyhub-light</code>, <code>github-dark</code>, <code>github-light</code>, <code>catppuccin-mocha</code>, <code>catppuccin-latte</code>, <code>tokyo-night</code>, <code>terminal</code>, <code>ansi-16</code>, <code>aurora-dark</code>, <code>aurora-light</code>. lazyhub has no high-contrast theme. Individual tokens go in <code>[theme.overrides]</code>, for example <code>"accent.primary" = "#ff7eb6"</code>.</p>
     <ul>
       <li><code>[ui].icons</code> is <code>auto</code>, <code>unicode</code> or <code>ascii</code>. Auto picks ASCII on <code>TERM=linux</code> or <code>dumb</code>, non-UTF-8 locales and legacy Windows consoles.</li>
       <li><code>[ui].no_color = true</code> or a non-empty <code>NO_COLOR</code> drops colour but keeps bold and inverse. <code>FORCE_COLOR</code> and <code>--no-color</code> are honoured, and colour depth follows <code>COLORTERM</code> and <code>TERM</code>.</li>
@@ -158,7 +158,7 @@ work = ["acme/api", "acme/web"]   # up to 20 owner/name entries per set</code></
       <table>
         <thead><tr><th scope="col">Key</th><th scope="col">Default</th><th scope="col">Notes</th></tr></thead>
         <tbody>
-          <tr><th scope="row"><code>name</code></th><td><code>&quot;lazyhub-dark&quot;</code></td><td>lazyhub-dark | lazyhub-light | lazyhub-high-contrast | &lt;user&gt;-&lt;repo&gt;</td></tr>
+          <tr><th scope="row"><code>name</code></th><td><code>&quot;lazyhub-dark&quot;</code></td><td>lazyhub-dark | lazyhub-light | github-dark | github-light | catppuccin-mocha | catppuccin-latte | tokyo-night | terminal | ansi-16 | aurora-dark | aurora-light</td></tr>
         </tbody>
       </table>
       </div>

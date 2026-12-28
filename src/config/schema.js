@@ -23,6 +23,8 @@
 
 import { homedir } from 'os'
 import { join } from 'path'
+import { checkPaneFilter } from './tab-filter.js'
+import { BUILTIN_THEME_NAMES } from '../themes/names.js'
 
 export const SCHEMA_VERSION = '1.0'
 
@@ -525,7 +527,7 @@ const UI_SPEC = {
   show_hints:    { type: 'boolean' },
   no_color:      { type: 'boolean' },
   icons:         { type: 'string', enum: ['auto', 'unicode', 'ascii'] },
-  high_contrast: RETIRED, // use [theme].name = "lazyhub-high-contrast"
+  high_contrast: RETIRED, // no high-contrast theme ships; see BUILTIN_THEME_NAMES
 }
 
 const AGENT_SPEC = {
@@ -584,8 +586,13 @@ function validateTheme(/** @type {any} */ val, /** @type {any} */ warnings) {
   }
   const out = {}
   if ('name' in val) {
-    if (typeof val.name === 'string') out.name = val.name
-    else warnings.push('[theme].name expected string — ignored')
+    if (typeof val.name === 'string') {
+      out.name = val.name
+      // An unknown name used to fall back to the terminal theme without a word (#753).
+      if (val.name !== 'auto' && !BUILTIN_THEME_NAMES.includes(val.name)) {
+        warnings.push(`[theme].name "${val.name}" is not a built-in theme, so the terminal theme is used. Built-in themes: auto, ${BUILTIN_THEME_NAMES.join(', ')}`)
+      }
+    } else warnings.push('[theme].name expected string — ignored')
   }
   if ('overrides' in val) {
     if (!isPlainObject(val.overrides)) {
@@ -744,7 +751,15 @@ function validateTabs(/** @type {any} */ val, /** @type {any} */ warnings) {
       }
     }
     if ('panes' in tab) {
-      if (Array.isArray(tab.panes)) cleaned.panes = tab.panes.filter(isPlainObject)
+      if (Array.isArray(tab.panes)) {
+        cleaned.panes = tab.panes.filter(isPlainObject).map((/** @type {Record<string, any>} */ pane, /** @type {number} */ j) => {
+          if (!('filter' in pane)) return pane
+          // A filter key that cannot reach the GitHub query is dropped here, never silently ignored (#749).
+          const { filter, warnings: bad } = checkPaneFilter(pane.filter, pane.kind === 'issues' ? 'issues' : 'prs')
+          for (const w of bad) warnings.push(`[[tabs]] entry #${i} pane #${j} ${w}`)
+          return { ...pane, filter }
+        })
+      }
       else warnings.push(`[[tabs]] entry #${i} .panes expected array — ignored`)
     }
     if ('order' in tab) {

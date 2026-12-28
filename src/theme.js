@@ -20,7 +20,7 @@ import auroraLight     from './themes/aurora-light.js'
 import { loadConfig as loadTomlConfig } from './config/loader.js'
 import { detectBackground } from './theme/bg-detect.js'
 
-/** The theme used when none is configured: ANSI named colours only, so it follows the terminal's scheme. */
+/** The fallback when no theme resolves (the shipped config sets lazyhub-dark): ANSI named colours only, so it follows the terminal's scheme. */
 export const DEFAULT_THEME_NAME = 'terminal'
 
 export const BUILTIN_THEMES = {
