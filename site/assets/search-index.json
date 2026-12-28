@@ -615,7 +615,7 @@
    {
     "heading": "5. Read the diff",
     "anchor": "diff",
-    "text": "Press d to open the diff. From the evidence view, the diff opens read-only with the evidence beside it. Move between files with ] and [ , and between comment threads with } and { . Press w to switch between split and unified views. For a gu"
+    "text": "Press d to open the diff. From the evidence view, the diff opens read-only with the evidence beside it. Move between files with ] and [ , and between comment threads with } and { . Press w to switch between split and unified views. Press t "
    },
    {
     "heading": "6. Comment or review on GitHub",
