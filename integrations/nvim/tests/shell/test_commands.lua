@@ -115,13 +115,18 @@ T[':LazyHub file line opens the PR that last changed that line, asking GitHub in
   vim.cmd('LazyHub ' .. vim.fn.fnameescape(repo .. '/src/app.js') .. ' 2')
   wait_log('^git blame %-L 2,2 %-%-porcelain')
   local gh = wait_log('^gh api')
-  eq(gh, 'gh api repos/{owner}/{repo}/commits/abcdef1234567890abcdef1234567890abcdef12/pulls --jq .[0].number // empty @ ' .. repo)
+  eq(
+    gh,
+    'gh api repos/{owner}/{repo}/commits/abcdef1234567890abcdef1234567890abcdef12/pulls --jq .[0].number // empty @ '
+      .. repo
+  )
   eq(wait_log('^lazyhub '), 'lazyhub GHUI_PR=41 @ ' .. repo)
 end
 
 T[':LazyHub file:line and :LazyHub file (last commit of the file)'] = function()
   vim.cmd('LazyHub ' .. vim.fn.fnameescape(repo .. '/src/app.js') .. ':3')
   wait_log('^git blame %-L 3,3')
+  wait_log('^lazyhub ') -- finish the first chain before starting the second
   vim.fn.delete(log)
   require('lazyhub.adapters.terminal').toggle({ cmd = { 'true' } }) -- hide the float between cases
   vim.cmd('LazyHub ' .. vim.fn.fnameescape(repo .. '/src/app.js'))
