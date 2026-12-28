@@ -133,6 +133,8 @@ export function PRListView({
             <Text color={paging?.error ? t.ci.fail : t.ui.dim}>
               {paging?.error
                 ? `Could not load more PRs; showing ${items.length}${paging.total ? ` of ${paging.total}` : ''} [${firstActionKey('list.refresh', 'r')}] retry`
+                : paging?.memoryLimited
+                  ? `Stopped at ${items.length}${paging.total != null ? ` of ${paging.total}` : ''} (memory limit); refine the filter, or open the list in the browser`
                 : paging?.hasMore
                   ? (paging.total != null ? `${items.length} of ${paging.total}` : `${items.length} loaded`) + (paging.loadingMore ? ' · loading more…' : '')
                   : paging?.capped

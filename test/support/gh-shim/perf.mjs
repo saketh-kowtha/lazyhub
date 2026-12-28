@@ -130,8 +130,34 @@ function graphql(args, out) {
     if (/repository\(owner/.test(query)) page.data.repository = repoNode(args)
     out(page)
   }
+  // #622 journeys: the issue timeline (with the header fields when the query asks for them), the review queue.
+  if (/timelineItems\(/.test(query)) {
+    const n = Number(arg(args, 'number') || 1)
+    const issue = { timelineItems: { totalCount: 0, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } }
+    if (/\bbody\b/.test(query.split('timelineItems')[0])) Object.assign(issue, issueHeaderNode(n))
+    out({ data: { viewer: { login: 'octocat' }, repository: { issue } } })
+  }
+  if (/reviewRequested: search/.test(query)) {
+    const empty = { issueCount: 0, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] }
+    out({ data: { viewer: { login: 'octocat' }, rateLimit: { cost: 1, remaining: 4999, resetAt: iso(0) }, reviewRequested: empty, authored: empty } })
+  }
+  // Two panes of the Focus tab asked in one query (#622): one aliased search per pane.
+  if (/\bp0: search\(/.test(query)) {
+    const data = {}
+    for (let k = 0; /\bp\d+: search\(/.test(query) && query.includes(`p${k}: search(`); k++) data[`p${k}`] = searchPage(['limit=25'], SIZES.openPrs, prNode).data.search
+    out({ data })
+  }
   if (/search\(/.test(query)) out(searchPage(args, SIZES.openIssues, issueNode))
 }
+
+const issueHeaderNode = n => ({
+  number: n, title: `Perf issue ${n} fixture`, state: 'OPEN', url: `https://github.com/o/r/issues/${n}`, updatedAt: iso(0), body: 'Fixture issue body',
+  author: { __typename: 'User', login: 'octocat' }, labels: { nodes: [] }, assignees: { nodes: [] }, milestone: null,
+})
+const RUNS = [
+  { databaseId: 9001, name: 'CI', status: 'completed', conclusion: 'failure', workflowName: 'CI', headBranch: 'main', event: 'push', createdAt: iso(1), updatedAt: iso(1), url: 'https://github.com/o/r/actions/runs/9001' },
+  { databaseId: 9000, name: 'CI', status: 'completed', conclusion: 'success', workflowName: 'CI', headBranch: 'main', event: 'push', createdAt: iso(5), updatedAt: iso(5), url: 'https://github.com/o/r/actions/runs/9000' },
+]
 
 export default function handle(args, out) {
   const [a0, a1] = args
@@ -157,6 +183,15 @@ export default function handle(args, out) {
       try { at += writeSync(1, bytes, at) } catch (error) { if (error.code !== 'EAGAIN') throw error }
     }
     process.exit(0)
+  }
+  if (a0 === 'api' && /^notifications/.test(a1 || '')) {
+    out([0, 1, 2].map(i => ({ id: `n${i}`, unread: true, reason: 'mention', subject: { title: `Perf notification ${i}`, type: 'PullRequest', url: `https://api.github.com/repos/o/r/pulls/${i + 1}` }, repository: { full_name: 'o/r', name: 'r' }, updated_at: iso(i) })))
+  }
+  if (a0 === 'run' && a1 === 'list') out(RUNS)
+  if (a0 === 'run' && a1 === 'view') out(args.includes('--log-failed') ? `build\tTest\t2026-06-01T00:00:00.0Z Error: perf fixture failure\n` : `build\tTest\t2026-06-01T00:00:00.0Z step output\n`)
+  if (a0 === 'issue' && a1 === 'view') {
+    const n = Number(args[2])
+    out({ ...issueHeaderNode(n), labels: [], assignees: [], comments: [] })
   }
   if (a0 === 'repo' && a1 === 'view') out({ name: 'r', owner: { login: 'o' }, nameWithOwner: 'o/r' })
   if (a0 === 'pr' && a1 === 'view') {

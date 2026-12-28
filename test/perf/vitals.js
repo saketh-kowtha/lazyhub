@@ -1,7 +1,8 @@
 // TUI vitals harness (#597, V0): drives the built dist/lazyhub.js in an 80x24 PTY against the
 // generated `perf` fake gh (300 ms per call) and prints the vitals table
 // (#597): FMF-cold, FMF-warm, KTF, FLASH, CLEAR, WARM-GH, FRAME-BYTES, PRIVACY, and (#620) IDLE-WAKEUPS,
-// IDLE-CPU and IDLE-RESUME over 60 s windows in which nothing changes.
+// IDLE-CPU and IDLE-RESUME over 60 s windows in which nothing changes, and (#624, reported only)
+// CPU-MS/action, BYTES/action and WAKEUPS/min.
 // (REMOUNT is in-process: src/perf/vitals.mount.test.jsx. SHIFT, ROW-RENDER, ACT-GH and OPT-FB need
 // the lanes that add the hooks they measure and are not reported yet.)
 //
@@ -11,7 +12,7 @@
 // EXPECT_FAIL" once it passes. It is empty: every metric is enforced. Reported-only metrics never gate.
 //
 // Run: npm run build && npm run vitals          (add --json for machine-readable output)
-import { band, clearFrames, flashCount, idleWakeups, percentile } from '../../src/perf/vitals-metrics.js'
+import { band, bytesPerAction, clearFrames, cpuMsPerAction, flashCount, idleWakeups, percentile, wakeupsPerMinute } from '../../src/perf/vitals-metrics.js'
 import { nodePtyProblem, skipOrFail } from '../pty/fixtures.js'
 import pty from 'node-pty'
 import { BIN, ROOT, VitalsSession, sleep } from './vitals-lib.js'
@@ -67,6 +68,9 @@ const describeWakes = w => Object.entries(w.tags).map(([tag, n]) => `${tag} x${n
 const addIdle = (id, { wakes, cpuPct }) => {
   add(`IDLE-WAKEUPS:${id}`, wakes.other, `wakeups/60s (+${wakes.clock} clock)`, `0 (clock <=${CLOCK_MAX})`, wakes.other === 0 && wakes.clock <= CLOCK_MAX, { detail: describeWakes(wakes) })
   add(`IDLE-CPU:${id}`, cpuPct, '% of a core', 'reported only', true, { reported: true })
+  // WAKEUPS/min (#624): every wakeup in the window, shared clock included, per minute.
+  const perMinute = wakeupsPerMinute([{ wakeups: 0, t: 0 }, { wakeups: wakes.total, t: IDLE_WINDOW_MS }])
+  add(`WAKEUPS/min:${id}`, Math.round(perMinute * 10) / 10, 'wakeups/min', 'reported only', true, { reported: true })
 }
 /** Short, argument-free description of a fake-gh call, for the report. */
 const describeCall = c => `${c.args[0]} ${c.args[1] ?? ''} ${(c.args.find(a => a.startsWith('query=')) ?? '').replace(/\s+/g, ' ').slice(6, 60)} ${(c.args.find(a => a.startsWith('searchQuery=')) ?? '').slice(12, 40)}`.trim()
@@ -89,6 +93,9 @@ try {
   // KTF-nav: 30 j presses, key -> first frame that changes the screen. FRAME-BYTES: bytes of that frame / grid.
   const navMs = []
   const navBytes = []
+  // #624: CPU and bytes per key over the same 30 presses (reported only).
+  const navCpu0 = cpuSeconds(session.term.pid)
+  const navMark = session.mark()
   for (let i = 0; i < 30; i++) {
     const mark = session.mark()
     navMs.push(await session.keyToFrame('j'))
@@ -96,6 +103,11 @@ try {
     const frame = session.frames(mark)[0]
     if (frame) navBytes.push(frame.bytes)
   }
+  const navCpu1 = cpuSeconds(session.term.pid)
+  const navOut = session.frames(navMark).reduce((n, f) => n + f.bytes, 0)
+  const perKey = [{ cpuMs: navCpu0 * 1000, bytes: 0, actions: 0 }, { cpuMs: navCpu1 * 1000, bytes: navOut, actions: 30 }]
+  add('CPU-MS/action', Math.round(cpuMsPerAction(perKey) * 10) / 10, 'ms per key', 'reported only', true, { reported: true })
+  add('BYTES/action', Math.round(bytesPerAction(perKey)), 'bytes per key', 'reported only', true, { reported: true })
   const navP95 = percentile(navMs.filter(Number.isFinite), 95)
   add('KTF-nav', Math.round(navP95), 'ms p95', '<=50 good / <=100 CI', navP95 <= 100, { band: band('KTF-nav', navP95) })
   const grid = 80 * 24

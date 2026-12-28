@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { band, clearFrames, extraMounts, flashCount, ghCallsSince, idleWakeups, parseEvents, percentile } from './vitals-metrics.js'
+import { band, bytesPerAction, clearFrames, cpuMsPerAction, extraMounts, flashCount, ghCallsSince, idleWakeups, parseEvents, percentile, wakeupsPerMinute } from './vitals-metrics.js'
 
 describe('vitals metric math', () => {
   it('bands follow the decision-doc thresholds', () => {
@@ -55,5 +55,38 @@ describe('IDLE-WAKEUPS (#620)', () => {
     ]
     expect(idleWakeups(ev, 0, 60_000)).toEqual({ total: 3, clock: 2, other: 1, tags: { clock: 2, 'poll.issue-detail': 1 } })
     expect(idleWakeups(ev, 30_000, 60_000)).toEqual({ total: 0, clock: 0, other: 0, tags: {} })
+  })
+})
+
+describe('reported per-action and per-minute vitals (#624)', () => {
+  it('CPU ms per action is the CPU increase over the action increase', () => {
+    expect(cpuMsPerAction([{ cpuMs: 1000, actions: 0 }, { cpuMs: 1600, actions: 30 }])).toBe(20)
+    expect(cpuMsPerAction([{ cpuMs: 1000, actions: 5 }, { cpuMs: 1000, actions: 15 }])).toBe(0)
+  })
+
+  it('bytes per action is the byte increase over the action increase', () => {
+    expect(bytesPerAction([{ bytes: 0, actions: 0 }, { bytes: 3000, actions: 30 }])).toBe(100)
+  })
+
+  it('per-action values are NaN for empty input, a single sample and zero actions', () => {
+    expect(cpuMsPerAction([])).toBeNaN()
+    expect(cpuMsPerAction([{ cpuMs: 5, actions: 1 }])).toBeNaN()
+    expect(bytesPerAction([{ bytes: 5, actions: 0 }, { bytes: 9, actions: 0 }])).toBeNaN()
+    expect(cpuMsPerAction([{ cpuMs: 5, actions: 3 }, { cpuMs: NaN, actions: 4 }])).toBeNaN()
+  })
+
+  it('a counter reset (value drops) counts the new value as accrued since the restart', () => {
+    // 100 -> 50 is a restart: 50 more ms in 4 actions, then 30 ms in 6 more actions = 80 ms / 10 actions
+    const samples = [{ cpuMs: 100, actions: 10 }, { cpuMs: 50, actions: 4 }, { cpuMs: 80, actions: 10 }]
+    expect(cpuMsPerAction(samples)).toBe(8)
+    expect(bytesPerAction([{ bytes: 900, actions: 9 }, { bytes: 200, actions: 2 }, { bytes: 420, actions: 6 }])).toBe(70)
+  })
+
+  it('wakeups per minute scale the wakeup count over the elapsed time, and are NaN without elapsed time', () => {
+    expect(wakeupsPerMinute([{ wakeups: 0, t: 0 }, { wakeups: 3, t: 60_000 }])).toBe(3)
+    expect(wakeupsPerMinute([{ wakeups: 0, t: 0 }, { wakeups: 3, t: 30_000 }])).toBe(6)
+    expect(wakeupsPerMinute([{ wakeups: 2, t: 0 }])).toBeNaN()
+    expect(wakeupsPerMinute([])).toBeNaN()
+    expect(wakeupsPerMinute([{ wakeups: 0, t: 5 }, { wakeups: 3, t: 5 }])).toBeNaN()
   })
 })

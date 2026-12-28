@@ -14,20 +14,38 @@ import { nodePtyProblem, skipOrFail } from '../pty/fixtures.js'
 import { BIN, DELAY_MS, ROOT, VitalsSession, sleep } from './vitals-lib.js'
 
 /** gh calls per journey on main before #622. */
-export const BEFORE = { startup: 5, 'open PR list': 3, 'open PR detail': 4, 'back to list': 0, 'issues list': 1, 'reopen PR list': 0 }
+export const BEFORE = {
+  startup: 5, 'open PR list': 3, 'open PR detail': 4, 'back to list': 0, 'issues list': 1, 'reopen PR list': 0,
+  'open issue detail': 2, notifications: 1, actions: 1, 'open run log': 2, branches: 2, 'review queue': 1, 'reopen review queue': 0,
+  'reopen Focus': 0, 'PR search': 1,
+}
 
 /**
  * gh calls per journey now, with what they are:
- * - startup: `gh --version`, `gh auth token` (bootstrap probes), then the Focus panes (assigned
- *   issues, my PRs, review requests).
+ * - startup: `gh --version`, `gh auth token` (bootstrap probes), then the Focus panes: the two PR
+ *   panes (review requests, my PRs) are one aliased GraphQL query (was one call each), plus the
+ *   assigned issues (`gh issue list`, another command shape).
  * - open PR list: the first page, which also carries the repository info the list needs (was a
  *   separate `gh repo view`), and the diff-file prefetch for the PR under the cursor (#482).
  * - open PR detail: `gh pr view`, branch protection and the head's check runs; the check runs reuse
  *   the head commit of the `pr view` in flight (was a second `pr view --json headRefOid`).
  * - back to list, reopen PR list: served from the cache.
  * - issues list: the first page.
+ * - open issue detail: the first timeline page, which also carries the header fields (was a second
+ *   `gh issue view` for the header).
+ * - notifications, actions: one read each (the notifications first page, `gh run list`).
+ * - open run log: `gh run view --log` and, for a failed run, `--log-failed` for the excerpt. They are
+ *   different outputs (the excerpt is gh's selection of the failed steps), so both stay.
+ * - branches: the branch list (REST) and the open PR heads (GraphQL, cached 2 min); different
+ *   endpoints and data, so both stay.
+ * - review queue: one aliased query for both searches; reopening it is served from memory (60 s).
+ * - reopen Focus: served from the cache. PR search: one list read for the typed query.
  */
-export const EXPECTED = { startup: 5, 'open PR list': 2, 'open PR detail': 3, 'back to list': 0, 'issues list': 1, 'reopen PR list': 0 }
+export const EXPECTED = {
+  startup: 4, 'open PR list': 2, 'open PR detail': 3, 'back to list': 0, 'issues list': 1, 'reopen PR list': 0,
+  'open issue detail': 1, notifications: 1, actions: 1, 'open run log': 2, branches: 2, 'review queue': 1, 'reopen review queue': 0,
+  'reopen Focus': 0, 'PR search': 1,
+}
 
 /**
  * R4 #482: `d` from a PR detail waits on at most one gh call before the first diff line shows. The
@@ -72,6 +90,9 @@ try {
   await journey('back to list', async () => { await session.press('\x1b'); await session.waitFor(listData, 'the PR list after back') })
   await journey('issues list', async () => { await session.press('gi'); await session.waitFor(issueData, 'the issue list rows') })
   await journey('reopen PR list', async () => { await session.press('gp'); await session.waitFor(listData, 'the PR list again') })
+  await journey('reopen Focus', async () => { await session.press('gh'); await session.waitFor(text => text.includes('My open PRs'), 'the Focus screen') })
+  await session.press('gp')
+  await session.waitFor(listData, 'the PR list once more')
   await session.press('\r')
   await session.waitFor(text => !listData(text), 'the PR detail again')
   await sleep(2500) // the detail's reads and its diff prefetch settle
@@ -82,6 +103,23 @@ try {
   const shownAt = Date.now()
   diffCritical = session.calls().filter(c => c.t >= pressedAt && c.t <= shownAt - DELAY_MS).map(describe)
   diffFirstMs = shownAt - pressedAt
+  // The remaining journeys (#622). Escape out of the diff and the detail first so each starts from a list.
+  await session.press('\x1b'); await session.press('\x1b')
+  await sleep(2500) // what leaving the detail and the diff started settles before the next journey is counted
+  since = Date.now()
+  await journey('open issue detail', async () => { await session.press('gi'); await sleep(500); await session.press('\r'); await session.waitFor(text => /Perf issue \d+ fixture/.test(text) && /by octocat/.test(text), 'the issue detail') })
+  await journey('notifications', async () => { await session.press('gn'); await session.waitFor(text => text.includes('Perf notification 0'), 'the notifications') })
+  await journey('actions', async () => { await session.press('ga'); await session.waitFor(text => text.includes('CI'), 'the run list') })
+  await journey('open run log', async () => { await session.press('\r'); await session.waitFor(text => text.includes('perf fixture failure'), 'the run log excerpt') }, 3500)
+  await session.press('\x1b')
+  await journey('branches', async () => { await session.press('gb'); await session.waitFor(text => text.includes('main'), 'the branch list') })
+  await journey('review queue', async () => { await session.press('gq'); await session.waitFor(text => text.includes('Review queue'), 'the review queue') })
+  await journey('reopen review queue', async () => { await session.press('gq'); await session.waitFor(text => text.includes('Review queue'), 'the review queue again') })
+  await session.press('gp')
+  await session.waitFor(listData, 'the PR list for the search')
+  await sleep(2500) // its revalidation and the diff-file prefetch settle before the search is counted
+  since = Date.now()
+  await journey('PR search', async () => { await session.press('/'); await sleep(200); await session.press('perf'); await session.press('\r'); await sleep(300) })
 } finally {
   await session.stop()
 }

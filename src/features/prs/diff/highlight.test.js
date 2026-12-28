@@ -57,3 +57,24 @@ describe('long-line highlight cap (#625)', () => {
     expect(stripAnsi(syntaxHighlight('const x = 1', 'javascript', null, t))).toBe('const x = 1')
   })
 })
+
+describe('syntax cache memory bound (#621)', () => {
+  it('stays inside its byte budget with huge lines, and a trim under pressure empties it', async () => {
+    const { clearSyntaxCache, syntaxCacheStats, SYNTAX_CACHE_MAX_BYTES } = await import('./highlight.js')
+    const { setPressureProbe } = await import('../../../memory/pressure.js')
+    clearSyntaxCache()
+    // Lines stay under the #625 long-line cap (overlong lines are never highlighted or cached), so it takes
+    // a few hundred ~4 KB lines to pass the byte budget.
+    const n = 700
+    for (let i = 0; i < n; i++) syntaxHighlight(`const v${i} = "${'x'.repeat(4_000)}${i}"`, 'javascript', null, t)
+    const stats = syntaxCacheStats()
+    expect(stats.bytes).toBeLessThanOrEqual(SYNTAX_CACHE_MAX_BYTES + 4_100 * 4 * 8) // the newest entry is always kept
+    expect(stats.entries).toBeLessThan(n)
+    expect(stats.entries).toBeGreaterThan(0)
+    const release = setPressureProbe(() => ({ used: 90, limit: 100 }))
+    try {
+      syntaxHighlight('const y = 2', 'javascript', null, t)
+      expect(syntaxCacheStats().entries).toBe(0)
+    } finally { release() }
+  })
+})

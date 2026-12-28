@@ -264,7 +264,7 @@ export function IssueList({ repo, listHeight = 10, innerWidth, onSelectIssue, on
       width={paneWidth(innerWidth, stdout)}
       list={list}
       marked={marks.marked}
-      paging={{ hasMore: hasNextPage, total: totalCount, loadingMore, error: pageError, cap: SEARCH_CAP }}
+      paging={{ hasMore: hasNextPage, memoryLimited: pages.memoryLimited, total: totalCount, loadingMore, error: pageError, cap: SEARCH_CAP }}
     />
   )
 }
