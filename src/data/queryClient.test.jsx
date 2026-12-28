@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { render, cleanup } from 'ink-testing-library'
 import { createQueryClient, keyString, useQuery, useInfiniteQuery } from './queryClient.js'
 import { flush, waitForExpectation } from '../test/test-helpers.jsx'
+import { setPressureProbe } from '../memory/pressure.js'
 
 function defer() {
   let resolve, reject
@@ -246,6 +247,29 @@ describe('useInfiniteQuery', () => {
     api.fetchNextPage() // nothing left
     await flush(10)
     expect(calls).toEqual([0, 4, 8])
+  })
+
+  it('stops paging under heap pressure, keeps the rows, says so, and resumes when the pressure is gone (#621, D16)', async () => {
+    const { calls, fetchPage } = makeSource()
+    let used = 90
+    const restore = setPressureProbe(() => ({ used, limit: 100 }))
+    try {
+      let api
+      function View() {
+        api = useInfiniteQuery(['pressure'], fetchPage, { ...opts, client })
+        return <Text>{`${api.loaded} of ${api.total} more=${api.hasMore} memoryLimited=${api.memoryLimited}`}</Text>
+      }
+      const view = render(<View />)
+      await waitForExpectation(() => expect(view.lastFrame()).toContain('4 of 10 more=true'))
+      api.fetchNextPage()
+      await waitForExpectation(() => expect(view.lastFrame()).toContain('memoryLimited=true'))
+      expect(calls).toEqual([0]) // no further page was requested
+      expect(api.items).toHaveLength(4) // the rows already shown stay
+      used = 10
+      api.fetchNextPage()
+      await waitForExpectation(() => expect(view.lastFrame()).toContain('8 of 10 more=true memoryLimited=false'))
+      expect(calls).toEqual([0, 4])
+    } finally { restore() }
   })
 
   it('refetch refreshes page 1 only and keeps the later pages', async () => {

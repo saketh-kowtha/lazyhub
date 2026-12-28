@@ -38,6 +38,7 @@ import { replaceEqualDeep } from './structuralShare.js'
 import { deriveRenderMode, SKELETON_DELAY_MS } from './renderMode.js'
 import { GC_MIN_UNUSED_MS } from './freshness.js'
 import { createNotifier } from './notifier.js'
+import { checkPressure } from '../memory/pressure.js'
 import { approxBytes, createLruCache, cacheIdentity, peekCache, readCacheAsync, writeCache } from '../cache.js'
 
 export const QUERY_MAX_ENTRIES = 200
@@ -643,18 +644,21 @@ export function useNextPages(key, first, fetchPage, { getNextCursor, getItems = 
     rest: /** @type {Array<{ cursor: any, data: any }>} */ (client.get(keyStr)?.data || []),
     pageError: /** @type {any} */ (null),
     loadingMore: false,
+    memoryStopped: false,
   })
   const [state, patch, replace] = useBag(build)
   let cur = state
   if (state.keyStr !== keyStr) { cur = build(); replace(cur) }
   // A placeholder page 1 belongs to the previous key: its later pages are not shown.
   const rest = first.isPlaceholderData ? EMPTY_PAGES : cur.rest
-  const { pageError, loadingMore } = cur
+  const { pageError, loadingMore, memoryStopped } = cur
 
   // `token` is bumped on a key change, a reset and unmount: it drops every in-flight later page.
   const [gate] = useState(() => ({ token: 0, mounted: true, more: false }))
   const restRef = useRef(rest)
   restRef.current = rest
+  const memoryStoppedRef = useRef(memoryStopped)
+  memoryStoppedRef.current = memoryStopped
   const firstRef = useRef(first.data)
   firstRef.current = first.isPlaceholderData ? null : first.data
   const releases = useRef(new Set())
@@ -671,10 +675,12 @@ export function useNextPages(key, first, fetchPage, { getNextCursor, getItems = 
     if (!gate.mounted || gate.more || last == null) return
     const cursor = latest.current.getNextCursor(last)
     if (cursor == null) return
+    // Under heap pressure stop paging and say so (D16, #621): the rows shown stay, the footer reports N of M.
+    if (checkPressure() === 'stop') { if (!memoryStoppedRef.current) patch({ memoryStopped: true }); return }
     const epoch = gate.token
     const count = pages.length
     gate.more = true
-    patch({ loadingMore: true, pageError: null })
+    patch({ loadingMore: true, pageError: null, memoryStopped: false })
     const call = client.fetch(keyString([...latest.current.key, { cursor }]),
       ctx => latest.current.fetchPage({ cursor, signal: ctx.signal }), { store: false })
     releases.current.add(call.release)
@@ -698,7 +704,7 @@ export function useNextPages(key, first, fetchPage, { getNextCursor, getItems = 
   const truncate = useCallback(() => {
     gate.token++
     gate.more = false
-    commit(EMPTY_PAGES, { pageError: null, loadingMore: false })
+    commit(EMPTY_PAGES, { pageError: null, loadingMore: false, memoryStopped: false })
   }, [commit, gate])
   const reset = useCallback(() => {
     truncate()
@@ -732,7 +738,7 @@ export function useNextPages(key, first, fetchPage, { getNextCursor, getItems = 
 
   return {
     pages: pageData, items, loaded: items.length, total, hasMore, capped,
-    loading: firstLoading, isLoading: firstLoading, isFetching: Boolean(first.isFetching), loadingMore,
+    loading: firstLoading, isLoading: firstLoading, isFetching: Boolean(first.isFetching), loadingMore, memoryLimited: memoryStopped && hasMore,
     error, firstError: first.error ?? null, pageError, isStale: Boolean(first.isStale), isPlaceholderData: Boolean(first.isPlaceholderData),
     mode: first.mode, skeletonDue: first.skeletonDue,
     fetchNextPage, refetch: refetchFirst, reset, truncate,
