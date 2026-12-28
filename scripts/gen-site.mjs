@@ -278,7 +278,7 @@ const rootOf = from => {
 
 /** Plain text of an HTML fragment: tags dropped, entities decoded, whitespace collapsed. */
 export const plain = html => html
-  .replace(/<script[\s\S]*?<\/script>/g, ' ')
+  .replace(/<(script|style)\b[\s\S]*?<\/\1\b[^>]*>/gi, ' ')
   .replace(/<[^>]+>/g, ' ')
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
   .replace(/\s+/g, ' ')

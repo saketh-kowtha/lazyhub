@@ -75,3 +75,12 @@ describe('site/ pages', () => {
     expect((readFileSync(page, 'utf8').match(/<h1[\s>]/g) || []).length).toBe(1)
   })
 })
+
+describe('search index text', () => {
+  it('drops script and style blocks in any case and with odd end tags', async () => {
+    const { plain } = await import('../scripts/gen-site.mjs')
+    expect(plain('a<SCRIPT>x</SCRIPT >b')).toBe('a b')
+    expect(plain('a<script>x</script foo>b')).toBe('a b')
+    expect(plain('a<Style>y</style>b')).toBe('a b')
+  })
+})

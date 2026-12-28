@@ -102,7 +102,11 @@
   // Site search: the index loads on first use and is filtered in the page.
   var box = doc.querySelector('[data-search-input]');
   var results = doc.querySelector('[data-search-results]');
-  var base = box && box.closest('[data-root]') ? box.closest('[data-root]').getAttribute('data-root') : '';
+  var rawBase = box && box.closest('[data-root]') ? box.closest('[data-root]').getAttribute('data-root') : '';
+  // Only a relative path back to the site root ('', '../', '../../') may prefix a result link.
+  var base = /^(\.\.\/)*$/.test(rawBase || '') ? rawBase || '' : '';
+  var SAFE_URL = /^[a-z0-9][a-z0-9\/._-]*\.html$/i;
+  var SAFE_ANCHOR = /^[A-Za-z0-9_-]+$/;
   var index = null;
   function load() {
     if (index || !box) return;
@@ -130,10 +134,13 @@
         if (words.every(function (w) { return hay.indexOf(w) !== -1; })) hits.push({ page: page, s: s });
       });
     });
+    hits = hits.filter(function (h) {
+      return SAFE_URL.test(h.page.url) && !/\.\./.test(h.page.url) && (!h.s.anchor || SAFE_ANCHOR.test(h.s.anchor));
+    });
     hits.slice(0, 12).forEach(function (h) {
       var li = el('li');
       var a = el('a');
-      a.href = base + h.page.url + (h.s.anchor ? '#' + h.s.anchor : '');
+      a.setAttribute('href', base + h.page.url + (h.s.anchor ? '#' + h.s.anchor : ''));
       a.appendChild(el('strong', h.page.title + (h.s.heading && h.s.heading !== h.page.title ? ' · ' + h.s.heading : '')));
       a.appendChild(el('small', h.s.text.slice(0, 120)));
       li.appendChild(a);
