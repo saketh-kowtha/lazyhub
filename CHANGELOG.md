@@ -1,5 +1,39 @@
 # Changelog
 
+## v27.0.2
+
+# lazyhub v27.0.2
+
+Fixes the Neovim commands against the real app, and lighter memory and fewer gh calls.
+
+### Fixed
+
+- **Neovim / Vim:** the app now tells the editor its repository and open PR and accepts "open this PR" requests (#742). Before, `:LazyHubDiag`, `:LazyHubComment`, `:LazyHubDiff`, `:LazyHubEvidence` and the pickers reported "no PR" or asked for a PR number.
+- **`:LazyHubBlame`** finds merged PRs (squash merges included) through GitHub's commit-to-PR lookup, runs in the file's repository, and works from a terminal, file tree or dashboard window by using the previous file window. The Vim shim's blame gets the same lookup.
+- **`:checkhealth lazyhub`** works before the plugin loads: the lazy.nvim snippets put `integrations/nvim` on the runtime path in `init` (#734). Existing configs: move the `rtp:append` line from `config` into `init`.
+- A single very long line (minified files, data blobs) no longer stalls the diff: lines over 4,096 characters render without syntax colour (a 500 KB line went from 528 ms to 0.1 ms) (#625).
+
+### New
+
+- **`:LazyHub [path] [line]`:** no argument opens the current file's repository; `:LazyHub .` or a directory opens that repository; `:LazyHub file` opens the PR that last changed the file; `:LazyHub file 42` (or `file:42`) the PR that last changed that line.
+- **`:LazyHubDiag [pr]`:** a PR number, else the PR open in lazyhub, else the current branch's PR.
+
+### Changed
+
+- **Memory:** on Node 22.15+ (macOS, Linux) lazyhub caps its heap at 256 MB by restarting itself once at launch; peak memory in the perf run dropped from 200-239 MB to about 160 MB. Under memory pressure caches are trimmed first, then list paging stops with "Stopped at N of M (memory limit)". `LAZYHUB_HEAP_CAP=0` turns the cap off, `LAZYHUB_HEAP_CAP=<MB>` changes it (#621).
+- **Fewer gh processes:** the Focus tab starts with 4 gh calls (was 5) and an issue opens with 1 (was 2) (#622).
+
+### Internal
+
+- Reported-only vitals for CPU ms, bytes and wakeups per action (#624).
+- Measured no-go records for a line-diff frame writer (#619), a highlighting worker pool (#625) and a V8 startup snapshot / single executable (#623), in docs/PERF_BUDGETS.md.
+- Perf RSS gate lowered from 512 MB to 186 MB.
+- AGENTS.md is a short map loaded by every CLI.
+
+**Full Changelog:** [`v27.0.1...v27.0.2`](https://github.com/saketh-kowtha/lazyhub/compare/v27.0.1...v27.0.2)
+
+---
+
 ## v27.0.1
 
 # lazyhub v27.0.1
