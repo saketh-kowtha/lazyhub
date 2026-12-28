@@ -20,7 +20,7 @@ import { useTheme }   from '../theme.js'
 import { useKeyScope } from '../keyscope.js'
 import { sanitizeRaw } from '../utils.js'
 import { hintLine, matchesAction } from '../config/actions.js'
-import { buildActions, confirmationFor, filterActions, recordActionUse, resolveContext } from '../ui/actions.js'
+import { argsFor, buildActions, completionFor, confirmationFor, filterActions, recordActionUse, resolveContext } from '../ui/actions.js'
 import { ConfirmDialog } from './dialogs/ConfirmDialog.jsx'
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -65,8 +65,8 @@ export function CommandPalette({ context, onClose, onNavigate, onTheme, onQuit, 
   }, [onNavigate, onClose])
 
   const filtered = useMemo(() => {
-    return filterActions(allActions, query, activeContext, 9)
-  }, [allActions, query, activeContext])
+    return filterActions(allActions, query, activeContext, 9, context)
+  }, [allActions, query, activeContext, context])
 
   // Keep cursor in bounds when filtered list changes length
   const clampedCursor = Math.min(cursor, Math.max(0, filtered.length - 1))
@@ -104,7 +104,7 @@ export function CommandPalette({ context, onClose, onNavigate, onTheme, onQuit, 
     if (matchesAction('palette.complete', raw, key)) {
       // Autocomplete: fill query with selected action label
       if (filtered[clampedCursor]) {
-        setQuery(filtered[clampedCursor].label + ' ')
+        setQuery(completionFor(filtered[clampedCursor]))
         setCursor(0)
       }
       return
@@ -117,10 +117,9 @@ export function CommandPalette({ context, onClose, onNavigate, onTheme, onQuit, 
       const action = filtered[clampedCursor]
       if (!action) return
 
-      // Pass any trailing text after the action label as _args
-      const argsText = query.trim().startsWith(action.label.toLowerCase())
-        ? query.trim().slice(action.label.length).trim()
-        : ''
+      // Pass any trailing text after the action label as _args (the number of a "Go to" action)
+      const argsText = argsFor(action, query)
+      if (action.numberArg && !argsText) { setStatus('✗ Type a number after the action'); return }
 
       // Write actions ask first, whichever way they were reached (see confirmationFor).
       const confirmation = confirmationFor(action, context)
@@ -131,12 +130,14 @@ export function CommandPalette({ context, onClose, onNavigate, onTheme, onQuit, 
 
     if (key.backspace || key.delete) {
       setQuery(s => s.slice(0, -1))
+      setStatus(null)
       setCursor(0)
       return
     }
 
     if (raw && !key.ctrl && !key.meta) {
       setQuery(s => s + raw)
+      setStatus(null)
       setCursor(0)
     }
   }, { isActive: !pending })

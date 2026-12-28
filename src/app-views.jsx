@@ -119,6 +119,25 @@ function frameKit(ctx) {
 }
 
 /**
+ * What the palette may act on: the open item, else the highlighted row of the list on screen, and
+ * the list's refresh, scope cycle and open (#709). A list's bridge is used only while that list is
+ * the view on screen, so a covered list never lends its row to the detail above it.
+ * @param {object} c pane, view, selectedItem, repo, localGit, themeName, bridge, onHelp, onSwitchRepo
+ * @returns {object} the palette's run context
+ */
+export function paletteContext({ bridge, ...c }) {
+  const live = bridge && bridge.id === (c.view === 'queue' ? 'queue' : c.pane) && (c.view === 'list' || c.view === 'queue') ? bridge : null
+  return {
+    ...c,
+    selectedItem: c.selectedItem ?? live?.item ?? null,
+    onRefresh: live?.refresh,
+    onCycleScope: live?.cycleScope,
+    openItem: live?.open,
+    prScope: live?.scope,
+  }
+}
+
+/**
  * An overlay (AI, repository picker, command palette, help) or the too-small message, drawn as a
  * layer over the base view, which stays mounted underneath (#597). Null when none is open.
  * @param {object} ctx the App's view context
@@ -180,7 +199,7 @@ function buildOverlay(ctx) {
         footer={hintItems([['palette.up', 'up'], ['palette.down', 'down'], ['palette.complete', 'complete'], ['dialog.confirm', 'run'], 'dialog.cancel'], _config.toml)}>
         <Box width={Math.min(columns - 4, 80)}>
           <CommandPalette
-            context={{ pane, view, selectedItem, repo: itemRepo, localGit: !itemIsForeign, themeName: _config.theme, onSwitchRepo: () => setShowRepoPicker(true) }}
+            context={paletteContext({ pane, view, selectedItem, repo: itemRepo, localGit: !itemIsForeign, themeName: _config.theme, bridge: paneState.palette, onHelp: () => setShowHelp(true), onSwitchRepo: () => setShowRepoPicker(true) })}
             onClose={() => { setShowPalette(false); setAppMode('NORMAL') }}
             onNavigate={(opts) => {
               setShowPalette(false); setAppMode('NORMAL')

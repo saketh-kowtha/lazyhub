@@ -60,15 +60,15 @@ exports[`major screen golden snapshots > covers all 80-column major screens > 80
             ╭──────────────────────────────────────────────────────────────────────────╮
             │ ▶  ▍ pr-list                                                             │
             │ ──────────────────────────────────────────────                           │
-            │ ▶ Approve PR             a      Submit an approving review for the focu… │
-            │   Checkout PR Branch          b       Checkout the pull request branch … │
-            │   Close PR                  X      Close the focused pull request witho… │
-            │   Copy PR URL                 y        Copy the pull request URL to cli… │
-            │   Cycle PR Scope                s       Cycle filter: all → own → revie… │
-            │   Cycle Theme                              Switch to next available the… │
+            │ ▶ Cycle Theme                              Switch to next available the… │
             │   Go to Actions                    g a       Switch to the Actions pane  │
             │   Go to Branches                   g b       Switch to the Branches pane │
             │   Go to Issue #…                         Jump to a specific issue by nu… │
+            │   Go to Issues                     g i       Switch to the Issues pane   │
+            │   Go to Notifications            g n      Switch to the Notifications p… │
+            │   Go to PR #…                        Jump to a specific pull request by… │
+            │   Go to Pull Requests            g p      Switch to the Pull Requests p… │
+            │   Quit                             q         Exit the application        │
             │ [↑ / Ctrl+P] up  [↓ / Ctrl+N] down  [Tab] fill  [Enter] run  [Esc] close │
             ╰──────────────────────────────────────────────────────────────────────────╯
 
