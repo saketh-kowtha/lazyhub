@@ -145,6 +145,54 @@ export function mapIssueTimelineNode(node, issueNumber) {
   return { key: node.id, createdAt: node.createdAt || null, actor: node.actor?.login || '', kind: 'event', ...mapper(node, issueNumber) }
 }
 
+// ─── The issue header riding on the first timeline page (#622) ───────────────
+// `gh issue view --json <header fields>` is a GraphQL read of these same Issue fields, so the first
+// timeline page asks for them too and the getIssueHeader() that starts beside it is answered from that
+// response instead of spawning its own gh. Anything the GraphQL node cannot reproduce exactly as gh
+// prints it (a bot or other non-User author or assignee, a label or assignee list at gh's 100 cap, a
+// missing field) is not answered from the page: getIssueHeader() runs `gh issue view` as before.
+const HEADER_LIST_CAP = 100
+const HEADER_SELECTION = `
+  number title state url updatedAt body
+  author { __typename login }
+  labels(first: ${HEADER_LIST_CAP}) { nodes { name color } }
+  assignees(first: ${HEADER_LIST_CAP}) { nodes { __typename login name } }
+  milestone { title }
+`
+
+/** `${repo}#${number}` -> the header of a first page in flight (null when it carried none). @type {Map<string, Promise<object|null>>} */
+const headerInFlight = new Map()
+const headerKey = (repo, number) => `${repo}#${Number(number)}`
+
+/**
+ * The `gh issue view --json` header shape of a GraphQL Issue node, or null when the node is not
+ * complete or has parts whose gh rendering is not reproduced here.
+ * @param {Record<string, any>|null|undefined} node
+ */
+export function issueHeaderFromNode(node) {
+  if (!node || typeof node !== 'object') return null
+  if (!Number.isInteger(node.number) || typeof node.title !== 'string' || typeof node.state !== 'string') return null
+  if (typeof node.url !== 'string' || typeof node.updatedAt !== 'string' || typeof node.body !== 'string') return null
+  if (node.author?.__typename !== 'User' || typeof node.author.login !== 'string') return null
+  const labels = node.labels?.nodes
+  const assignees = node.assignees?.nodes
+  if (!Array.isArray(labels) || !Array.isArray(assignees)) return null
+  if (labels.length >= HEADER_LIST_CAP || assignees.length >= HEADER_LIST_CAP) return null
+  if (labels.some(l => typeof l?.name !== 'string')) return null
+  if (assignees.some(a => a?.__typename !== 'User' || typeof a.login !== 'string')) return null
+  if (!('milestone' in node)) return null
+  return {
+    number: node.number, title: node.title, state: node.state,
+    author: { login: node.author.login },
+    body: node.body,
+    labels: labels.map(l => ({ name: l.name, color: l.color ?? '' })),
+    assignees: assignees.map(a => ({ login: a.login, name: a.name ?? '' })),
+    updatedAt: node.updatedAt,
+    milestone: node.milestone ? { title: node.milestone.title ?? '' } : null,
+    url: node.url,
+  }
+}
+
 /**
  * One cursor page of an issue's timeline (comments and events, oldest first).
  * `total` is the number of timeline items, so "N of M" and the live "new comments" count need
@@ -162,12 +210,14 @@ export async function listIssueTimelinePage(repo, number, { after = null, pageSi
   if (!REPO_PART_RE.test(owner || '') || !REPO_PART_RE.test(name || '')) {
     throw new GhError({ message: `Invalid repository format: ${r}`, stderr: '', exitCode: 1, args: [] })
   }
-  const result = await withSchemaFallback({ closeReason: /stateReason/ }, degraded => {
+  // Only the first page carries the header (a cursor page is never the view's first read).
+  const withHeader = !after
+  const pending = withSchemaFallback({ closeReason: /stateReason/ }, degraded => {
     const query = `
     query($owner: String!, $name: String!, $number: Int!, $size: Int!, $after: String) {
       viewer { login }
       repository(owner: $owner, name: $name) {
-        issue(number: $number) {
+        issue(number: $number) {${withHeader ? HEADER_SELECTION : ''}
           timelineItems(first: $size, after: $after, itemTypes: [${ITEM_TYPES}]) {
             totalCount
             pageInfo { hasNextPage endCursor }
@@ -188,6 +238,14 @@ export async function listIssueTimelinePage(repo, number, { after = null, pageSi
     args.push('-f', `query=${query}`)
     return runGh(args)
   })
+  if (withHeader) {
+    // Registered before the view's getIssueHeader() starts (same render), so it can join this read.
+    const key = headerKey(r, number)
+    const header = pending.then(res => issueHeaderFromNode(res?.data?.repository?.issue), () => null)
+    headerInFlight.set(key, header)
+    header.then(() => { if (headerInFlight.get(key) === header) headerInFlight.delete(key) })
+  }
+  const result = await pending
   const conn = result?.data?.repository?.issue?.timelineItems
   const items = (conn?.nodes || []).map(n => mapIssueTimelineNode(n, number)).filter(Boolean)
   return { items, page: pageOf(conn, after), viewer: result?.data?.viewer?.login || '' }
@@ -200,6 +258,12 @@ export async function listIssueTimelinePage(repo, number, { after = null, pageSi
  * @param number
  */
 export async function getIssueHeader(repo, number) {
+  // A first timeline page in flight for this issue asks for the same fields (#622).
+  const riding = headerInFlight.get(headerKey(getRepo(repo), number))
+  if (riding) {
+    const header = await riding
+    if (header) return header
+  }
   return runGh([
     'issue', 'view', String(number),
     '--repo', getRepo(repo),
