@@ -61,6 +61,12 @@ export const DIALOG_KEYS = {
 // the list view's keys rather than under "Global (any view)".
 export const LIST_VIEW_KEYS = actionHints(['app.jump-pane'], _config.toml)
 
+/**
+ * Views where digits jump panes: a pane's list, and the review queue, a list with its own view id (#767).
+ * @param {string} view
+ */
+export const digitsJumpPanes = view => view === 'list' || view === 'queue'
+
 // Global keys that only work from a list view; the overlay appends them to the global
 // block there, and leaves them out inside detail/diff/comments (#449).
 export const LIST_GLOBAL_KEYS = actionHints(['app.next-pane', 'app.settings'], _config.toml)
