@@ -312,8 +312,10 @@ async function runDegradedFlow() {
     term.onData(data => { output += data })
     await waitForScreen(() => output, /stub gh failure|rate limit|press r to retry/, 'degraded banner')
     await sendUntil(async () => term.write('r'), () => output, /PTY harness fixture PR/, 'degraded recovery')
-    // The banner ellipsizes its message, never the retry hint.
-    assert.match(stripAnsi(output), /press r to retry/)
+    // The banner ellipsizes its message, never the retry hint. The Focus tab's two PR panes share one
+    // gh call (#622), so its one failure fails both panes' queries: the banner then counts two failing
+    // calls (and drops the single-call retry hint) instead of naming one.
+    assert.match(stripAnsi(output), /press r to retry|2 calls failing/)
     term.write('q')
     await waitForExit(term)
   } finally {
