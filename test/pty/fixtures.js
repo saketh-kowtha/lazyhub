@@ -52,7 +52,7 @@ const fileNames = () => SCALE ? Array.from({ length: ${SCALE_FILES} }, (_, i) =>
 const patchFor = () => '@@ -1,13 +1,13 @@\\n' + Array.from({ length: 12 }, (_, k) => ' const keep' + k + ' = ' + k).join('\\n') + '\\n-const old = 1\\n+const next = 2'
 wait(60) // a real gh call is never instant; keeps overlap measurable
 // Per-file diff (#509): the file list by cursor, then one file's patch (gh has already applied the --jq select).
-if (args[0] === 'api' && args[1] === 'graphql' && args.some(a => a.includes('files(first'))) {
+if (args[0] === 'api' && args[1] === 'graphql' && args.some(a => a.includes('files(first: $limit'))) {
   const names = fileNames()
   const first = Number(arg('limit') || 100)
   const start = Number(arg('after') || 0)
@@ -79,6 +79,7 @@ if (args[0] === 'api' && args[1] === 'graphql' && args.some(a => a.includes('rev
     __typename: 'PullRequest', number: n + 1, title: 'Queue PR #' + (n + 1) + ' fixture', url: 'https://github.com/o/r/pull/' + (n + 1),
     state: 'OPEN', isDraft: false, updatedAt: '2026-06-13T00:00:00Z', headRefOid: 'a'.repeat(40), baseRefName: 'main',
     mergeable: 'MERGEABLE', reviewDecision: 'REVIEW_REQUIRED', additions: 3, deletions: 1, changedFiles: 2,
+    files: { pageInfo: { hasNextPage: false }, nodes: [{ path: 'src/a.js', additions: 2, deletions: 1 }, { path: 'yarn.lock', additions: 1, deletions: 0 }] },
     repository: { nameWithOwner: 'scale' + (n % 50) + '/repo' + (n % ${QUEUE_SCALE_REPOS}) },
     author: { login: requested ? 'alice' : 'octocat', __typename: 'User' },
     reviewRequests: requested ? { pageInfo: { hasNextPage: false }, nodes: [{ requestedReviewer: { __typename: 'User', login: 'octocat' } }] } : none,

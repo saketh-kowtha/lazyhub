@@ -43,6 +43,7 @@ import {
 import { QUEUE_TTL_MS, useReviewQueue } from './useReviewQueue.js'
 import { chooseScope, currentScope, loadScopes, nextScope, resetQueueScope } from './scope.js'
 import { STALE_DAYS_DEFAULT, SECTIONS, badgesFor, fitBadges, rankLine, rankOrderText, rankQueue, sizeOf } from './rank.js'
+import { ReviewEstimate } from '../prs/ReviewEstimate.jsx'
 import { cachedCollisions } from './signals.js'
 import { loadConfig as loadTomlConfig } from '../../config/loader.js'
 import { logSwallowed } from '../../contain.js'
@@ -211,7 +212,7 @@ function Rows({ lines, cursor, offset, rows, width, wide }) {
         const selected = offset + i === cursor
         const ci = ciCell(item)
         return (
-          <Box key={keyOf(item)} height={1} overflow="hidden">
+          <Box key={keyOf(item)} flexDirection="column" height={item.estimate ? 2 : 1} overflow="hidden">
             <Text wrap="truncate">
               <Text color={t.ui.selected} bold>{selected ? '▶ ' : '  '}</Text>
               <Text color={t.ui.dim}>{fitCell(refOf(item), refWidth)} </Text>
@@ -222,6 +223,13 @@ function Rows({ lines, cursor, offset, rows, width, wide }) {
               <Text color={t.ui.muted}>{fitCell(sanitize(rowWhy(item)), whyWidth)} </Text>
               <Text color={t.ui.dim}>{fitCell(shortAge(item.facts?.updated_at?.value === 'unknown' ? null : item.facts?.updated_at?.value), 4)}</Text>
             </Text>
+            {item.estimate && (
+              <Box paddingLeft={2}>
+                <ReviewEstimate repo={item.identity.repo} number={item.identity.number} head={item.context.head.value}
+                  total={item.facts.diff.value?.changed_files} estimate={item.estimate}
+                  width={width - 2} active={selected} />
+              </Box>
+            )}
           </Box>
         )
       })}
@@ -429,7 +437,9 @@ function QueueScreen({ onOpen, onOpenRow, onPaneState, innerWidth, listHeight, q
   // Chrome: title(1) + scope(1) + [chips(1)] + notes(1) + strip (rule + rank + signals + 2 why lines)
   const chrome = 8 + (wide ? 0 : 1)
   const rows = Math.max(3, (listHeight || 20) - chrome)
-  const offset = Math.max(0, Math.min(cursor - Math.floor(rows / 2), lines.length - rows))
+  // Window whole PRs, keeping each estimate with its title. Section headings cost only one line.
+  const visible = focused?.estimate ? Math.floor(rows / 2) : rows
+  const offset = Math.max(0, Math.min(cursor - Math.floor(visible / 2), lines.length - visible))
   const meta = queue.meta
   const rate = meta?.rate_limit
   // The queue's own rate-limit reading gives the classifier GitHub's reset time; nothing is fetched for it.
@@ -494,7 +504,7 @@ function QueueScreen({ onOpen, onOpenRow, onPaneState, innerWidth, listHeight, q
       ? `No match for "${shownQuery}" in "${group.label}". ] and [ switch group.`
       : `Nothing in "${group.label}" among the ${queue.items.length} loaded. ] and [ switch group.`}</Text>
   } else {
-    body = <Rows lines={lines} cursor={cursor} offset={offset} rows={rows} width={wide ? cols - SIDEBAR_WIDTH - 1 : cols} wide={wide} />
+    body = <Rows lines={lines} cursor={cursor} offset={offset} rows={visible} width={wide ? cols - SIDEBAR_WIDTH - 1 : cols} wide={wide} />
   }
 
   return (

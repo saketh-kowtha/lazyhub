@@ -35,6 +35,16 @@ const SOURCE_EXT = /\.(jsx?|mjs|cjs|tsx?|py|rb|go|rs|java|kt|kts|swift|cs|cpp|cc
  */
 const baseName = (path) => path.slice(path.lastIndexOf('/') + 1).toLowerCase()
 
+/** Recognized lockfiles take precedence even in generated directories.
+ * @param {string} path
+ */
+export const isLockfile = path => LOCKFILES.has(baseName(path))
+
+/** Generated and vendored output recognized by both Story and the review estimate.
+ * @param {string} path
+ */
+export const isGeneratedOutput = path => GENERATED_DIR.test(path) || GENERATED_FILE.test(path)
+
 /**
  * Put one changed file in a bucket.
  * @param {{path: string, additions?: number, deletions?: number, changeType?: string}} file
@@ -42,12 +52,11 @@ const baseName = (path) => path.slice(path.lastIndexOf('/') + 1).toLowerCase()
  */
 export function classifyFile(file) {
   const path = String(file.path || '')
-  const name = baseName(path)
   const churn = (file.additions || 0) + (file.deletions || 0)
 
-  if (LOCKFILES.has(name)) return { kind: 'noise', reason: 'lockfile' }
+  if (isLockfile(path)) return { kind: 'noise', reason: 'lockfile' }
   if (SNAPSHOT.test(path)) return { kind: 'noise', reason: 'test snapshot' }
-  if (GENERATED_DIR.test(path) || GENERATED_FILE.test(path)) return { kind: 'noise', reason: 'generated or vendored output' }
+  if (isGeneratedOutput(path)) return { kind: 'noise', reason: 'generated or vendored output' }
   if (BINARY_EXT.test(path)) return { kind: 'noise', reason: 'binary asset' }
   // A rename with no content change carries no semantic change. Anything with edits stays reviewable.
   if (file.changeType === 'RENAMED' && churn === 0) return { kind: 'noise', reason: 'pure rename (no content change)' }

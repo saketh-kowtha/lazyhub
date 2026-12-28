@@ -223,6 +223,8 @@ async function runJourney({ cols, rows, label, ascii = false, firstRun = false }
     }
     await s.waitFor(/platform#412/, `${label}: queue rows`)
     await s.waitFor(/ledger#88/, `${label}: second queue row`)
+    const estimate = ascii ? /estimate 3 lines \. 1 file \. ~1 min \. 1 lockfile/ : /estimate 3 lines · 1 file · ~1 min · 1 lockfile/
+    assert.match(s.text(), estimate, `${label}: review estimate excludes the lockfile`)
     const row = text => s.text().split('\n').find(l => l.includes(text)) || ''
     assert.match(row('platform#412'), cols < 100 ? /review requested/ : /review requested of you/, `${label}: the row names the attention reason`)
     assert.match(row('ledger#88'), cols < 100 ? /via/ : /via team @acme\/core/, `${label}: a team request is worded as unverified (the full wording is in the strip)`)
