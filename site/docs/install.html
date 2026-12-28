@@ -52,11 +52,105 @@
           <li><a href="troubleshooting.html">Troubleshooting</a></li>
       </ul>
     </nav>
+    <aside class="onpage" aria-label="On this page">
+      <p class="onpage-title">On this page</p>
+      <ul>
+          <li><a href="#requirements">Requirements</a></li>
+          <li><a href="#npm">npm</a></li>
+          <li><a href="#homebrew">Homebrew</a></li>
+          <li><a href="#npx">Try it with npx</a></li>
+          <li><a href="#verify">Verify the install</a></li>
+          <li><a href="#upgrade">Upgrade</a></li>
+          <li><a href="#uninstall">Uninstall</a></li>
+          <li><a href="#ghes">GitHub Enterprise Server</a></li>
+          <li><a href="#editors">Neovim and other editors</a></li>
+          <li><a href="#next">Next steps</a></li>
+      </ul>
+    </aside>
     <!-- gen:layout:nav:end -->
   <main id="main">
     <h1>Install</h1>
-    <p class="lede">Requirements, npm, Homebrew, npx, upgrading, uninstalling and GitHub Enterprise Server.</p>
-    <p>This page is being written.</p>
+    <p class="lede">lazyhub is a terminal app. It needs Node.js 20 or later and the GitHub CLI (<code>gh</code>), signed in to your account. Install it with npm or Homebrew, or run it once with npx.</p>
+
+    <h2 id="requirements">Requirements</h2>
+    <table>
+      <caption class="sr-only">Requirements</caption>
+      <thead><tr><th scope="col">Requirement</th><th scope="col">What you need</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Node.js</th><td>Version 20 or later. Check with <code>node --version</code>.</td></tr>
+        <tr><th scope="row">GitHub CLI (<code>gh</code>)</th><td>Installed, and signed in with <code>gh auth login</code>. Check with <code>gh auth status</code>. See <a href="https://github.com/cli/cli#installation">the gh install guide</a>.</td></tr>
+        <tr><th scope="row">A terminal</th><td>lazyhub draws a screen. Run it in an interactive terminal, not in a pipe or a CI job.</td></tr>
+      </tbody>
+    </table>
+    <p>lazyhub has no login of its own. It uses the account that <code>gh</code> is signed in to. It never asks you for a token.</p>
+
+    <h2 id="npm">npm</h2>
+    <pre><code>npm install -g lazyhub</code></pre>
+    <p>npm is the main channel. The package is <a href="https://www.npmjs.com/package/lazyhub">lazyhub on npm</a>.</p>
+
+    <h2 id="homebrew">Homebrew</h2>
+    <pre><code>brew install saketh-kowtha/tap/lazyhub</code></pre>
+    <p>Use the full name, with the tap. The tap is <a href="https://github.com/saketh-kowtha/homebrew-tap">saketh-kowtha/homebrew-tap</a>. Do not confuse this project with the unrelated Go project <code>ryo-ma/lazyhub</code>.</p>
+
+    <h2 id="npx">Try it with npx</h2>
+    <pre><code>npx lazyhub</code></pre>
+    <p><code>npx</code> runs lazyhub once without a global install. Use it to try lazyhub. For daily use, install it.</p>
+
+    <h2 id="verify">Verify the install</h2>
+    <pre><code>lazyhub --version
+gh auth status
+lazyhub doctor</code></pre>
+    <table>
+      <caption class="sr-only">Verify commands</caption>
+      <thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>lazyhub --version</code></th><td>Prints the version number and exits. <code>-v</code> works too.</td></tr>
+        <tr><th scope="row"><code>gh auth status</code></th><td>Shows the account <code>gh</code> is signed in to. This is a <code>gh</code> command, not a lazyhub one.</td></tr>
+        <tr><th scope="row"><code>lazyhub doctor</code></th><td>Checks the config file, that <code>gh</code> is installed and signed in, and prints review-coverage evidence. It changes nothing. Add <code>--json</code> for scripts. Exit code 0 means the checks passed.</td></tr>
+      </tbody>
+    </table>
+    <p>If your shell says <code>lazyhub: command not found</code> right after an install, open a new terminal or run <code>hash -r</code>. Also check that the npm global bin folder is on your <code>PATH</code>. Run <code>npm prefix -g</code> and look in its <code>bin</code> folder.</p>
+
+    <h2 id="upgrade">Upgrade</h2>
+    <pre><code># npm
+npm install -g lazyhub@latest
+
+# Homebrew
+brew upgrade saketh-kowtha/tap/lazyhub
+
+lazyhub --version</code></pre>
+    <p>Read the <a href="https://github.com/saketh-kowtha/lazyhub/releases">release notes</a> or the <a href="https://github.com/saketh-kowtha/lazyhub/blob/main/CHANGELOG.md">changelog</a> before you upgrade. Keys, views and config can change between releases.</p>
+
+    <h2 id="uninstall">Uninstall</h2>
+    <pre><code># npm
+npm uninstall -g lazyhub
+
+# Homebrew
+brew uninstall lazyhub</code></pre>
+    <p>Uninstalling does not remove your settings. Your config is in <code>~/.config/lazyhub/</code>. Delete that folder to remove it. lazyhub also writes diagnostic files and recorded timings to <code>~/.cache/lazyhub/</code>. Delete that folder too if you do not need them.</p>
+
+    <h2 id="ghes">GitHub Enterprise Server</h2>
+    <p>lazyhub uses <code>gh</code>, so it works with any host that <code>gh</code> is signed in to. Sign in to your server first.</p>
+    <pre><code>gh auth login --hostname github.example.com
+
+# In a clone whose remote is on github.example.com
+cd ~/work/some-clone
+lazyhub
+
+# Outside a clone, or to be explicit
+GH_HOST=github.example.com lazyhub --repo owner/name</code></pre>
+    <ul>
+      <li>lazyhub takes the host from the repository's remote. SSH host aliases work too.</li>
+      <li>With <code>--repo</code> inside a clone whose host <code>gh</code> is not signed in to, lazyhub prints a note and uses github.com. Set <code>GH_HOST</code> for an Enterprise repository.</li>
+      <li>A saved default repository is ignored when <code>GH_HOST</code> names a different host than the one it was saved under.</li>
+      <li>Pull request and issue URLs on your configured host are accepted, for example <code>lazyhub https://github.example.com/owner/repo/pull/123</code>.</li>
+    </ul>
+
+    <h2 id="editors">Neovim and other editors</h2>
+    <p>The Neovim plugin ships in the same repository. It needs Neovim 0.10 or newer and the <code>lazyhub</code> command on your <code>PATH</code>. Install steps, commands and the Vim shim are on the <a href="editors.html">Editors</a> page.</p>
+
+    <h2 id="next">Next steps</h2>
+    <p>Read the <a href="quickstart.html">quickstart</a> for the first run, sign-in and your first review. The <a href="cli.html">CLI reference</a> lists every command and flag.</p>
     <!-- gen:layout:pager:start -->
 <nav class="pager" aria-label="Previous and next page"><a rel="prev" href="index.html"><span class="pager-label">Previous</span><span class="pager-title">Docs home</span></a><a rel="next" href="quickstart.html"><span class="pager-label">Next</span><span class="pager-title">Quickstart</span></a></nav>
     <!-- gen:layout:pager:end -->

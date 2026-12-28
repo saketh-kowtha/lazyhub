@@ -52,11 +52,230 @@
           <li><a href="troubleshooting.html">Troubleshooting</a></li>
       </ul>
     </nav>
+    <aside class="onpage" aria-label="On this page">
+      <p class="onpage-title">On this page</p>
+      <ul>
+          <li><a href="#usage">Usage</a></li>
+          <li><a href="#options">Options</a></li>
+          <li><a href="#commands">Commands</a></li>
+          <li><a href="#review-commands">Review commands for scripts and agents</a></li>
+          <li><a href="#doctor">doctor</a></li>
+          <li><a href="#ai">ai</a></li>
+          <li><a href="#feedback">feedback</a></li>
+          <li><a href="#status">status</a></li>
+          <li><a href="#watch-only">watch-only</a></li>
+          <li><a href="#serve">serve</a></li>
+          <li><a href="#mcp">MCP server</a></li>
+          <li><a href="#diagnostics">Diagnostics</a></li>
+          <li><a href="#env">Environment variables</a></li>
+          <li><a href="#next">Where next</a></li>
+      </ul>
+    </aside>
     <!-- gen:layout:nav:end -->
   <main id="main">
-    <h1>CLI</h1>
-    <p class="lede">Every CLI command and flag.</p>
-    <p>This page is being written.</p>
+    <h1>CLI reference</h1>
+    <p class="lede">Every command and flag of the <code>lazyhub</code> command, with the environment variables that change its behaviour. Run <code>lazyhub --help</code> for the short version. The review commands, <code>doctor</code>, <code>ai</code> and <code>feedback</code> also take <code>--help</code>.</p>
+    <p>Commands that print data for scripts are read-only. They never prompt and never write to GitHub. The review commands print JSON with <code>--json</code>.</p>
+
+    <h2 id="usage">Usage</h2>
+    <pre><code>lazyhub                              open the TUI for the current repository
+lazyhub --repo owner/name            open that repository instead of the detected one
+lazyhub &lt;reference&gt;                  open a PR or issue directly (read-only)
+lazyhub &lt;command&gt; [options]</code></pre>
+    <p>A reference is one of these forms:</p>
+    <table>
+      <caption class="sr-only">Reference forms</caption>
+      <thead><tr><th scope="col">Form</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>owner/repo#123</code></th><td>A PR or issue in that repository.</td></tr>
+        <tr><th scope="row"><code>'#123'</code> or <code>123</code></th><td>A PR or issue in the repository of the current directory.</td></tr>
+        <tr><th scope="row"><code>https://github.com/owner/repo/pull/123</code></th><td>A pull request URL. Issue URLs work too, as <code>/issues/123</code>. Your configured GitHub Enterprise host works as well.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="options">Options</h2>
+    <table>
+      <caption class="sr-only">Options</caption>
+      <thead><tr><th scope="col">Flag</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>--repo owner/name</code></th><td>Opens this repository for this launch only. It is not saved. On GitHub Enterprise Server, set <code>GH_HOST</code> as well.</td></tr>
+        <tr><th scope="row"><code>--mouse</code></th><td>Enables mouse scrolling.</td></tr>
+        <tr><th scope="row"><code>--onboarding</code></th><td>Runs the first-run setup again. It cannot be combined with <code>--repo</code>.</td></tr>
+        <tr><th scope="row"><code>-v</code>, <code>--version</code></th><td>Prints the version and exits.</td></tr>
+        <tr><th scope="row"><code>-h</code>, <code>--help</code></th><td>Prints the help and exits.</td></tr>
+      </tbody>
+    </table>
+    <p>An unknown option, or more than one reference, prints an error and the help, and exits with code 2.</p>
+
+    <h2 id="commands">Commands</h2>
+    <table>
+      <caption class="sr-only">All commands</caption>
+      <thead><tr><th scope="col">Command</th><th scope="col">Use</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>doctor</code></th><td>Check setup, auth and review-coverage evidence. <a href="#doctor">Details</a>.</td></tr>
+        <tr><th scope="row"><code>ai</code></th><td>Show AI providers and manage the opt-in CLI login. <a href="#ai">Details</a>.</td></tr>
+        <tr><th scope="row"><code>feedback</code></th><td>Prepare a pre-filled issue with redacted diagnostics. <a href="#feedback">Details</a>.</td></tr>
+        <tr><th scope="row"><code>status</code></th><td>Print review, CI and notification counts. <a href="#status">Details</a>.</td></tr>
+        <tr><th scope="row"><code>watch-only</code></th><td>Print a read-only coverage report. <a href="#watch-only">Details</a>.</td></tr>
+        <tr><th scope="row"><code>serve</code></th><td>Start the background helper, or check or stop it. <a href="#serve">Details</a>.</td></tr>
+        <tr><th scope="row"><code>queue</code>, <code>evidence</code>, <code>why-red</code>, <code>claims</code>, <code>collisions</code>, <code>story</code></th><td>Read-only review commands that print JSON. <a href="#review-commands">Details</a>.</td></tr>
+        <tr><th scope="row"><code>--mcp</code> or <code>mcp-server</code></th><td>Run the MCP server on stdio. <a href="#mcp">Details</a>.</td></tr>
+        <tr><th scope="row"><code>perf report</code></th><td>Summarise timings recorded with <code>LAZYHUB_PERF=1</code>. <a href="#diagnostics">Details</a>.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="review-commands">Review commands for scripts and agents</h2>
+    <p>These commands use the same code as the MCP review tools, so both return the same JSON. Each one takes <code>--json</code>. Without it, the command prints an error and exits with code 2.</p>
+    <pre><code>lazyhub queue --json
+lazyhub evidence 123 --json
+lazyhub why-red 123 --json
+lazyhub claims 123 --json
+lazyhub collisions --json
+lazyhub story 123 --json</code></pre>
+    <table>
+      <caption class="sr-only">Review command forms</caption>
+      <thead><tr><th scope="col">Command</th><th scope="col">Form and flags</th><th scope="col">What it returns</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>queue</code></th><td><code>queue [--repo owner/name | --org login] [--limit 1-50] [--after-review-requested C] [--after-authored C] --json</code></td><td>PRs that need your attention, grouped, with the reason for each row. <code>--limit</code> sets the PRs per search, 1 to 50, default 30. <code>--org</code> is valid only for <code>queue</code>. The <code>--after-*</code> flags take a cursor from an earlier call.</td></tr>
+        <tr><th scope="row"><code>evidence</code></th><td><code>evidence &lt;pr&gt; [--repo owner/name] --json</code></td><td>Review evidence: reasons, checks, files and head.</td></tr>
+        <tr><th scope="row"><code>why-red</code></th><td><code>why-red &lt;pr&gt; [--base-runs 1-10] [--repo owner/name] --json</code></td><td>The failing step, a log excerpt and the changed lines. <code>--base-runs</code> sets how many recent base-branch commits each failing check is compared with, 1 to 10, default 3.</td></tr>
+        <tr><th scope="row"><code>claims</code></th><td><code>claims &lt;pr&gt; [--repo owner/name] --json</code></td><td>Description claims checked against the diff.</td></tr>
+        <tr><th scope="row"><code>collisions</code></th><td><code>collisions [&lt;pr&gt;] [--repo owner/name] --json</code></td><td>Open PRs that touch the same files, with merge order. The PR is optional.</td></tr>
+        <tr><th scope="row"><code>story</code></th><td><code>story &lt;pr&gt; [--repo owner/name] --json</code></td><td>The diff as an ordered walkthrough.</td></tr>
+      </tbody>
+    </table>
+    <p>A <code>&lt;pr&gt;</code> is <code>123</code>, <code>'#123'</code>, <code>owner/name#123</code> or a pull request URL. Without <code>--repo</code>, the repository of the current directory is used, or the saved default.</p>
+    <p>Each command prints one JSON document on stdout. On failure it prints one plain line on stderr. The exit codes are:</p>
+    <table>
+      <caption class="sr-only">Exit codes for review commands</caption>
+      <thead><tr><th scope="col">Code</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">0</th><td>Success.</td></tr>
+        <tr><th scope="row">1</th><td>A GitHub read failed.</td></tr>
+        <tr><th scope="row">2</th><td>Invalid usage or arguments.</td></tr>
+        <tr><th scope="row">3</th><td><code>gh</code> is missing or not signed in.</td></tr>
+      </tbody>
+    </table>
+    <p>The JSON format is versioned (<code>schema_version</code>). See the <a href="https://github.com/saketh-kowtha/lazyhub/blob/main/docs/CONTRACT.md">contract</a>.</p>
+
+    <h2 id="doctor">doctor</h2>
+    <pre><code>lazyhub doctor [--config | --coverage | --ai] [--repo owner/name] [--json]</code></pre>
+    <table>
+      <caption class="sr-only">doctor flags</caption>
+      <thead><tr><th scope="col">Flag</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>--config</code></th><td>Checks the config file, the <code>gh</code> CLI and your <code>gh</code> login. This is the default when no report is chosen.</td></tr>
+        <tr><th scope="row"><code>--coverage</code></th><td>Reports enforcement coverage and alternate paths. It queries GitHub through <code>gh</code>.</td></tr>
+        <tr><th scope="row"><code>--ai</code></th><td>Reports which AI providers are ready. Same as <code>lazyhub ai status</code>. It has no <code>--json</code>.</td></tr>
+        <tr><th scope="row"><code>--repo owner/name</code></th><td>The repository for <code>--coverage</code>. Default: the current directory's.</td></tr>
+        <tr><th scope="row"><code>--json</code></th><td>Machine-readable output. Takes exactly one report: <code>--config</code> or <code>--coverage</code>, not both.</td></tr>
+        <tr><th scope="row"><code>-h</code>, <code>--help</code></th><td>Prints the help.</td></tr>
+      </tbody>
+    </table>
+    <p>Exit codes: 0 when the checks pass, 1 when a check fails or a report cannot be made, 2 for invalid arguments. <code>doctor</code> is read-only.</p>
+
+    <h2 id="ai">ai</h2>
+    <pre><code>lazyhub ai status
+lazyhub ai login enable codex
+lazyhub ai login disable codex</code></pre>
+    <table>
+      <caption class="sr-only">ai commands</caption>
+      <thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>ai status</code></th><td>Shows each AI provider, its auth mode, and why it is unavailable.</td></tr>
+        <tr><th scope="row"><code>ai login enable &lt;cli&gt;</code></th><td>Uses the CLI's own subscription login. It asks for consent first. The only supported CLI is <code>codex</code>.</td></tr>
+        <tr><th scope="row"><code>ai login disable &lt;cli&gt;</code></th><td>Revokes that login at once.</td></tr>
+      </tbody>
+    </table>
+    <p>For Claude Code, no login mode is needed. Run <code>claude setup-token</code> and export <code>CLAUDE_CODE_OAUTH_TOKEN</code>. See <a href="ai.html">AI and MCP</a>.</p>
+
+    <h2 id="feedback">feedback</h2>
+    <pre><code>lazyhub feedback [--print] [--include-host]</code></pre>
+    <table>
+      <caption class="sr-only">feedback flags</caption>
+      <thead><tr><th scope="col">Flag</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>--print</code></th><td>Prints the report only. This is also what happens when the output is not a terminal.</td></tr>
+        <tr><th scope="row"><code>--include-host</code></th><td>Keeps your GitHub Enterprise host name in the report. It is removed by default.</td></tr>
+        <tr><th scope="row"><code>-h</code>, <code>--help</code></th><td>Prints the help.</td></tr>
+      </tbody>
+    </table>
+    <p>lazyhub sends nothing. It prints the redacted report. In a terminal, it asks before it opens a pre-filled GitHub issue in your browser. You submit the issue yourself.</p>
+
+    <h2 id="status">status</h2>
+    <pre><code>lazyhub status [--format tmux|starship|json]</code></pre>
+    <p>Prints cached review, CI and notification counts. Use it in a status bar. The default format is <code>tmux</code>. Use <code>json</code> for a machine-readable result that includes the cache age. On a cold cache, it still exits 0.</p>
+
+    <h2 id="watch-only">watch-only</h2>
+    <pre><code>lazyhub watch-only [--repo owner/name] [--json] [--limit 1-100] [--max-pages 1-100]</code></pre>
+    <table>
+      <caption class="sr-only">watch-only flags</caption>
+      <thead><tr><th scope="col">Flag</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>--repo owner/name</code></th><td>The repository to report on.</td></tr>
+        <tr><th scope="row"><code>--json</code></th><td>Prints the report as JSON.</td></tr>
+        <tr><th scope="row"><code>--limit</code></th><td>Items to read, 1 to 100. Default 20.</td></tr>
+        <tr><th scope="row"><code>--max-pages</code></th><td>Pages to read, 1 to 100. Default 2.</td></tr>
+      </tbody>
+    </table>
+    <p>A read-only report of what lazyhub can see in GitHub-visible PR activity. It needs no agent, App, webhook or MCP setup.</p>
+
+    <h2 id="serve">serve</h2>
+    <pre><code>lazyhub serve
+lazyhub serve --status [--json]
+lazyhub serve --stop [--json]</code></pre>
+    <table>
+      <caption class="sr-only">serve flags</caption>
+      <thead><tr><th scope="col">Form</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>lazyhub serve</code></th><td>Starts the helper (daemon) and keeps the process running. The helper serves typed reads from a cache.</td></tr>
+        <tr><th scope="row"><code>--status</code></th><td>Shows the process ID, the client count and the socket path. Exits 1 when the helper is not running.</td></tr>
+        <tr><th scope="row"><code>--stop</code></th><td>Stops the helper.</td></tr>
+        <tr><th scope="row"><code>--json</code></th><td>Prints the result of <code>--status</code> or <code>--stop</code> as JSON.</td></tr>
+      </tbody>
+    </table>
+    <p>lazyhub also starts the helper by itself in an interactive session. Set <code>LAZYHUB_NO_DAEMON=1</code> to stop that.</p>
+
+    <h2 id="mcp">MCP server</h2>
+    <pre><code>lazyhub --mcp
+lazyhub mcp-server</code></pre>
+    <p>Both forms run the MCP server over stdio (JSON-RPC). It is read-only. Use this client config:</p>
+    <pre><code>{"command": "lazyhub", "args": ["--mcp"]}</code></pre>
+    <p>The tools and the setup for each client are on the <a href="ai.html">AI and MCP</a> page.</p>
+
+    <h2 id="diagnostics">Diagnostics</h2>
+    <table>
+      <caption class="sr-only">Diagnostic commands</caption>
+      <thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>lazyhub --debug-state</code></th><td>Writes a timestamped JSON file with the current state to <code>~/.cache/lazyhub/</code>. It prints the file path and the state. Each run writes a new file. In the app, <kbd>Ctrl+D</kbd> does the same.</td></tr>
+        <tr><th scope="row"><code>lazyhub perf report</code></th><td>Summarises the timings recorded with <code>LAZYHUB_PERF=1</code>. The output is tab-separated: operation, count, p50, p95 and max.</td></tr>
+        <tr><th scope="row"><code>lazyhub --print-heap-limit</code></th><td>Prints the V8 heap limit as JSON (<code>heapLimitMb</code>, <code>capped</code>) and exits. The test suite uses it.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="env">Environment variables</h2>
+    <p>These variables change behaviour. They are not config keys. Set them in your shell.</p>
+    <table>
+      <caption class="sr-only">Environment variables</caption>
+      <thead><tr><th scope="col">Variable</th><th scope="col">Effect</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>GH_HOST</code></th><td>The GitHub host to use, for example for GitHub Enterprise Server. Read by <code>gh</code> and by lazyhub. See <a href="install.html#ghes">GitHub Enterprise Server</a>.</td></tr>
+        <tr><th scope="row"><code>GH_TOKEN</code></th><td>Token for <code>gh</code>, for scripts and CI.</td></tr>
+        <tr><th scope="row"><code>GITHUB_TOKEN</code></th><td>If set, lazyhub first tries to sign <code>gh</code> in with it when an interactive launch starts a sign-in.</td></tr>
+        <tr><th scope="row"><code>NO_COLOR</code></th><td>Any non-empty value turns off colour. Same as <code>[ui].no_color = true</code>.</td></tr>
+        <tr><th scope="row"><code>LAZYHUB_GH_CONCURRENCY</code></th><td>How many <code>gh</code> processes run at once. A positive whole number. The default is the CPU count, clamped to 2 to 8.</td></tr>
+        <tr><th scope="row"><code>LAZYHUB_SYNC_OUTPUT</code></th><td>Set to <code>0</code> or <code>1</code> to turn synchronized terminal output off or on. By default it is on only in terminals that support it.</td></tr>
+        <tr><th scope="row"><code>LAZYHUB_NO_COMPILE_CACHE</code></th><td>Set to <code>1</code> to turn off Node's on-disk compile cache.</td></tr>
+        <tr><th scope="row"><code>LAZYHUB_PERF</code></th><td>Set to <code>1</code> to record local timings. Read them with <code>lazyhub perf report</code>.</td></tr>
+        <tr><th scope="row"><code>LAZYHUB_HEAP_CAP</code></th><td>Sets the memory cap in MB. <code>0</code> turns it off.</td></tr>
+        <tr><th scope="row"><code>LAZYHUB_NO_DAEMON</code></th><td>Set to <code>1</code> to stop lazyhub from starting the helper.</td></tr>
+      </tbody>
+    </table>
+    <p>The config file settings are on the <a href="configuration.html">Configuration</a> page.</p>
+
+    <h2 id="next">Where next</h2>
+    <p>For the commands in the app, see the <a href="keybindings.html">Keybindings</a> page. For the review flow, see the <a href="review.html">review journey</a>.</p>
     <!-- gen:layout:pager:start -->
 <nav class="pager" aria-label="Previous and next page"><a rel="prev" href="ai.html"><span class="pager-label">Previous</span><span class="pager-title">AI and MCP</span></a><a rel="next" href="security.html"><span class="pager-label">Next</span><span class="pager-title">Security and privacy</span></a></nav>
     <!-- gen:layout:pager:end -->

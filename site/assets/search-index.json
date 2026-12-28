@@ -61,13 +61,83 @@
   ]
  },
  {
-  "title": "CLI",
+  "title": "CLI reference",
   "url": "docs/cli.html",
   "sections": [
    {
-    "heading": "CLI",
+    "heading": "CLI reference",
     "anchor": "",
-    "text": "CLI Every CLI command and flag. This page is being written. Previous AI and MCP Next Security and privacy"
+    "text": "CLI reference Every command and flag of the lazyhub command, with the environment variables that change its behaviour. Run lazyhub --help for the short version. The review commands, doctor , ai and feedback also take --help . Commands that "
+   },
+   {
+    "heading": "Usage",
+    "anchor": "usage",
+    "text": "lazyhub open the TUI for the current repository lazyhub --repo owner/name open that repository instead of the detected one lazyhub <reference> open a PR or issue directly (read-only) lazyhub <command> [options] A reference is one of these f"
+   },
+   {
+    "heading": "Options",
+    "anchor": "options",
+    "text": "Options Flag What it does --repo owner/name Opens this repository for this launch only. It is not saved. On GitHub Enterprise Server, set GH_HOST as well. --mouse Enables mouse scrolling. --onboarding Runs the first-run setup again. It cann"
+   },
+   {
+    "heading": "Commands",
+    "anchor": "commands",
+    "text": "All commands Command Use doctor Check setup, auth and review-coverage evidence. Details . ai Show AI providers and manage the opt-in CLI login. Details . feedback Prepare a pre-filled issue with redacted diagnostics. Details . status Print "
+   },
+   {
+    "heading": "Review commands for scripts and agents",
+    "anchor": "review-commands",
+    "text": "These commands use the same code as the MCP review tools, so both return the same JSON. Each one takes --json . Without it, the command prints an error and exits with code 2. lazyhub queue --json lazyhub evidence 123 --json lazyhub why-red "
+   },
+   {
+    "heading": "doctor",
+    "anchor": "doctor",
+    "text": "lazyhub doctor [--config | --coverage | --ai] [--repo owner/name] [--json] doctor flags Flag What it does --config Checks the config file, the gh CLI and your gh login. This is the default when no report is chosen. --coverage Reports enforc"
+   },
+   {
+    "heading": "ai",
+    "anchor": "ai",
+    "text": "lazyhub ai status lazyhub ai login enable codex lazyhub ai login disable codex ai commands Command What it does ai status Shows each AI provider, its auth mode, and why it is unavailable. ai login enable <cli> Uses the CLI's own subscriptio"
+   },
+   {
+    "heading": "feedback",
+    "anchor": "feedback",
+    "text": "lazyhub feedback [--print] [--include-host] feedback flags Flag What it does --print Prints the report only. This is also what happens when the output is not a terminal. --include-host Keeps your GitHub Enterprise host name in the report. I"
+   },
+   {
+    "heading": "status",
+    "anchor": "status",
+    "text": "lazyhub status [--format tmux|starship|json] Prints cached review, CI and notification counts. Use it in a status bar. The default format is tmux . Use json for a machine-readable result that includes the cache age. On a cold cache, it stil"
+   },
+   {
+    "heading": "watch-only",
+    "anchor": "watch-only",
+    "text": "lazyhub watch-only [--repo owner/name] [--json] [--limit 1-100] [--max-pages 1-100] watch-only flags Flag What it does --repo owner/name The repository to report on. --json Prints the report as JSON. --limit Items to read, 1 to 100. Default"
+   },
+   {
+    "heading": "serve",
+    "anchor": "serve",
+    "text": "lazyhub serve lazyhub serve --status [--json] lazyhub serve --stop [--json] serve flags Form What it does lazyhub serve Starts the helper (daemon) and keeps the process running. The helper serves typed reads from a cache. --status Shows the"
+   },
+   {
+    "heading": "MCP server",
+    "anchor": "mcp",
+    "text": "lazyhub --mcp lazyhub mcp-server Both forms run the MCP server over stdio (JSON-RPC). It is read-only. Use this client config: {\"command\": \"lazyhub\", \"args\": [\"--mcp\"]} The tools and the setup for each client are on the AI and MCP page."
+   },
+   {
+    "heading": "Diagnostics",
+    "anchor": "diagnostics",
+    "text": "Diagnostic commands Command What it does lazyhub --debug-state Writes a timestamped JSON file with the current state to ~/.cache/lazyhub/ . It prints the file path and the state. Each run writes a new file. In the app, Ctrl+D does the same."
+   },
+   {
+    "heading": "Environment variables",
+    "anchor": "env",
+    "text": "These variables change behaviour. They are not config keys. Set them in your shell. Environment variables Variable Effect GH_HOST The GitHub host to use, for example for GitHub Enterprise Server. Read by gh and by lazyhub. See GitHub Enterp"
+   },
+   {
+    "heading": "Where next",
+    "anchor": "next",
+    "text": "For the commands in the app, see the Keybindings page. For the review flow, see the review journey . Previous AI and MCP Next Security and privacy"
    }
   ]
  },
@@ -211,7 +281,57 @@
    {
     "heading": "Install",
     "anchor": "",
-    "text": "Install Requirements, npm, Homebrew, npx, upgrading, uninstalling and GitHub Enterprise Server. This page is being written. Previous Docs home Next Quickstart"
+    "text": "Install lazyhub is a terminal app. It needs Node.js 20 or later and the GitHub CLI ( gh ), signed in to your account. Install it with npm or Homebrew, or run it once with npx."
+   },
+   {
+    "heading": "Requirements",
+    "anchor": "requirements",
+    "text": "Requirements Requirement What you need Node.js Version 20 or later. Check with node --version . GitHub CLI ( gh ) Installed, and signed in with gh auth login . Check with gh auth status . See the gh install guide . A terminal lazyhub draws "
+   },
+   {
+    "heading": "npm",
+    "anchor": "npm",
+    "text": "npm install -g lazyhub npm is the main channel. The package is lazyhub on npm ."
+   },
+   {
+    "heading": "Homebrew",
+    "anchor": "homebrew",
+    "text": "brew install saketh-kowtha/tap/lazyhub Use the full name, with the tap. The tap is saketh-kowtha/homebrew-tap . Do not confuse this project with the unrelated Go project ryo-ma/lazyhub ."
+   },
+   {
+    "heading": "Try it with npx",
+    "anchor": "npx",
+    "text": "npx lazyhub npx runs lazyhub once without a global install. Use it to try lazyhub. For daily use, install it."
+   },
+   {
+    "heading": "Verify the install",
+    "anchor": "verify",
+    "text": "lazyhub --version gh auth status lazyhub doctor Verify commands Command What it does lazyhub --version Prints the version number and exits. -v works too. gh auth status Shows the account gh is signed in to. This is a gh command, not a lazyh"
+   },
+   {
+    "heading": "Upgrade",
+    "anchor": "upgrade",
+    "text": "# npm npm install -g lazyhub@latest # Homebrew brew upgrade saketh-kowtha/tap/lazyhub lazyhub --version Read the release notes or the changelog before you upgrade. Keys, views and config can change between releases."
+   },
+   {
+    "heading": "Uninstall",
+    "anchor": "uninstall",
+    "text": "# npm npm uninstall -g lazyhub # Homebrew brew uninstall lazyhub Uninstalling does not remove your settings. Your config is in ~/.config/lazyhub/ . Delete that folder to remove it. lazyhub also writes diagnostic files and recorded timings t"
+   },
+   {
+    "heading": "GitHub Enterprise Server",
+    "anchor": "ghes",
+    "text": "lazyhub uses gh , so it works with any host that gh is signed in to. Sign in to your server first. gh auth login --hostname github.example.com # In a clone whose remote is on github.example.com cd ~/work/some-clone lazyhub # Outside a clone"
+   },
+   {
+    "heading": "Neovim and other editors",
+    "anchor": "editors",
+    "text": "The Neovim plugin ships in the same repository. It needs Neovim 0.10 or newer and the lazyhub command on your PATH . Install steps, commands and the Vim shim are on the Editors page."
+   },
+   {
+    "heading": "Next steps",
+    "anchor": "next",
+    "text": "Read the quickstart for the first run, sign-in and your first review. The CLI reference lists every command and flag. Previous Docs home Next Quickstart"
    }
   ]
  },
@@ -424,7 +544,42 @@
    {
     "heading": "Quickstart",
     "anchor": "",
-    "text": "Quickstart First run, signing in with gh, launching inside or outside a repository, and how to reference a PR or issue. This page is being written. Previous Install Next Views"
+    "text": "Quickstart This page covers the first run, sign-in, how to start lazyhub in and out of a repository, how to open one pull request or issue, and five keys to try first. Install lazyhub first, see Install ."
+   },
+   {
+    "heading": "First run",
+    "anchor": "first-run",
+    "text": "Go to a clone of a GitHub repository and run lazyhub . If there is no config file yet, a short picker opens. The repository of the current directory is listed first and selected. Press Enter to open it. You can also search your repositories"
+   },
+   {
+    "heading": "Sign in with gh",
+    "anchor": "sign-in",
+    "text": "lazyhub has no login of its own. It uses the account that gh is signed in to. gh auth login gh auth status If there is no session, an interactive launch asks before it runs gh auth login for you. Only y or yes accepts. Anything else prints "
+   },
+   {
+    "heading": "Start in or out of a repository",
+    "anchor": "launching",
+    "text": "Ways to start lazyhub Command What it does lazyhub Opens the repository of the current directory, from its git remote. Outside a repository, it uses the repository saved by first-run setup. If there is none, it shows the picker. lazyhub --r"
+   },
+   {
+    "heading": "Open one pull request or issue",
+    "anchor": "open-item",
+    "text": "lazyhub owner/repo#123 lazyhub '#123' lazyhub 123 lazyhub https://github.com/owner/repo/pull/123 The forms '#123' and 123 mean an item in the repository of the current directory. A full URL works too, including URLs on your configured GitHu"
+   },
+   {
+    "heading": "Choose the start view",
+    "anchor": "start-view",
+    "text": "By default, lazyhub starts on Focus. To start on the review queue instead, set default_pane under [app] in ~/.config/lazyhub/lazyhub.toml : [app] default_pane = \"queue\" With \"queue\" , a plain lazyhub opens the review queue. Pressing q or Es"
+   },
+   {
+    "heading": "Five things to try in the first five minutes",
+    "anchor": "first-five-minutes",
+    "text": "Five keys to try first Key Where What it does g then q Anywhere Opens the review queue. Each row says why that PR needs you. Start with Start here . Enter On a queue row Opens the review evidence for that PR: facts, their sources, how fresh"
+   },
+   {
+    "heading": "Where next",
+    "anchor": "next",
+    "text": "Views : what each screen shows and how to open it. Review journey : from the queue to a comment or a review. Keybindings : every key, by view. CLI reference : every command and flag, including the read-only commands for scripts. Previous In"
    }
   ]
  },
@@ -435,7 +590,52 @@
    {
     "heading": "Review journey",
     "anchor": "",
-    "text": "Review journey The review journey from the queue to the diff, step by step. This page is being written. Previous Views Next Keybindings"
+    "text": "Review journey The review journey takes you from the queue of PRs that need you to a comment or a review on GitHub. Each step shows facts and their sources. lazyhub does not tell you whether a change is safe. You decide. The steps are: queu"
+   },
+   {
+    "heading": "1. Find the PR in the review queue",
+    "anchor": "queue",
+    "text": "Press g then q . The queue lists open PRs that request your review or that you opened. It starts on Start here . That view ranks the PRs into needs you, waiting on others and stale. Each row says why it is there. Use ] and [ to change the g"
+   },
+   {
+    "heading": "2. Read the evidence",
+    "anchor": "evidence",
+    "text": "The evidence view shows facts about the PR, under GitHub's own section names. For each fact you see: the source the fact came from, when it was read, and how fresh that reading is, a plain sentence on what the fact means, and what it does n"
+   },
+   {
+    "heading": "3. Check why CI is red",
+    "anchor": "why-red",
+    "text": "If a check failed, press f to see why. The view shows the failing check, a log excerpt, and the PR lines that likely caused it. Press f inside a log to switch between the excerpt and the full log."
+   },
+   {
+    "heading": "4. Check the claims in the description",
+    "anchor": "claims",
+    "text": "Press V to check the claims in the PR description. Examples are \"fixes #N\", \"adds tests\" and \"no breaking changes\". Each claim is marked: Claim statuses Status Meaning verified The diff supports the claim. The view cites the files and lines"
+   },
+   {
+    "heading": "5. Read the diff",
+    "anchor": "diff",
+    "text": "Press d to open the diff. From the evidence view, the diff opens read-only with the evidence beside it. Move between files with ] and [ , and between comment threads with } and { . Press w to switch between split and unified views. For a gu"
+   },
+   {
+    "heading": "6. Comment or review on GitHub",
+    "anchor": "comment-review",
+    "text": "Open the full PR with Enter from the evidence view. This is where write actions live. Press c to comment. Press a to approve, x to request changes, or m to merge. Every write you start asks for confirmation first. Nothing is posted or merge"
+   },
+   {
+    "heading": "What lazyhub never does",
+    "anchor": "never",
+    "text": "It never approves or merges for you. Approve, request changes and merge run only when you press the key and confirm. It never says a change is safe. It shows facts, their sources and what is unknown. A green check or a verified claim is a f"
+   },
+   {
+    "heading": "Freshness and unknown",
+    "anchor": "freshness",
+    "text": "Every fact in the evidence view has a read time and a source. Some facts can become old before you act on them. The evidence view warns you in these cases: the reading is stale, the head commit of the PR has moved since lazyhub read it, the"
+   },
+   {
+    "heading": "Where next",
+    "anchor": "next",
+    "text": "Views : what each screen shows and how to open it. Keybindings : every key, by view. CLI reference : the same review data as JSON for scripts, with lazyhub queue --json and the other review commands. AI and MCP : the read-only tools for cod"
    }
   ]
  },
@@ -533,7 +733,97 @@
    {
     "heading": "Views",
     "anchor": "",
-    "text": "Views Every view in lazyhub, from Focus and the PR list to evidence, story and collisions. This page is being written. Previous Quickstart Next Review journey"
+    "text": "Views lazyhub has one screen per kind of work. Each section below says what a view shows, how to open it, and the keys you will use most. The full key list for each view is on the Keybindings page. Press ? in any view for the keys that appl"
+   },
+   {
+    "heading": "Focus",
+    "anchor": "focus",
+    "text": "The start view. It shows PRs waiting for your review, your open PRs and issues assigned to you. Focus can also hold custom tabs that you declare in your config. Open: g then h . lazyhub starts here unless default_pane is set to \"queue\" . Us"
+   },
+   {
+    "heading": "PR list",
+    "anchor": "pr-list",
+    "text": "Lists pull requests in the current repository. The scope (mine, reviewing or all) and the state filter (open, closed or merged) are remembered. Lists page through what GitHub returns. When GitHub's search cap applies, the header says so, fo"
+   },
+   {
+    "heading": "PR detail",
+    "anchor": "pr-detail",
+    "text": "One PR, in full: the conversation, commits, checks and files changed. Write actions live here, such as approve, request changes, comment and merge. Writes you start from here ask for confirmation first. Open: Enter on a row in the PR list. "
+   },
+   {
+    "heading": "Diff",
+    "anchor": "diff",
+    "text": "The changed files of a PR. Files load one at a time, so large diffs stay usable. You can switch between unified and split views, and show a file tree. Comment threads show inline. The diff opens read-only from the evidence view too, with th"
+   },
+   {
+    "heading": "Comments",
+    "anchor": "comments",
+    "text": "The review comment threads of a PR. Replies, edits and resolve are writes. They ask for confirmation first. Open: v in a PR. Useful keys: c replies, e edits, z resolves, f filters, J jumps to the line in the diff. See Comment keys ."
+   },
+   {
+    "heading": "Issues",
+    "anchor": "issues",
+    "text": "Issues in the current repository, with filters for open and closed, and a sort order. Opening an issue shows its body and comments. Issue comments render as plain text. Open: g then i . Useful keys: n creates an issue, O and C switch open a"
+   },
+   {
+    "heading": "Branches",
+    "anchor": "branches",
+    "text": "The branches of the current repository. Open: g then b . Useful keys: Enter checks the branch out, n creates one, p pushes, Ctrl+X deletes. See Branch keys ."
+   },
+   {
+    "heading": "Actions: runs and logs",
+    "anchor": "actions",
+    "text": "Workflow runs for the repository. Open a run to see its logs. A failed check log can be read in full, or as an excerpt. Open: g then a for the runs. In a run, Enter or l opens the logs. Useful keys: Ctrl+R re-runs, X cancels, F clears the b"
+   },
+   {
+    "heading": "Notifications",
+    "anchor": "notifications",
+    "text": "Your GitHub notifications. Open: g then n . Useful keys: Enter opens the item, u marks it read, U marks all as read. See Notification keys ."
+   },
+   {
+    "heading": "Review queue",
+    "anchor": "review-queue",
+    "text": "Open PRs that request your review or that you opened. Each row shows the reason it is there. The queue starts on Start here , which groups PRs into needs you, waiting on others and stale. The strip under the list says why the selected PR is"
+   },
+   {
+    "heading": "Evidence",
+    "anchor": "evidence",
+    "text": "Read-only facts about one PR, under GitHub's section names: Conversation, Commits, Checks and Files changed. Each fact has its source, how fresh it is, and a plain sentence on what it means and what it does not mean. The header names the he"
+   },
+   {
+    "heading": "Why CI is red",
+    "anchor": "why-red",
+    "text": "For a failing PR, the failing check, a log excerpt, and the PR's changed lines that likely caused the failure. It is read-only. It shows the facts it has, and it marks what it cannot read. Open: f in a PR, or f in the queue. Useful keys: f "
+   },
+   {
+    "heading": "Claims",
+    "anchor": "claims",
+    "text": "The claims in a PR description, such as \"fixes #N\", \"adds tests\" or \"no breaking changes\". Each claim is marked verified, contradicted or unverifiable. A verified claim cites the files and lines that back it. The check is a fixed set of rul"
+   },
+   {
+    "heading": "Story",
+    "anchor": "story",
+    "text": "The diff as a guided walkthrough, one step at a time. Open: s in a PR, or S on a queue row. Useful keys: n next step, p previous step, Enter opens the diff at the file, Space expands a noise step. See Story keys ."
+   },
+   {
+    "heading": "Collisions",
+    "anchor": "collisions",
+    "text": "Other open PRs that touch the same files as this one, with a suggested merge order. Add your own generated files with [features.prs].generated_files . Open: K in a PR, or K on a queue row. Useful keys: see Collision keys ."
+   },
+   {
+    "heading": "Command palette",
+    "anchor": "command-palette",
+    "text": "A list of commands. Open it when you do not remember a key. Open: : , or Space then Space . Useful commands: Switch repository changes the repository without a restart. See Palette keys ."
+   },
+   {
+    "heading": "Multi-mark",
+    "anchor": "multi-mark",
+    "text": "Mark several rows in a list, then act on all of them. Marks work in the PR list and the issue list. Mark: v on a row marks it. Act: y copies the URL of every marked row. See List keys ."
+   },
+   {
+    "heading": "Where next",
+    "anchor": "next",
+    "text": "The review journey shows how these views fit together, from the queue to a comment or a review. The CLI reference covers the same review data for scripts. Previous Quickstart Next Review journey"
    }
   ]
  },
