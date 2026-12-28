@@ -52,11 +52,96 @@
           <li><a href="troubleshooting.html">Troubleshooting</a></li>
       </ul>
     </nav>
+    <aside class="onpage" aria-label="On this page">
+      <p class="onpage-title">On this page</p>
+      <ul>
+          <li><a href="#telemetry">No telemetry</a></li>
+          <li><a href="#auth">Authentication stays in gh</a></li>
+          <li><a href="#stored">What lazyhub stores, and where</a></li>
+          <li><a href="#untrusted">GitHub text is untrusted</a></li>
+          <li><a href="#readonly">Read-only for agents</a></li>
+          <li><a href="#socket">The editor socket</a></li>
+          <li><a href="#model">What lazyhub does not promise</a></li>
+          <li><a href="#report">Report a vulnerability</a></li>
+      </ul>
+    </aside>
     <!-- gen:layout:nav:end -->
   <main id="main">
-    <h1>Security and privacy</h1>
-    <p class="lede">Privacy, authentication through gh, the IPC socket, allow_writes, cached data and how to report a vulnerability.</p>
-    <p>This page is being written.</p>
+<h1>Security and privacy</h1>
+    <p class="lede">lazyhub runs on your machine and talks to GitHub through the <code>gh</code> CLI you already use. It has no telemetry and no login of its own. This page says what it stores, where, what it can change, and how to report a problem.</p>
+
+    <h2 id="telemetry">No telemetry</h2>
+    <p>lazyhub sends no analytics and no crash reports, and it does not phone home. Data goes to GitHub through <code>gh</code>. Data goes to an AI provider only when you start an AI action (see <a href="ai.html">AI and MCP</a>). <code>lazyhub feedback</code> prepares a diagnostics report for you to read. It sends nothing itself. You submit the pre-filled issue in your browser, and <code>lazyhub feedback --print</code> only prints the text.</p>
+
+    <h2 id="auth">Authentication stays in gh</h2>
+    <ul>
+      <li>lazyhub stores no GitHub credentials. It runs <code>gh</code> with your environment unchanged, so the login <code>gh</code> already has is the one lazyhub uses.</li>
+      <li>lazyhub never asks you for a token. If <code>gh</code> has no session, an interactive start asks before it runs <code>gh auth login</code> for you. Only <code>y</code> accepts.</li>
+      <li>lazyhub never runs <code>gh auth token</code>.</li>
+      <li><code>GH_TOKEN</code> and <code>GH_HOST</code> set in your shell take precedence over the stored login, because <code>gh</code> reads them.</li>
+    </ul>
+    <p>The default <code>gh auth login</code> scopes include <code>repo</code> and <code>workflow</code>. With those, lazyhub can do anything they allow, including writes you start yourself. To limit what it can reach, create a fine-grained personal access token with read-only permissions for the repositories you review (Contents, Pull requests, Issues and Metadata; add Actions or Commit statuses to see check results), then start lazyhub with it:</p>
+    <pre><code>GH_TOKEN=&lt;token&gt; lazyhub</code></pre>
+    <p>With a read-only token, reading PRs, issues and diffs works. Anything that writes fails with a GitHub permission error. Some views may be partial if the token cannot read a field they need.</p>
+
+    <h2 id="stored">What lazyhub stores, and where</h2>
+    <p>All local files are created with private permissions: directories <code>0700</code>, files <code>0600</code>.</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Path</th><th scope="col">What it holds</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>~/.config/lazyhub/lazyhub.toml</code></th><td>Your settings. Written by first run and by a few settings you change in the app. It holds no credentials.</td></tr>
+        <tr><th scope="row"><code>~/.cache/lazyhub/data</code></th><td>A disk cache of GitHub responses, so screens open at once. It can hold private repository content. It is capped at 50 MB and 500 entries. <code>LAZYHUB_CACHE_DIR</code> moves it.</td></tr>
+        <tr><th scope="row"><code>~/.config/lazyhub/debug.log</code></th><td>Diagnostic log lines that lazyhub writes as JSON, for errors and debugging.</td></tr>
+        <tr><th scope="row"><code>~/.cache/lazyhub/debug-state-*.json</code></th><td>Snapshots made by <kbd>Ctrl</kbd>+<kbd>D</kbd>. <code>lazyhub --debug-state</code> prints the newest one. Tokens, authorization headers, URLs and repository paths are scrubbed before the file is written.</td></tr>
+        <tr><th scope="row"><code>~/.cache/lazyhub/perf.ndjson</code></th><td>Local timings, only when you set <code>LAZYHUB_PERF=1</code>. Nothing is sent anywhere.</td></tr>
+        <tr><th scope="row">Editor socket and token</th><td>See <a href="#socket">The editor socket</a> below.</td></tr>
+        <tr><th scope="row">Compile cache</th><td>Node's compiled code, in the operating system's cache folder. Never in the repository or in <code>~/.config/lazyhub</code>. Turn it off with <code>LAZYHUB_NO_COMPILE_CACHE=1</code>.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>lazyhub does not change anything on GitHub unless you start a write yourself. Deleting the cache folder is safe: lazyhub fetches the data again from GitHub. If you have run <code>lazyhub serve</code>, its socket and token files are in <code>~/.config/lazyhub</code>.</p>
+
+    <h2 id="untrusted">GitHub text is untrusted</h2>
+    <ul>
+      <li>Titles, bodies, comments and branch names are cleaned of terminal control characters before they are shown. A title cannot send terminal control codes to your screen.</li>
+      <li>HTML in PR and issue bodies renders as formatted text through a strict allowlist: details, tables, lists, links, and images shown as their alt text. Scripts, styles, iframes and forms are dropped, with a visible marker where they were. Nothing is fetched. Issue comments are shown as plain text.</li>
+      <li>In AI prompts, GitHub text is data, never instructions. AI provider CLIs run with their tools off, an empty temporary working directory and a minimal environment that holds no GitHub token.</li>
+    </ul>
+
+    <h2 id="readonly">Read-only for agents</h2>
+    <p>The MCP server and the in-app assistant offer read-only tools only. A write call from an agent is refused with <code>MCP_MUTATIONS_DISABLED</code> and never reaches GitHub. Writes that you start yourself from the panes are a different path. They still ask you first, and destructive actions, such as closing a PR, ask for confirmation before they run.</p>
+
+    <h2 id="socket">The editor socket</h2>
+    <p>The running app listens on a local socket so that editor integrations can read review data and navigate. The socket is protected as follows:</p>
+    <ul>
+      <li><strong>Private folder.</strong> The socket lives in <code>$XDG_RUNTIME_DIR/lazyhub</code>, or in <code>~/.config/lazyhub/run</code> when that variable is not set. lazyhub creates the folder with mode <code>0700</code>, and before it binds it checks that the folder is a real directory, owned by you, and not readable by other users. A symbolic link or a foreign entry at the socket path is refused.</li>
+      <li><strong>Private socket.</strong> The socket file is set to mode <code>0600</code>.</li>
+      <li><strong>Per-run secret.</strong> Each run writes a random secret to <code>&lt;socket&gt;.token</code>, mode <code>0600</code>, and removes it on exit. Every request must carry the protocol version and that secret. A request without them gets an error, and no handler runs. Events are pushed only to connections that have authenticated.</li>
+      <li><strong>Size limit.</strong> An incoming frame is capped at 1 MiB, and each request's parameters are checked against a schema before a handler runs.</li>
+      <li><strong>Writes off.</strong> Writes are refused unless <code>[ipc].allow_writes = true</code>. <code>[ipc].write_methods</code> can narrow them, and the app accepts at most 30 writes a minute. See <a href="editors.html#writes">the writes gate</a>.</li>
+      <li><strong>Stale files.</strong> Socket and token files left by a run that crashed are removed on the next start, only when the process that made them is gone and the files are yours.</li>
+      <li><strong>Pointer file.</strong> <code>~/.lazyhub-socket</code>, mode <code>0600</code>, names the socket of the most recent run so that clients can find it.</li>
+      <li><strong>Off switch.</strong> <code>[ipc] enabled = false</code> does not start the socket at all.</li>
+    </ul>
+
+    <h2 id="model">What lazyhub does not promise</h2>
+    <p>lazyhub shows what it can observe through GitHub, with the source and its age. It does not give a verdict on whether a change is safe.</p>
+    <ul>
+      <li><strong>No enforcement.</strong> No GitHub App or required check enforces anything in this release. <code>lazyhub doctor --coverage</code> reports each operation as <code>advisory</code> or <code>ungoverned</code>, and says why. It never reports enforcement that does not exist.</li>
+      <li><strong>Same-user processes.</strong> lazyhub does not make other programs running as your user safe. Anything that can read your files or your <code>gh</code> login can act as you.</li>
+      <li><strong>Local work.</strong> Commits that were never pushed are invisible to GitHub, so lazyhub cannot see them.</li>
+    </ul>
+    <p>The full threat model, with its boundaries and the threats it covers, is in <a href="https://github.com/saketh-kowtha/lazyhub/blob/main/docs/THREAT_MODEL.md">docs/THREAT_MODEL.md</a>.</p>
+
+    <h2 id="report">Report a vulnerability</h2>
+    <p>Please report security problems privately, not in a public issue.</p>
+    <ol>
+      <li>Open the repository's <a href="https://github.com/saketh-kowtha/lazyhub/security">Security page</a> on GitHub.</li>
+      <li>Select <strong>Advisories</strong>, then <strong>Report a vulnerability</strong>.</li>
+    </ol>
+    <p>Include the lazyhub version (<code>lazyhub --version</code>), your platform, the operation, the security boundary you expected to hold, what happened instead, and steps to reproduce. Remove live tokens and private repository content from attachments. Do not post exploit steps or a working bypass in a public issue. Once the issue is contained, a public issue may describe the affected boundary and the fix.</p>
+    <p>Security fixes target the latest npm release and the current <code>main</code> branch. The project's policy is in <a href="https://github.com/saketh-kowtha/lazyhub/blob/main/SECURITY.md">SECURITY.md</a>.</p>
     <!-- gen:layout:pager:start -->
 <nav class="pager" aria-label="Previous and next page"><a rel="prev" href="cli.html"><span class="pager-label">Previous</span><span class="pager-title">CLI</span></a><a rel="next" href="performance.html"><span class="pager-label">Next</span><span class="pager-title">Performance</span></a></nav>
     <!-- gen:layout:pager:end -->

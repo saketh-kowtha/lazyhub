@@ -52,11 +52,133 @@
           <li><a href="troubleshooting.html">Troubleshooting</a></li>
       </ul>
     </nav>
+    <aside class="onpage" aria-label="On this page">
+      <p class="onpage-title">On this page</p>
+      <ul>
+          <li><a href="#measured">What is measured</a></li>
+          <li><a href="#budgets">Budgets</a></li>
+          <li><a href="#vitals">Keys and frames</a></li>
+          <li><a href="#calls">GitHub calls per journey</a></li>
+          <li><a href="#memory">Memory</a></li>
+          <li><a href="#long-lines">Very long lines</a></li>
+          <li><a href="#knobs">Environment settings</a></li>
+          <li><a href="#huge">Tips for large repositories</a></li>
+          <li><a href="#contributors">Check the numbers yourself</a></li>
+      </ul>
+    </aside>
     <!-- gen:layout:nav:end -->
   <main id="main">
-    <h1>Performance</h1>
-    <p class="lede">What lazyhub measures, the budgets, the memory cap and the environment variables that tune it.</p>
-    <p>This page is being written.</p>
+<h1>Performance</h1>
+    <p class="lede">lazyhub is meant to respond at once, even on repositories with thousands of PRs, long comment threads and very large diffs. The numbers on this page come from tests in the repository, and the budgets fail the CI job when a change makes them worse.</p>
+
+    <h2 id="measured">What is measured</h2>
+    <p>The tests drive the built terminal app in an 80 by 24 pseudo-terminal, against a fake <code>gh</code> that answers after a fixed 300 ms per call. The fixture has 5,000 open PRs, 2,000 open issues, a PR conversation of 400 comments and 150 review threads, and a diff of 3,000 files with 100,000 changed lines. Fixture numbers show what lazyhub does on its own. They are not a promise about your network, and the time a real <code>gh</code> call takes is added on top.</p>
+    <p>Four kinds of thing are gated:</p>
+    <ul>
+      <li><strong>Time to content</strong> for lists, diffs and conversations.</li>
+      <li><strong>Time from a key press to the next frame</strong>, which is what you feel while you move around.</li>
+      <li><strong>Peak memory</strong> over a whole run.</li>
+      <li><strong>How many <code>gh</code> processes each journey starts</strong>, counted exactly.</li>
+    </ul>
+
+    <h2 id="budgets">Budgets</h2>
+    <p>Baselines were recorded on macOS with Node 22, as the median of several runs. Each budget leaves room for a loaded machine, so a run that fails is a real regression, such as an extra round trip, a lost page, or a whole-diff download.</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Metric</th><th scope="col">Budget</th><th scope="col">Baseline</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Cold PR list or issue list, key to first rows</th><td>1,200 ms (one round trip plus 900 ms)</td><td>about 410 ms</td></tr>
+        <tr><th scope="row">Key to first frame (skeleton)</th><td>400 ms</td><td>about 1 ms</td></tr>
+        <tr><th scope="row">Each further list page</th><td>1,800 ms</td><td>about 490 ms</td></tr>
+        <tr><th scope="row"><kbd>d</kbd> on a PR to the first diff file</th><td>1,800 ms</td><td>about 0 ms with a prefetch, about 380 ms cold</td></tr>
+        <tr><th scope="row">PR conversation, first comments</th><td>1,200 ms</td><td>about 415 ms</td></tr>
+        <tr><th scope="row">Peak memory across the whole run</th><td>186 MB</td><td>157 to 161 MB</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>Some checks are exact, with no tolerance. A PR list is read as ten pages of 100, each fetched once and in order. Its footer ends with a notice when GitHub's search cap applies, for example <code>1000 of 5000</code>. A diff does not fetch the whole patch at once; each file loads on its own. Every comment page and thread page of a conversation is requested, and none is requested twice.</p>
+
+    <h2 id="vitals">Keys and frames</h2>
+    <p>The vitals run measures what you see while you use the app. Each row below is gated unless noted.</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Measure</th><th scope="col">Target</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">From <kbd>g</kbd> <kbd>p</kbd> to the first PR rows, cold cache</th><td>1,200 ms or less</td></tr>
+        <tr><th scope="row">The same, when the list was visited before in this session</th><td>100 ms or less</td></tr>
+        <tr><th scope="row">Key to next frame while moving the cursor, 95th percentile</th><td>100 ms or less</td></tr>
+        <tr><th scope="row">Key to the opened view</th><td>200 ms or less</td></tr>
+        <tr><th scope="row">Screen flashes or full clears while you move around, reopen views or use the palette</th><td>0</td></tr>
+        <tr><th scope="row">Timer wakeups while the app sits idle for a minute</th><td>0, plus up to six shared clock ticks</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>Two measures are reported but not gated yet: the bytes written to the terminal per frame, and CPU use while idle. They are shown in the run output so that a change is visible before a budget is set for it.</p>
+
+    <h2 id="calls">GitHub calls per journey</h2>
+    <p>Every <code>gh</code> call costs a network round trip, so the number of calls is gated. These counts are exact and asserted by the tests:</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Journey</th><th scope="col">Calls</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Startup on Focus</th><td>4</td></tr>
+        <tr><th scope="row">Open an issue</th><td>1</td></tr>
+        <tr><th scope="row">Issues list, notifications, Actions runs, review queue</th><td>1 each</td></tr>
+        <tr><th scope="row">Open the log of a failed run</th><td>2</td></tr>
+        <tr><th scope="row">Branches</th><td>2</td></tr>
+        <tr><th scope="row">Reopen Focus or the review queue</th><td>0, served from the cache</td></tr>
+        <tr><th scope="row">A PR search</th><td>1</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h2 id="memory">Memory</h2>
+    <p>The target is a machine with 4 GB of RAM and 2 cores. The peak memory gate is 186 MB for the whole run on the fixture above.</p>
+    <p>To keep memory bounded, lazyhub limits the memory V8 (the JavaScript engine) may use for its heap. On Node 22.15 or newer on POSIX systems such as macOS and Linux, the program restarts itself once at launch with a 256 MB heap limit. That costs about 40 ms at startup, before the first screen. The restart is skipped for one-shot commands such as <code>lazyhub status</code>, on Windows, on older Node, and when you pass <code>--max-old-space-size</code> yourself.</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Setting</th><th scope="col">Effect</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>LAZYHUB_HEAP_CAP=&lt;MB&gt;</code></th><td>Sets the limit to a whole number from 128 to 4096. Other values fall back to 256.</td></tr>
+        <tr><th scope="row"><code>LAZYHUB_HEAP_CAP=0</code> or <code>off</code></th><td>Turns the limit off. V8 then sizes its heap from the machine's memory.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>lazyhub degrades instead of hiding data. Near the limit it does two things, and it never drops rows that are already on screen:</p>
+    <ul>
+      <li>At 70 % of the limit, it empties its caches, the syntax-highlighting cache among them. Colours are computed again as you scroll.</li>
+      <li>At 85 %, list paging stops, and the footer says <code>Stopped at N of M (memory limit)</code>. Refine the filter, or open the list in the browser.</li>
+    </ul>
+
+    <h2 id="long-lines">Very long lines</h2>
+    <p>Syntax colour is expensive on very long lines, such as minified bundles or data blobs. A diff line longer than 4,096 characters is shown without colour. Nothing is cut out of the diff: the line is shown the same way as any other, clipped to your terminal width.</p>
+
+    <h2 id="knobs">Environment settings</h2>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Variable</th><th scope="col">Effect</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>LAZYHUB_GH_CONCURRENCY</code></th><td>A positive whole number that caps how many <code>gh</code> processes run at once. The default is your CPU count, kept between 2 and 8. Extra calls wait their turn in order. Interactive <code>gh auth login</code> is never queued.</td></tr>
+        <tr><th scope="row"><code>LAZYHUB_SYNC_OUTPUT</code></th><td>Synchronized output (terminal mode 2026) draws each frame in one step, so the screen does not tear. Lazyhub turns it on automatically in kitty, WezTerm, Ghostty, foot, Alacritty, iTerm2 and Contour, and leaves it off elsewhere, including inside tmux and screen. <code>1</code> turns it on in any other terminal, and <code>0</code> turns it off.</td></tr>
+        <tr><th scope="row"><code>LAZYHUB_NO_COMPILE_CACHE</code></th><td><code>1</code> turns off Node's on-disk compile cache, which speeds up later starts on Node 22.1 or newer.</td></tr>
+        <tr><th scope="row"><code>LAZYHUB_PERF=1</code></th><td>Records timings for each operation to a local file, <code>~/.cache/lazyhub/perf.ndjson</code> unless <code>LAZYHUB_PERF_PATH</code> names another path. Print a summary with <code>lazyhub perf report</code>. Nothing is sent anywhere.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>The first three are process settings, not keys in <code>lazyhub.toml</code>.</p>
+
+    <h2 id="huge">Tips for large repositories</h2>
+    <ul>
+      <li><strong>Launch inside the clone.</strong> Running <code>lazyhub</code> in a repository, or with <code>--repo owner/name</code>, makes the review queue start on that repository, so you do not page through everything you can see.</li>
+      <li><strong>Start from the review queue.</strong> Set <code>default_pane = "queue"</code> under <code>[app]</code>, or press <kbd>g</kbd> <kbd>q</kbd>. It ranks the PRs that need you first, so you do not need to read the full list.</li>
+      <li><strong>Keep the default scope.</strong> <code>[features.prs] default_scope = "mine"</code> (the default) shows your own PRs first. Use <kbd>s</kbd> to widen the scope when you need to.</li>
+      <li><strong>Expect GitHub's cap.</strong> GitHub search returns at most 1,000 results for a query. When a list is capped, the footer says so, for example <code>1000 of 5000</code>, rather than hiding the rest.</li>
+      <li><strong>Move around a big diff by file.</strong> Use <kbd>t</kbd> to jump to a file and <kbd>T</kbd> to show the file tree. Files load one at a time.</li>
+      <li><strong>Limit parallel calls on a slow machine.</strong> Set <code>LAZYHUB_GH_CONCURRENCY=2</code> to run fewer <code>gh</code> processes at once.</li>
+    </ul>
+
+    <h2 id="contributors">Check the numbers yourself</h2>
+    <p>In a clone, <code>npm run build &amp;&amp; npm run test:perf</code> runs the budget tests, and <code>npm run vitals</code> prints the key-to-frame measures. The method and the history of each number are in <a href="https://github.com/saketh-kowtha/lazyhub/blob/main/docs/PERF_BUDGETS.md">docs/PERF_BUDGETS.md</a>.</p>
     <!-- gen:layout:pager:start -->
 <nav class="pager" aria-label="Previous and next page"><a rel="prev" href="security.html"><span class="pager-label">Previous</span><span class="pager-title">Security and privacy</span></a><a rel="next" href="troubleshooting.html"><span class="pager-label">Next</span><span class="pager-title">Troubleshooting</span></a></nav>
     <!-- gen:layout:pager:end -->
