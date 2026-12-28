@@ -184,6 +184,25 @@ describe('review queue in the app (#177)', () => {
     expect(executor.fetchReviewQueueEvidence).toHaveBeenCalledTimes(1)
   })
 
+  it('digits jump from the queue to that pane, as from the other lists (#767)', async () => {
+    const view = await openQueue()
+    await press([key('2')])
+    await waitForExpectation(() => expect(view.lastFrame()).not.toContain('Review queue'))
+    expect(view.lastFrame()).toContain('Pull Requests')
+    // 1 is the pane the app started on: it still leaves the queue.
+    await press([key('1'), key('g'), key('q')])
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Review queue'))
+    await press([key('1')])
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Review requested'))
+    expect(view.lastFrame()).not.toContain('Review queue')
+  })
+
+  it('a digit typed in the queue find box is text, not a pane jump (#767)', async () => {
+    const view = await openQueue()
+    await press([key('/'), key('2')])
+    expect(view.lastFrame()).toContain('Review queue')
+  })
+
   it('Enter opens the evidence view of that PR, Esc returns to the same group and row', async () => {
     const view = await openQueue()
     await press([key('j'), key(']'), key(']'), ENTER]) // Start here, then Review, then CI failing
@@ -390,6 +409,7 @@ describe('review queue in the app (#177)', () => {
     await waitForExpectation(() => expect(view.lastFrame()).toContain('Keyboard Reference'))
     const help = view.lastFrame()
     expect(help).toContain('Next status')
+    expect(help).toMatch(/1-9\s+jump to pane/) // #767
     expect(help).toContain('Open the selected')
     expect(help).toContain('Load the next page')
     // The row views (#177): story and collisions always, why-red only for a red row.

@@ -4,7 +4,7 @@ import { useInput } from './hooks/useSafeInput.js'
 import { useTheme } from './theme.js'
 import { useKeyScope } from './keyscope.js'
 import { effectiveHintKey, firstActionKey, hintLine, matchesAction } from './config/actions.js'
-import { APP_CONFIG as _config, GLOBAL_KEYS, LIST_GLOBAL_KEYS, LIST_VIEW_KEYS, PANE_ICONS, PANE_LABELS } from './app-keys.js'
+import { APP_CONFIG as _config, GLOBAL_KEYS, LIST_GLOBAL_KEYS, LIST_VIEW_KEYS, digitsJumpPanes, PANE_ICONS, PANE_LABELS } from './app-keys.js'
 import { contextHelpRows } from './ui/actions.js'
 
 // ─── Help overlay — shown on ? from any view ─────────────────────────────────
@@ -28,7 +28,7 @@ export function HelpOverlay({ pane, view, actionCtx, onClose, availableWidth, av
   const backKey = firstActionKey('app.back', 'q', _config.toml)
   const closeAll = `[${[...new Set([...closeKeys, backKey])].join('/')}] close`
   const isListView = view === 'list'
-  const contextKeys = [...(isListView ? LIST_VIEW_KEYS : []), ...contextHelpRows(pane, view, actionCtx, _config.toml)]
+  const contextKeys = [...(digitsJumpPanes(view) ? LIST_VIEW_KEYS : []), ...contextHelpRows(pane, view, actionCtx, _config.toml)]
   const contextLabel = isListView
     ? `${PANE_ICONS[pane] || '○'}  ${PANE_LABELS[pane] || pane} list`
     : `${view.charAt(0).toUpperCase()}${view.slice(1)} view`

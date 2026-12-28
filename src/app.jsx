@@ -44,7 +44,7 @@ import { startTimer, recordMeasure, isPerfEnabled } from './perf.js'
 import { useGhHealth } from './hooks/useGhHealth.js'
 
 
-import { APP_CONFIG as _config, PANES } from './app-keys.js'
+import { APP_CONFIG as _config, PANES, digitsJumpPanes } from './app-keys.js'
 import { renderAppView } from './app-views.jsx'
 
 const PANE_FOR_GO_ACTION = {
@@ -289,10 +289,10 @@ export function App({ repo, onSwitchRepo }) {
       return
     }
 
-    // 1-9: jump straight to the Nth active pane, from list views only (#450). Detail,
+    // 1-9: jump straight to the Nth active pane, from list views only (#450), the queue included (#767). Detail,
     // diff, comments and settings keep their own keys, and a digit after the <Space>
     // leader never jumps. Dialogs, inputs and overlays were filtered out above.
-    if (!showHelp && !leaderActive && view === 'list' && matchesAction('app.jump-pane', input, key, _config.toml)) {
+    if (!showHelp && !leaderActive && digitsJumpPanes(view) && matchesAction('app.jump-pane', input, key, _config.toml)) {
       const target = PANES[Number(input) - 1]
       if (target) goToPane(target)
       return
