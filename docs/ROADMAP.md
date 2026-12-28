@@ -13,6 +13,22 @@ Lazyhub helps maintainers understand changes, make informed decisions and stay a
 
 Keep review progress, GitHub review, local decision and Lazyhub authorization distinct (see `GLOSSARY.md`, “Review concepts”).
 
+## Product epics (locked 2026-12-28)
+
+Direction and reasoning: [`STRATEGY.md`](STRATEGY.md). Each epic is split into small sub-issues on GitHub, each with scope, files, a done-when check and dependencies. Pick the first open sub-issue whose dependencies are merged.
+
+| Order | Epic | First sub-issues |
+|---|---|---|
+| 1 | #769 Review mode: viewed files, neo-tree explorer, drafts and one submit | mockup PR #772, then #788–#793 (explorer), #794–#797 (viewed), #798–#805 (drafts) |
+| 1 | #773 lazyhub for agents: benchmark against `gh`, agent-friendly CLI, skill, discovery | #822–#824 (benchmark), then #825–#833 |
+| 2 | #786 Ask: evidence questions with cited sources (tools first) | #834–#838, then #839–#841 |
+| 2 | #770 Review context: CI on diff lines, ownership and risk, `gf` to Neovim, commits | #776, #816–#821 (#771 shipped C5) |
+| 3 | #842 Agent loop: fix requests to the agent, "addressed?", re-review the delta | #843–#845 |
+| 3 | #846 Approval inbox discovery (pillar 3, docs only) | #846 |
+| 4 | #780 Personalize: theme editor, shareable themes, gallery, layout presets, widgets | #781–#785 (#784 after #488) |
+
+Standalone: #778 comparison page, #779 flaky prefetch test cleanup.
+
 ## Current stages
 
 Each stage has separate entry and exit criteria. Progress in one does not prove another is complete.
