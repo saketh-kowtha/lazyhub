@@ -4,7 +4,7 @@
  */
 
 import { logSwallowed } from '../../../contain.js'
-import { getHljs } from '../../../highlight.js'
+import { getHljs, hasOverlongLine } from '../../../highlight.js'
 import { applyThemeStyle, expandTabs } from '../../../utils.js'
 
 // Shared util now (#463); kept exported here for existing importers.
@@ -132,7 +132,7 @@ const _SYNTAX_CACHE_MAX = 5000
  */
 export function syntaxHighlight(rawCode, lang, bgColor, t) {
   const code = expandTabs(rawCode)
-  if (!lang) {
+  if (!lang || hasOverlongLine(code)) { // overlong rows render plain (#625)
     return applyThemeStyle(code, t.syntax.default, bgColor)
   }
   const cacheKey = `${lang}:${bgColor}:${code}`
