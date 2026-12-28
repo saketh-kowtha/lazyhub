@@ -52,11 +52,369 @@
           <li><a href="troubleshooting.html">Troubleshooting</a></li>
       </ul>
     </nav>
+    <aside class="onpage" aria-label="On this page">
+      <p class="onpage-title">On this page</p>
+      <ul>
+          <li><a href="#requirements">Requirements</a></li>
+          <li><a href="#install">Install the Neovim plugin</a></li>
+          <li><a href="#commands">Commands</a></li>
+          <li><a href="#setup">Setup options</a></li>
+          <li><a href="#keymaps">Keymaps</a></li>
+          <li><a href="#health">Health</a></li>
+          <li><a href="#socket">The IPC socket</a></li>
+          <li><a href="#writes">The writes gate</a></li>
+          <li><a href="#vim">Vim 8.2 and Vim 9</a></li>
+          <li><a href="#vscode">VS Code extension</a></li>
+          <li><a href="#editor">Open files in your editor</a></li>
+          <li><a href="#see-also">See also</a></li>
+      </ul>
+    </aside>
     <!-- gen:layout:nav:end -->
   <main id="main">
-    <h1>Editors</h1>
-    <p class="lede">Neovim, Vim, VS Code and $EDITOR integration.</p>
-    <p>This page is being written.</p>
+<h1>Editors</h1>
+    <p class="lede">lazyhub has a Neovim plugin, a small shim for Vim 8.2 and Vim 9, and a VS Code extension. They open lazyhub from the editor, load review comments and run review actions from a buffer. You can also open files from lazyhub in your own editor.</p>
+
+    <h2 id="requirements">Requirements</h2>
+    <ul>
+      <li>Neovim 0.10 or newer. This is the minimum; older versions are not supported.</li>
+      <li>The <code>lazyhub</code> binary on your PATH: <code>npm install -g lazyhub</code>.</li>
+      <li>Optional: the <code>gh</code> CLI, signed in with <code>gh auth login</code>.</li>
+    </ul>
+    <p>After install, run <code>:checkhealth lazyhub</code>. See <a href="#health">Health</a> below.</p>
+
+    <h2 id="install">Install the Neovim plugin</h2>
+    <p>The plugin lives in the <code>integrations/nvim</code> folder of the repository. Each snippet puts that folder on the runtime path and calls <code>require('lazyhub').setup(opts)</code>. Snippets use <code>version = '*'</code> or a release tag. They do not track <code>main</code>.</p>
+    <p>The lazy.nvim spec uses <code>init</code> to append the folder to the runtime path at startup. That way <code>:checkhealth lazyhub</code> and <code>:help lazyhub</code> work before the plugin loads.</p>
+
+    <h3 id="lazy-nvim">lazy.nvim</h3>
+    <pre><code>{
+  'saketh-kowtha/lazyhub',
+  version = '*',
+  cmd = {
+    'LazyHub', 'LazyHubPR', 'LazyHubBlame', 'LazyHubDiag', 'LazyHubState',
+    'LazyHubReview', 'LazyHubReviewRefresh', 'LazyHubReviewDetach',
+    'LazyHubPRs', 'LazyHubQueue', 'LazyHubIssues', 'LazyHubChecks',
+    'LazyHubNotifs', 'LazyHubReviewers', 'LazyHubRuns', 'LazyHubQf',
+    'LazyHubDiff', 'LazyHubComment', 'LazyHubDraft', 'LazyHubDraftDiscard',
+    'LazyHubSubmit', 'LazyHubEvidence', 'LazyHubEvidenceClear',
+    'LazyHubStory', 'LazyHubCollisions',
+  },
+  opts = {},
+  -- init runs at startup, so :checkhealth lazyhub and :help lazyhub work before the plugin loads.
+  init = function(plugin)
+    vim.opt.rtp:append(plugin.dir .. '/integrations/nvim')
+  end,
+  config = function(_, opts)
+    require('lazyhub').setup(opts)
+  end,
+}</code></pre>
+    <p>Put the table in any file under <code>lua/plugins/</code>, or in the list you pass to <code>require('lazy').setup()</code>.</p>
+
+    <h3 id="lazyvim">LazyVim</h3>
+    <p>Create <code>lua/plugins/lazyhub.lua</code> in your config directory:</p>
+    <pre><code>return {
+  {
+    'saketh-kowtha/lazyhub',
+    version = '*',
+    cmd = {
+      'LazyHub', 'LazyHubPR', 'LazyHubBlame', 'LazyHubDiag', 'LazyHubState',
+      'LazyHubReview', 'LazyHubReviewRefresh', 'LazyHubReviewDetach',
+      'LazyHubPRs', 'LazyHubQueue', 'LazyHubIssues', 'LazyHubChecks',
+      'LazyHubNotifs', 'LazyHubReviewers', 'LazyHubRuns', 'LazyHubQf',
+      'LazyHubDiff', 'LazyHubComment', 'LazyHubDraft', 'LazyHubDraftDiscard',
+      'LazyHubSubmit', 'LazyHubEvidence', 'LazyHubEvidenceClear',
+      'LazyHubStory', 'LazyHubCollisions',
+    },
+    opts = {},
+    -- init runs at startup, so :checkhealth lazyhub and :help lazyhub work before the plugin loads.
+    init = function(plugin)
+      vim.opt.rtp:append(plugin.dir .. '/integrations/nvim')
+    end,
+    config = function(_, opts)
+      require('lazyhub').setup(opts)
+    end,
+  },
+}</code></pre>
+    <p>The repository also has a LazyExtras file, <code>integrations/nvim/lazyextras/lazyhub.lua</code>. It holds the same spec, plus example key maps.</p>
+
+    <h3 id="astronvim">AstroNvim</h3>
+    <p>AstroNvim uses lazy.nvim. Create <code>lua/plugins/lazyhub.lua</code> in your config directory with the same file as LazyVim above.</p>
+
+    <h3 id="nvchad">NvChad</h3>
+    <p>NvChad uses lazy.nvim. Add the same spec to the plugin list in <code>lua/plugins/init.lua</code>, or in a file under <code>lua/plugins/</code>:</p>
+    <pre><code>return {
+  {
+    'saketh-kowtha/lazyhub',
+    version = '*',
+    cmd = {
+      'LazyHub', 'LazyHubPR', 'LazyHubBlame', 'LazyHubDiag', 'LazyHubState',
+      'LazyHubReview', 'LazyHubReviewRefresh', 'LazyHubReviewDetach',
+      'LazyHubPRs', 'LazyHubQueue', 'LazyHubIssues', 'LazyHubChecks',
+      'LazyHubNotifs', 'LazyHubReviewers', 'LazyHubRuns', 'LazyHubQf',
+      'LazyHubDiff', 'LazyHubComment', 'LazyHubDraft', 'LazyHubDraftDiscard',
+      'LazyHubSubmit', 'LazyHubEvidence', 'LazyHubEvidenceClear',
+      'LazyHubStory', 'LazyHubCollisions',
+    },
+    opts = {},
+    -- init runs at startup, so :checkhealth lazyhub and :help lazyhub work before the plugin loads.
+    init = function(plugin)
+      vim.opt.rtp:append(plugin.dir .. '/integrations/nvim')
+    end,
+    config = function(_, opts)
+      require('lazyhub').setup(opts)
+    end,
+  },
+}</code></pre>
+
+    <h3 id="kickstart">kickstart.nvim</h3>
+    <p>kickstart.nvim uses lazy.nvim. Add the spec to the table passed to <code>require('lazy').setup({ ... })</code> in <code>init.lua</code>:</p>
+    <pre><code>require('lazy').setup({
+  -- other plugins
+  {
+    'saketh-kowtha/lazyhub',
+    version = '*',
+    cmd = {
+      'LazyHub', 'LazyHubPR', 'LazyHubBlame', 'LazyHubDiag', 'LazyHubState',
+      'LazyHubReview', 'LazyHubReviewRefresh', 'LazyHubReviewDetach',
+      'LazyHubPRs', 'LazyHubQueue', 'LazyHubIssues', 'LazyHubChecks',
+      'LazyHubNotifs', 'LazyHubReviewers', 'LazyHubRuns', 'LazyHubQf',
+      'LazyHubDiff', 'LazyHubComment', 'LazyHubDraft', 'LazyHubDraftDiscard',
+      'LazyHubSubmit', 'LazyHubEvidence', 'LazyHubEvidenceClear',
+      'LazyHubStory', 'LazyHubCollisions',
+    },
+    opts = {},
+    -- init runs at startup, so :checkhealth lazyhub and :help lazyhub work before the plugin loads.
+    init = function(plugin)
+      vim.opt.rtp:append(plugin.dir .. '/integrations/nvim')
+    end,
+    config = function(_, opts)
+      require('lazyhub').setup(opts)
+    end,
+  },
+})</code></pre>
+
+    <h3 id="packer">packer</h3>
+    <pre><code>use {
+  'saketh-kowtha/lazyhub',
+  rtp = 'integrations/nvim',
+  tag = '*',
+  config = function()
+    require('lazyhub').setup({})
+  end,
+}</code></pre>
+
+    <h3 id="vim-plug">vim-plug</h3>
+    <p>In <code>init.vim</code> or <code>init.lua</code>, add the plugin and then call setup:</p>
+    <pre><code>Plug 'saketh-kowtha/lazyhub', { 'rtp': 'integrations/nvim', 'tag': '*' }</code></pre>
+    <p>After <code>plug#end()</code>, run:</p>
+    <pre><code>lua require('lazyhub').setup({})</code></pre>
+
+    <h3 id="mini-deps">mini.deps</h3>
+    <p>Add the plugin with a pinned tag, then append the folder to the runtime path. Replace <code>v27.0.0</code> with the release you want.</p>
+    <pre><code>local MiniDeps = require('mini.deps')
+MiniDeps.add({ source = 'saketh-kowtha/lazyhub', checkout = 'v27.0.0' })
+vim.opt.rtp:append(vim.fn.stdpath('data') .. '/site/pack/deps/start/lazyhub/integrations/nvim')
+require('lazyhub').setup({})</code></pre>
+
+    <h3 id="native">Native packages</h3>
+    <p>Neovim loads <code>pack/*/start</code> folders, but the plugin code is under <code>integrations/nvim</code>. Clone a release tag, then append that folder to the runtime path:</p>
+    <pre><code>git clone --depth 1 --branch v27.0.0 https://github.com/saketh-kowtha/lazyhub \
+  ~/.config/nvim/pack/lazyhub/start/lazyhub</code></pre>
+    <pre><code>vim.opt.rtp:append(vim.fn.stdpath('config') .. '/pack/lazyhub/start/lazyhub/integrations/nvim')
+require('lazyhub').setup({})</code></pre>
+    <p>To update, fetch and check out the new tag in that clone.</p>
+
+    <h3 id="symlink">Symlink (development)</h3>
+    <p>If you work from a local checkout, link the folder into your config:</p>
+    <pre><code>ln -s /path/to/lazyhub/integrations/nvim ~/.config/nvim/pack/lazyhub/start/lazyhub-nvim</code></pre>
+    <p>Then call <code>require('lazyhub').setup({})</code> in your config.</p>
+
+    <h2 id="commands">Commands</h2>
+    <p>Every command is also listed in <code>:help lazyhub-commands</code>.</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>:LazyHub [path] [line]</code>, <code>:LazyHubPR</code>, <code>:LazyHubBlame</code></td><td>Open lazyhub for the current file's repository, a directory's repository (<code>:LazyHub .</code>), or the PR that last changed a file or line (<code>:LazyHub src/app.js 42</code>); on the branch PR; or on the PR of the line under the cursor.</td></tr>
+        <tr><td><code>:LazyHubDiag [pr]</code>, <code>:LazyHubState</code></td><td>Review comments as diagnostics (a PR, else the one open in lazyhub, else the branch PR); show the app state.</td></tr>
+        <tr><td><code>:LazyHubReview</code>, <code>:LazyHubReviewRefresh</code>, <code>:LazyHubReviewDetach</code></td><td>Inline review overlay: attach, load again, remove.</td></tr>
+        <tr><td><code>:LazyHubPRs [open|mine|review]</code>, <code>:LazyHubQueue</code>, <code>:LazyHubIssues [assigned|mentioned|created]</code>, <code>:LazyHubChecks</code>, <code>:LazyHubNotifs</code>, <code>:LazyHubRuns</code></td><td>Pickers (snacks, telescope, fzf-lua or <code>vim.ui.select</code>).</td></tr>
+        <tr><td><code>:LazyHubReviewers</code></td><td>Request reviewers (a write).</td></tr>
+        <tr><td><code>:LazyHubQf {checks|why-red|claims|comments} [pr]</code></td><td>Fill the quickfix list.</td></tr>
+        <tr><td><code>:LazyHubDiff[!] [pr]</code></td><td>Pick a changed file and open it as a diff (<code>!</code> fills quickfix).</td></tr>
+        <tr><td><code>:LazyHubComment [suggestion]</code>, <code>:LazyHubDraft</code>, <code>:LazyHubDraftDiscard</code>, <code>:LazyHubSubmit approve|request|comment</code></td><td>Review from a buffer: draft comments, then submit them as one review (a write).</td></tr>
+        <tr><td><code>:LazyHubEvidence</code>, <code>:LazyHubEvidenceClear</code>, <code>:LazyHubStory</code>, <code>:LazyHubCollisions</code></td><td>Evidence marks, the PR story, and collisions with other open PRs.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p><code>:LazyHubComment</code> adds a comment (or a suggestion) at the cursor line, or over a range, to the pending draft. The draft is saved on disk until you submit it or discard it with <code>:LazyHubDraftDiscard</code>. If the pull request head moved since the draft was started, the app refuses the submit with the <code>stale</code> error. Discard the draft or add your comments again.</p>
+    <p>Replying to or resolving threads, submitting a review, requesting reviewers, re-running failed jobs and marking notifications read are writes. The app refuses them unless <code>[ipc].allow_writes = true</code>. See <a href="#writes">The writes gate</a>.</p>
+
+    <h2 id="setup">Setup options</h2>
+    <p><code>require('lazyhub').setup({opts})</code> checks the options, stores them, and registers the commands and keymaps. Calling it more than once replaces the stored options. An invalid option raises an error that names the bad key, and unknown keys are errors too.</p>
+    <p>Setup is optional. The commands work with the defaults if you never call <code>setup()</code>.</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Option</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>width</code></th><td><code>0.9</code></td><td>Width of the floating window. From 0 to 1 is a fraction of the screen; a larger value is a number of columns.</td></tr>
+        <tr><th scope="row"><code>height</code></th><td><code>0.9</code></td><td>Height of the floating window. Same rules as <code>width</code>.</td></tr>
+        <tr><th scope="row"><code>border</code></th><td><code>'rounded'</code></td><td>Border style: <code>none</code>, <code>single</code>, <code>double</code>, <code>rounded</code>, <code>solid</code> or <code>shadow</code>.</td></tr>
+        <tr><th scope="row"><code>close_key</code></th><td><code>'&lt;C-q&gt;'</code></td><td>Key that closes the floating window.</td></tr>
+        <tr><th scope="row"><code>cmd</code></th><td><code>nil</code></td><td>The <code>lazyhub</code> command as a list of strings, for example <code>{ '/opt/bin/lazyhub' }</code>. A plain string is an error. The first entry is resolved with <code>exepath</code>.</td></tr>
+        <tr><th scope="row"><code>allow_npx</code></th><td><code>false</code></td><td>When true, and <code>lazyhub</code> is not on the path, run <code>npx --yes lazyhub@&lt;version&gt;</code>. Off by default; it runs a pinned version only.</td></tr>
+        <tr><th scope="row"><code>npx_version</code></th><td><code>nil</code></td><td>Exact version for the npx fallback, for example <code>27.0.0</code>. When nil, the plugin uses its own version.</td></tr>
+        <tr><th scope="row"><code>socket</code></th><td><code>nil</code></td><td>Path to the lazyhub IPC socket. When nil, the plugin finds the socket itself. The <code>LAZYHUB_SOCKET</code> environment variable overrides this option.</td></tr>
+        <tr><th scope="row"><code>request_timeout_ms</code></th><td><code>10000</code></td><td>Time in milliseconds before an IPC request fails. Minimum is 100.</td></tr>
+        <tr><th scope="row"><code>gh_host</code></th><td><code>'github.com'</code></td><td>GitHub host name. Browser links are opened only when they start with <code>https://&lt;gh_host&gt;/</code>.</td></tr>
+        <tr><th scope="row"><code>auto_diagnostics</code></th><td><code>false</code></td><td>When true, load review comments as diagnostics on every <code>BufEnter</code>.</td></tr>
+        <tr><th scope="row"><code>diagnostics_severity</code></th><td><code>'INFO'</code></td><td>Severity of the review diagnostics: <code>ERROR</code>, <code>WARN</code>, <code>INFO</code> or <code>HINT</code>.</td></tr>
+        <tr><th scope="row"><code>statusline</code></th><td><code>false</code></td><td>When true, start the statusline poller. The component is <code>require('lazyhub.statusline').component()</code>.</td></tr>
+        <tr><th scope="row"><code>debug</code></th><td><code>false</code></td><td>When true, log IPC frames at DEBUG level with <code>vim.notify</code>. The <code>auth</code> field is redacted.</td></tr>
+        <tr><th scope="row"><code>picker</code></th><td><code>'auto'</code></td><td>Picker backend: <code>auto</code>, <code>snacks</code>, <code>telescope</code>, <code>fzf_lua</code> or <code>select</code>. <code>auto</code> uses the first installed of snacks, telescope and fzf-lua, then <code>vim.ui.select</code>. <code>vim.g.lazyhub_picker</code> is read when this is <code>auto</code>. A named backend that is not installed falls back the same way.</td></tr>
+        <tr><th scope="row"><code>terminal</code></th><td><code>'auto'</code></td><td>Terminal backend for the floating window: <code>auto</code>, <code>snacks</code>, <code>toggleterm</code> or <code>float</code>. <code>auto</code> uses snacks, then toggleterm, then the built-in float.</td></tr>
+        <tr><th scope="row"><code>keymaps</code></th><td><code>{}</code></td><td>Maps an action name to a key. The default is empty, so no keys are set. Set an action to <code>false</code> to skip it.</td></tr>
+        <tr><th scope="row"><code>features</code></th><td><code>{}</code></td><td>Maps a feature name to <code>false</code> to turn it off, for example <code>features = { review = false }</code>.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <pre><code>require('lazyhub').setup({
+  border = 'single',
+  keymaps = {
+    open = '&lt;leader&gt;gho',
+    pr = '&lt;leader&gt;ghp',
+    review = '&lt;leader&gt;grr',
+  },
+})</code></pre>
+
+    <h2 id="keymaps">Keymaps</h2>
+    <p>The plugin sets no keys by default. Map actions in <code>opts.keymaps</code>, or take the suggested set with <code>keymaps = require('lazyhub').default_keymaps</code>. The suggested keys all sit under <code>&lt;leader&gt;gh</code>. Each action runs the command of the same name.</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Action</th><th scope="col">Command</th><th scope="col">Suggested key</th></tr></thead>
+      <tbody>
+        <tr><td><code>open</code></td><td><code>:LazyHub</code></td><td><code>&lt;leader&gt;gho</code></td></tr>
+        <tr><td><code>pr</code></td><td><code>:LazyHubPR</code></td><td><code>&lt;leader&gt;ghp</code></td></tr>
+        <tr><td><code>blame</code></td><td><code>:LazyHubBlame</code></td><td><code>&lt;leader&gt;ghb</code></td></tr>
+        <tr><td><code>diag</code></td><td><code>:LazyHubDiag</code></td><td><code>&lt;leader&gt;ghd</code></td></tr>
+        <tr><td><code>state</code></td><td><code>:LazyHubState</code></td><td><code>&lt;leader&gt;ghs</code></td></tr>
+        <tr><td><code>review</code></td><td><code>:LazyHubReview</code></td><td><code>&lt;leader&gt;ghr</code></td></tr>
+        <tr><td><code>prs</code></td><td><code>:LazyHubPRs</code></td><td><code>&lt;leader&gt;ghP</code></td></tr>
+        <tr><td><code>queue</code></td><td><code>:LazyHubQueue</code></td><td><code>&lt;leader&gt;ghq</code></td></tr>
+        <tr><td><code>issues</code></td><td><code>:LazyHubIssues</code></td><td><code>&lt;leader&gt;ghi</code></td></tr>
+        <tr><td><code>checks</code></td><td><code>:LazyHubChecks</code></td><td><code>&lt;leader&gt;ghc</code></td></tr>
+        <tr><td><code>notifs</code></td><td><code>:LazyHubNotifs</code></td><td><code>&lt;leader&gt;ghn</code></td></tr>
+        <tr><td><code>runs</code></td><td><code>:LazyHubRuns</code></td><td><code>&lt;leader&gt;ghR</code></td></tr>
+        <tr><td><code>qf</code></td><td><code>:LazyHubQf</code></td><td><code>&lt;leader&gt;ghf</code></td></tr>
+        <tr><td><code>diff</code></td><td><code>:LazyHubDiff</code></td><td><code>&lt;leader&gt;ghD</code></td></tr>
+        <tr><td><code>comment</code></td><td><code>:LazyHubComment</code></td><td><code>&lt;leader&gt;ghC</code></td></tr>
+        <tr><td><code>draft</code></td><td><code>:LazyHubDraft</code></td><td><code>&lt;leader&gt;ghT</code></td></tr>
+        <tr><td><code>submit</code></td><td><code>:LazyHubSubmit</code></td><td><code>&lt;leader&gt;ghS</code></td></tr>
+        <tr><td><code>evidence</code></td><td><code>:LazyHubEvidence</code></td><td><code>&lt;leader&gt;ghe</code></td></tr>
+        <tr><td><code>story</code></td><td><code>:LazyHubStory</code></td><td><code>&lt;leader&gt;ghy</code></td></tr>
+        <tr><td><code>collisions</code></td><td><code>:LazyHubCollisions</code></td><td><code>&lt;leader&gt;ghx</code></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>The suggested set has no key for <code>:LazyHubReviewers</code>. Map it yourself with a <code>keymaps</code> entry if you want one.</p>
+    <p>The review module also defines these <code>&lt;Plug&gt;</code> mappings. Bind them yourself:</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Mapping</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>&lt;Plug&gt;(lazyhub-review-reply)</code></td><td>Reply to the thread under the cursor (a write).</td></tr>
+        <tr><td><code>&lt;Plug&gt;(lazyhub-review-resolve)</code></td><td>Resolve the thread under the cursor (a write).</td></tr>
+        <tr><td><code>&lt;Plug&gt;(lazyhub-review-next)</code></td><td>Jump to the next review comment.</td></tr>
+        <tr><td><code>&lt;Plug&gt;(lazyhub-review-prev)</code></td><td>Jump to the previous review comment.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>Highlight groups all link to standard groups, so a colorscheme can override them: <code>LazyHubTitle</code>, <code>LazyHubPass</code>, <code>LazyHubFail</code>, <code>LazyHubPending</code>, <code>LazyHubMuted</code>, <code>LazyHubAdded</code> and <code>LazyHubRemoved</code>.</p>
+
+    <h2 id="health">Health</h2>
+    <p>Run <code>:checkhealth lazyhub</code>. It reports:</p>
+    <ul>
+      <li>The Neovim version. It must be 0.10 or newer.</li>
+      <li>The <code>lazyhub</code> binary: where it was found, the source (<code>opts.cmd</code>, the path, or npx), and the version.</li>
+      <li>The <code>gh</code> command, and whether it is signed in to <code>gh_host</code>. The output of <code>gh auth status</code> is not shown.</li>
+      <li>The IPC sockets found, and any that were ignored, with the reason for each.</li>
+      <li>Whether the running app answers, and which protocol version it speaks.</li>
+      <li>Whether writes are enabled in the app.</li>
+      <li>The picker, terminal and which-key backends found.</li>
+    </ul>
+    <p>Health never shows the contents of a token file. It shows only the path and the permission problem, if any.</p>
+
+    <h2 id="socket">The IPC socket</h2>
+    <p>The running lazyhub app opens a local socket that the plugin and the VS Code extension use. The plugin uses a socket and its token file only when they are owned by you, are not symbolic links, and the token file has mode <code>0600</code>. Anything else is ignored, and <code>:checkhealth lazyhub</code> reports why. The plugin runs <code>lazyhub</code>, <code>gh</code> and <code>git</code> as argument lists. Nothing is passed through a shell, and the plugin never runs <code>gh auth token</code>. The <a href="security.html">security page</a> describes the socket in full.</p>
+
+    <h2 id="writes">The writes gate</h2>
+    <p>Writes are off by default. To allow them, set <code>allow_writes</code> under <code>[ipc]</code> in <code>~/.config/lazyhub/lazyhub.toml</code>:</p>
+    <pre><code>[ipc]
+allow_writes = true
+write_methods = ["reply-thread", "resolve-thread"]   # optional: allow only these</code></pre>
+    <ul>
+      <li><code>[ipc].allow_writes</code> (default <code>false</code>) lets editor integrations reply to and resolve PR review threads, submit reviews, request reviewers, re-run failed jobs and mark notifications read. Reads and navigation always work. The app checks this setting on its own side, and a remote <code>config_url</code> cannot set it.</li>
+      <li><code>[ipc].write_methods</code> is an optional list of write method names. Its default is all of them: <code>review-submit</code>, <code>reviewers-request</code>, <code>run-rerun-failed</code>, <code>notification-mark-read</code>, <code>reply-thread</code> and <code>resolve-thread</code>. It narrows the allowed writes.</li>
+      <li>The app accepts at most 30 writes per minute. The app reports the effective list in its answer to <code>ping</code>, and the plugin does not offer a write that the app would refuse.</li>
+    </ul>
+
+    <h2 id="vim">Vim 8.2 and Vim 9</h2>
+    <p>The same folder works in plain Vim through a small shim, <code>plugin/lazyhub.vim</code>. It defines <code>:LazyHub</code>, <code>:LazyHubPR</code>, <code>:LazyHubBlame</code> and <code>:LazyHubQf {checks|why-red}</code>. It opens lazyhub in a terminal window and fills the quickfix list from the <code>lazyhub</code> command line. The other commands need Neovim.</p>
+
+    <h2 id="vscode">VS Code extension</h2>
+    <p>The VS Code extension lives in <code>integrations/vscode</code>. The list below is what its <code>package.json</code> contributes.</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Command</th><th scope="col">Title in the palette</th></tr></thead>
+      <tbody>
+        <tr><td><code>lazyhub.open</code></td><td>LazyHub: Open</td></tr>
+        <tr><td><code>lazyhub.openPR</code></td><td>LazyHub: Open PR for current branch</td></tr>
+        <tr><td><code>lazyhub.showDiagnostics</code></td><td>LazyHub: Load PR review comments as diagnostics</td></tr>
+        <tr><td><code>lazyhub.showState</code></td><td>LazyHub: Show IPC state</td></tr>
+        <tr><td><code>lazyhub.blamePR</code></td><td>LazyHub: Open PR for line under cursor (blame)</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>Two keybindings are contributed, both only when the terminal does not have focus: <kbd>Ctrl</kbd>+<kbd>g</kbd> then <kbd>h</kbd> (<kbd>Cmd</kbd>+<kbd>g</kbd> then <kbd>h</kbd> on macOS) opens LazyHub, and <kbd>Ctrl</kbd>+<kbd>g</kbd> then <kbd>p</kbd> (<kbd>Cmd</kbd>+<kbd>g</kbd> then <kbd>p</kbd>) opens the PR for the current branch.</p>
+    <p>Settings:</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Setting</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>lazyhub.terminalName</code></th><td><code>"lazyhub"</code></td><td>Name for the integrated terminal panel.</td></tr>
+        <tr><th scope="row"><code>lazyhub.reuseTerminal</code></th><td><code>true</code></td><td>Reuse an existing lazyhub terminal instead of opening a new one.</td></tr>
+        <tr><th scope="row"><code>lazyhub.showStatusBar</code></th><td><code>true</code></td><td>Show PR status in the status bar.</td></tr>
+        <tr><th scope="row"><code>lazyhub.autoLoadDiagnostics</code></th><td><code>false</code></td><td>Automatically load PR review comments as editor diagnostics.</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h2 id="editor">Open files in your editor</h2>
+    <p>In the terminal UI, <kbd>E</kbd> in the PR detail or the diff opens the first changed file, or the cursor line in the diff, in your editor. <kbd>Ctrl</kbd>+<kbd>E</kbd> opens the current field in a text box or dialog. In an AI review, <kbd>e</kbd> edits a comment in the editor. Lazyhub starts the editor and does not wait for it.</p>
+    <p>Choose the editor under <code>[editor]</code>:</p>
+    <pre><code>[editor]
+command = "auto"     # or: vscode, cursor, windsurf, zed, nvim, vim, emacs, nano, idea, webstorm, goland, pycharm
+custom_command = ""  # used with command = "custom"; {file} and {line} are replaced
+
+# Example: any editor that takes a file and a line
+# command = "custom"
+# custom_command = "code --goto {file}:{line}"</code></pre>
+    <p>With <code>auto</code> (the default), lazyhub uses the first of these that applies:</p>
+    <ol>
+      <li>Inside a Neovim terminal, the Neovim that hosts it, for files inside the repository. lazyhub uses it when the <code>$NVIM</code> socket is yours and is a real socket.</li>
+      <li>The name in <code>$VISUAL</code> or <code>$EDITOR</code>, when it matches a known editor.</li>
+      <li>A <code>.vscode</code> or <code>.idea</code> folder in the current directory.</li>
+      <li>The first editor found on your PATH, in this order: cursor, vscode, windsurf, zed, nvim, vim, emacs, nano.</li>
+      <li>The raw command in <code>$VISUAL</code> or <code>$EDITOR</code>, opened at the line.</li>
+    </ol>
+    <p>Custom commands are split into arguments without a shell, so a path with spaces stays one argument.</p>
+
+    <h2 id="see-also">See also</h2>
+    <ul>
+      <li><a href="keybindings.html">Keybindings</a> for the keys inside lazyhub.</li>
+      <li><a href="configuration.html">Configuration</a> for the full <code>lazyhub.toml</code> reference.</li>
+      <li><a href="ai.html">AI and MCP</a> for the agent surface, which is read-only.</li>
+    </ul>
     <!-- gen:layout:pager:start -->
 <nav class="pager" aria-label="Previous and next page"><a rel="prev" href="configuration.html"><span class="pager-label">Previous</span><span class="pager-title">Configuration</span></a><a rel="next" href="ai.html"><span class="pager-label">Next</span><span class="pager-title">AI and MCP</span></a></nav>
     <!-- gen:layout:pager:end -->

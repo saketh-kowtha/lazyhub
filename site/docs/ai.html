@@ -52,11 +52,159 @@
           <li><a href="troubleshooting.html">Troubleshooting</a></li>
       </ul>
     </nav>
+    <aside class="onpage" aria-label="On this page">
+      <p class="onpage-title">On this page</p>
+      <ul>
+          <li><a href="#optional">AI is optional and off until you use it</a></li>
+          <li><a href="#providers">Providers</a></li>
+          <li><a href="#choose">Which provider is used</a></li>
+          <li><a href="#setup">Setup</a></li>
+          <li><a href="#review">AI review</a></li>
+          <li><a href="#sent">What is sent to a provider</a></li>
+          <li><a href="#mcp">MCP server</a></li>
+          <li><a href="#json">The --json commands</a></li>
+          <li><a href="#env">Environment variables</a></li>
+          <li><a href="#more">Related</a></li>
+      </ul>
+    </aside>
     <!-- gen:layout:nav:end -->
   <main id="main">
-    <h1>AI and MCP</h1>
-    <p class="lede">AI providers and setup, AI review, the claims check, the MCP server and the --json commands for agents.</p>
-    <p>This page is being written.</p>
+<h1>AI and MCP</h1>
+    <p class="lede">AI is optional. The review journey works without it. This page covers the AI providers lazyhub can use, what it sends to them, the read-only MCP server for agent clients, and the <code>--json</code> commands for scripts and agents.</p>
+
+    <h2 id="optional">AI is optional and off until you use it</h2>
+    <p>Nothing is sent to a model provider until you start an AI action: an AI review in the diff, the AI claims pass, or the assistant. lazyhub never sends anything in the background. AI review can be switched off with <code>ai_review_enabled = false</code> under <code>[app]</code>, or with the AI Code Review setting (<kbd>,</kbd>).</p>
+    <pre><code>[app]
+ai_review_enabled = false   # default true</code></pre>
+
+    <h2 id="providers">Providers</h2>
+    <p>lazyhub uses the AI tools you already have. Five providers exist:</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Provider</th><th scope="col">Id</th><th scope="col">How lazyhub reaches it</th><th scope="col">Credential lazyhub reads</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Claude Code</th><td><code>claude-code</code></td><td>Runs <code>claude -p</code> once with JSON output and one turn.</td><td><code>CLAUDE_CODE_OAUTH_TOKEN</code> (from <code>claude setup-token</code>) or <code>ANTHROPIC_API_KEY</code></td></tr>
+        <tr><th scope="row">Codex CLI</th><td><code>codex</code></td><td>Runs <code>codex exec --json</code> once.</td><td><code>CODEX_API_KEY</code> or <code>OPENAI_API_KEY</code>, or the subscription login mode below</td></tr>
+        <tr><th scope="row">Gemini CLI</th><td><code>gemini-cli</code></td><td>Runs <code>gemini -p</code> once with JSON output.</td><td><code>GEMINI_API_KEY</code></td></tr>
+        <tr><th scope="row">Anthropic API</th><td><code>anthropic-api</code></td><td>HTTPS request to the Anthropic Messages API.</td><td><code>ANTHROPIC_API_KEY</code></td></tr>
+        <tr><th scope="row">OpenAI-compatible</th><td><code>openai-compatible</code></td><td>HTTP <code>POST</code> to <code>{base_url}/chat/completions</code>. Works with local servers such as Ollama and LM Studio, and with hosted endpoints that follow the same API.</td><td>Optional <code>api_key</code> in <code>[ai.openai_compatible]</code></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>Each CLI provider runs in an empty temporary directory with a throwaway home directory and a minimal environment. Repository agent files, hooks and MCP settings are not loaded, and your own CLI configuration and login files are not copied in. A plain <code>claude login</code> session is therefore not used; create a token with <code>claude setup-token</code> instead. A Codex ChatGPT login is not used by default for the same reason.</p>
+
+    <h2 id="choose">Which provider is used</h2>
+    <p>The first rule that applies wins:</p>
+    <ol>
+      <li><code>LAZYHUB_AI_PROVIDER</code> set to a provider id. If that provider is not available, lazyhub reports why and does not fall back.</li>
+      <li><code>[defaults].ai_provider = "openai-compatible"</code>. This is the only value of that key that changes the choice today.</li>
+      <li>Otherwise the first available provider in this order: <code>claude-code</code>, <code>codex</code>, <code>gemini-cli</code>, <code>anthropic-api</code>. The OpenAI-compatible provider is never picked automatically.</li>
+    </ol>
+    <p>Check what is ready with <code>lazyhub ai status</code>, or <code>lazyhub doctor --ai</code>. The report shows each provider, its auth mode, and why one is unavailable. It never prints a credential.</p>
+
+    <h2 id="setup">Setup</h2>
+    <h3 id="setup-claude">Claude Code</h3>
+    <p>Install Claude Code, then create a long-lived token once and export it in your shell:</p>
+    <pre><code>claude setup-token
+export CLAUDE_CODE_OAUTH_TOKEN=...   # the token that setup-token printed</code></pre>
+    <p>An API key works too: set <code>ANTHROPIC_API_KEY</code>. If both are set, the API key is used.</p>
+    <h3 id="setup-codex">Codex CLI</h3>
+    <p>Set <code>CODEX_API_KEY</code> or <code>OPENAI_API_KEY</code>. Alternatively, let Codex use its own subscription login. This is opt-in and off by default:</p>
+    <pre><code>lazyhub ai login enable codex    # shows what it means, then asks you to type yes
+lazyhub ai login disable codex   # revokes it at once</code></pre>
+    <p>Enabling login mode starts Codex with your real home directory, with its tools turned off and an empty working directory. The consent screen says so before you confirm. The same choice is stored as <code>[ai.login]</code> in the config file. It is read from the config only, never from an environment variable. Only <code>codex</code> supports login mode today.</p>
+    <pre><code>[ai.login]
+codex = false</code></pre>
+    <h3 id="setup-gemini">Gemini CLI</h3>
+    <p>Set <code>GEMINI_API_KEY</code>. A Google login session is not used. Login mode is not available for Gemini CLI.</p>
+    <h3 id="setup-anthropic">Anthropic API</h3>
+    <p>Set <code>ANTHROPIC_API_KEY</code>. This provider is used when no CLI provider is available.</p>
+    <h3 id="setup-compat">OpenAI-compatible endpoint</h3>
+    <p>Point lazyhub at a server that implements the OpenAI Chat Completions API. Ollama at its default address is one example:</p>
+    <pre><code>[defaults]
+ai_provider = "openai-compatible"
+
+[ai.openai_compatible]
+base_url = "http://localhost:11434/v1"
+model = "llama3"
+api_key = ""           # optional; leave out for an endpoint with no auth
+timeout_ms = 60000</code></pre>
+    <p>You can also force it for one launch with <code>LAZYHUB_AI_PROVIDER=openai-compatible</code>. Both <code>base_url</code> and <code>model</code> are required; without them the provider reports itself unavailable.</p>
+
+    <h2 id="review">AI review</h2>
+    <ul>
+      <li><kbd>A</kbd> in the diff runs an AI review of the change. The output is labelled as AI. It is never posted to GitHub automatically: you choose what to post, and you can edit a comment first (<kbd>e</kbd> opens it in your editor).</li>
+      <li><kbd>V</kbd> checks the claims in a PR description against the diff. This check is deterministic and uses no AI. Press <kbd>A</kbd> in the claims view to add claims that a provider proposes. They are labelled AI and checked against the diff like the rest. The AI never sets a status; every claim is still marked verified, contradicted or unverifiable by lazyhub.</li>
+      <li><kbd>Ctrl</kbd>+<kbd>A</kbd> or <kbd>Space</kbd> then <kbd>a</kbd> opens the assistant, a read-only chat about the current view. Inside a text box, <kbd>Ctrl</kbd>+<kbd>A</kbd> moves to the start of the line instead.</li>
+    </ul>
+
+    <h2 id="sent">What is sent to a provider</h2>
+    <p>Only these parts of a PR leave your machine, and only when you start an AI action:</p>
+    <ul>
+      <li><strong>AI review:</strong> a fixed system prompt, the PR title, the first 500 characters of the PR description, and the diff with line numbers. The diff is cut to its first 16,000 characters after annotation, so a large change is only partly reviewed. The reply is limited to 1,024 tokens.</li>
+      <li><strong>AI claims:</strong> the PR title and description only, between markers that tell the model to treat them as data.</li>
+      <li><strong>Assistant:</strong> your questions and the results of the read-only tools it calls. The assistant cannot write to GitHub.</li>
+    </ul>
+    <p>GitHub text (titles, bodies, comments, branch names) is treated as untrusted data in every prompt. Provider CLIs run with their tools off. Every call goes through lazyhub's usage logger, which prints one line per call to the console only when <code>LAZYHUB_DEBUG_AI</code> is set. How a provider stores or uses the text it receives is set by that provider's own terms.</p>
+
+    <h2 id="mcp">MCP server</h2>
+    <p><code>lazyhub --mcp</code> serves GitHub reads to MCP clients over stdio (JSON-RPC). <code>lazyhub mcp-server</code> is the same command. The server is read-only. It offers these tools:</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Group</th><th scope="col">Tools</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Reads</th><td><code>lazyhub_pr_list</code> (alias <code>list_prs</code>), <code>lazyhub_pr_view</code> (<code>get_pr</code>), <code>lazyhub_pr_diff</code> (<code>get_pr_diff</code>), <code>lazyhub_watch_ci</code> (<code>get_checks</code>), <code>lazyhub_issue_list</code> (<code>list_issues</code>), <code>lazyhub_issue_view</code> (<code>get_issue</code>), <code>list_notifications</code>, <code>list_branches</code></td></tr>
+        <tr><th scope="row">Review</th><td><code>review_queue</code>, <code>pr_evidence</code>, <code>why_ci_red</code>, <code>claims_check</code>, <code>collisions</code>, <code>review_story</code>. Each returns versioned JSON.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>Write tools are not offered. Names such as <code>approve_pr</code>, <code>merge_pr</code>, <code>post_comment</code>, <code>review_line</code> and <code>close_issue</code> are refused with <code>MCP_MUTATIONS_DISABLED</code>, and the request never reaches GitHub. GitHub text comes back cleaned and marked as untrusted data.</p>
+    <p>Add it to Claude Code:</p>
+    <pre><code>claude mcp add lazyhub -- lazyhub --mcp</code></pre>
+    <p>Or add it to VS Code with <code>.vscode/mcp.json</code>:</p>
+    <pre><code>{"servers": {"lazyhub": {"type": "stdio", "command": "lazyhub", "args": ["--mcp"]}}}</code></pre>
+    <p>Any client that starts a stdio server can use the same command and arguments: <code>lazyhub</code> with <code>--mcp</code>.</p>
+
+    <h2 id="json">The --json commands</h2>
+    <p>Shell scripts and agents that cannot speak MCP can use the same review data from the command line. These commands are read-only, never prompt, and print JSON. On failure they exit non-zero with a structured error.</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Command</th><th scope="col">Prints</th></tr></thead>
+      <tbody>
+        <tr><td><code>lazyhub queue --json</code></td><td>PRs that need your attention, grouped, with reasons</td></tr>
+        <tr><td><code>lazyhub evidence &lt;pr&gt; --json</code></td><td>Review evidence: reasons, checks, files and the head inspected</td></tr>
+        <tr><td><code>lazyhub why-red &lt;pr&gt; --json</code></td><td>Why CI is red: the failing step, a log excerpt and the changed lines that likely caused it</td></tr>
+        <tr><td><code>lazyhub claims &lt;pr&gt; --json</code></td><td>Claims in the description, checked against the diff</td></tr>
+        <tr><td><code>lazyhub collisions [&lt;pr&gt;] --json</code></td><td>Open PRs that touch the same files, and a suggested merge order</td></tr>
+        <tr><td><code>lazyhub story &lt;pr&gt; --json</code></td><td>The diff as an ordered walkthrough</td></tr>
+        <tr><td><code>lazyhub doctor --json</code></td><td>Setup and coverage report</td></tr>
+        <tr><td><code>lazyhub status --format json</code></td><td>Cached review, CI and notification counts</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>The review commands take <code>--repo owner/name</code> when you are not in a clone. Run <code>lazyhub queue --help</code> for the options of each command. <code>lazyhub --help</code> lists every command.</p>
+
+    <h2 id="env">Environment variables</h2>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Variable</th><th scope="col">Effect</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>LAZYHUB_AI_PROVIDER</code></th><td>Forces one provider id for review calls. Use it in CI.</td></tr>
+        <tr><th scope="row"><code>ANTHROPIC_API_KEY</code></th><td>Used by Claude Code (API key mode) and by the Anthropic API provider.</td></tr>
+        <tr><th scope="row"><code>CLAUDE_CODE_OAUTH_TOKEN</code></th><td>Subscription token for Claude Code, from <code>claude setup-token</code>.</td></tr>
+        <tr><th scope="row"><code>CODEX_API_KEY</code>, <code>OPENAI_API_KEY</code></th><td>Credentials for Codex.</td></tr>
+        <tr><th scope="row"><code>GEMINI_API_KEY</code></th><td>Credential for Gemini CLI.</td></tr>
+        <tr><th scope="row"><code>LAZYHUB_DEBUG_AI</code></th><td>Print one usage line per AI call to the console.</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h2 id="more">Related</h2>
+    <ul>
+      <li><a href="security.html">Security and privacy</a> for what lazyhub stores and what the read-only surface protects.</li>
+      <li><a href="configuration.html">Configuration</a> for every <code>[ai]</code> and <code>[app]</code> key.</li>
+      <li><a href="editors.html">Editors</a> for the write gate that editor integrations use.</li>
+    </ul>
     <!-- gen:layout:pager:start -->
 <nav class="pager" aria-label="Previous and next page"><a rel="prev" href="editors.html"><span class="pager-label">Previous</span><span class="pager-title">Editors</span></a><a rel="next" href="cli.html"><span class="pager-label">Next</span><span class="pager-title">CLI</span></a></nav>
     <!-- gen:layout:pager:end -->

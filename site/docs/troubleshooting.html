@@ -52,11 +52,153 @@
           <li><a href="troubleshooting.html" aria-current="page">Troubleshooting</a></li>
       </ul>
     </nav>
+    <aside class="onpage" aria-label="On this page">
+      <p class="onpage-title">On this page</p>
+      <ul>
+          <li><a href="#doctor">Start with lazyhub doctor</a></li>
+          <li><a href="#problems">Common problems</a></li>
+          <li><a href="#debug">Get debug state</a></li>
+          <li><a href="#bug">Report a bug</a></li>
+          <li><a href="#faq">FAQ</a></li>
+      </ul>
+    </aside>
     <!-- gen:layout:nav:end -->
   <main id="main">
-    <h1>Troubleshooting</h1>
-    <p class="lede">lazyhub doctor, common problems and frequently asked questions.</p>
-    <p>This page is being written.</p>
+<h1>Troubleshooting</h1>
+    <p class="lede">Start with <code>lazyhub doctor</code>. It checks your config file, the <code>gh</code> CLI and your sign-in, and it changes nothing. Then find your symptom below, or read the FAQ at the end.</p>
+
+    <h2 id="doctor">Start with lazyhub doctor</h2>
+    <pre><code>lazyhub doctor              # config file, gh installed, gh sign-in (the default)
+lazyhub doctor --coverage   # what lazyhub can observe per operation, from GitHub through gh
+lazyhub doctor --ai         # which AI providers are ready
+lazyhub doctor --json       # the same report as JSON; pick one report per call</code></pre>
+    <p>Each check prints a mark and a line. A failed line usually says what to do next. <code>--coverage</code> accepts <code>--repo owner/name</code> when you are not in a clone. Exit codes: <code>0</code> when the checks pass, <code>1</code> when a check fails or the report cannot be made, and <code>2</code> for invalid arguments.</p>
+    <p>A broken config file never stops lazyhub from starting. Invalid or unknown values are dropped with a warning, which <code>doctor</code> lists, and the defaults fill in.</p>
+
+    <h2 id="problems">Common problems</h2>
+
+    <h3 id="gh-login">gh is not signed in</h3>
+    <p><strong>Symptom:</strong> <code>doctor</code> reports <code>You are not signed in to GitHub</code>, or an interactive start asks whether it should run <code>gh auth login</code>.</p>
+    <p><strong>Fix:</strong> run <code>gh auth login</code>, then <code>gh auth status</code> to confirm. lazyhub never asks you for a token. If <code>GH_TOKEN</code> is set in your shell, <code>gh</code> uses it instead of the stored login, so unset it or make sure it is the token you want.</p>
+
+    <h3 id="gh-missing">gh is not installed</h3>
+    <p><strong>Symptom:</strong> <code>doctor</code> reports that <code>gh</code> is not installed. lazyhub needs it to read anything from GitHub.</p>
+    <p><strong>Fix:</strong> install the <a href="https://github.com/cli/cli">GitHub CLI</a>, open a new terminal, then sign in with <code>gh auth login</code>.</p>
+
+    <h3 id="ghes">GitHub Enterprise Server</h3>
+    <p><strong>Symptom:</strong> lazyhub opens the wrong host, or reports that the saved repository is ignored.</p>
+    <p><strong>Fix:</strong> sign in to your host with <code>gh auth login --hostname your.host</code>. lazyhub takes the host from the repository's remote. To set it for one launch, run <code>GH_HOST=your.host lazyhub --repo owner/name</code>. A saved <code>[defaults].repo</code> is ignored when <code>GH_HOST</code> names a different host from the one it was saved under. PR and issue links on your configured host are accepted.</p>
+    <p>An older Enterprise Server can lack a field that lazyhub asks for. The affected data then shows as <code>unknown</code>, or as a lower bound such as <code>2+/150</code>. It is never dropped silently.</p>
+
+    <h3 id="command-not-found">lazyhub: command not found after install</h3>
+    <p><strong>Fix:</strong> open a new terminal, or run <code>hash -r</code> in the current one. Then check that the folder npm installs global commands into is on your PATH. Run <code>npm prefix -g</code> and add its <code>bin</code> folder to your PATH.</p>
+    <p>lazyhub needs Node.js 20 or newer. An older Node prints a message that names the version it found and exits.</p>
+
+    <h3 id="needs-terminal">It exits with "the interactive UI needs a terminal"</h3>
+    <p><strong>Cause:</strong> lazyhub's screen needs a terminal on both input and output. A pipe, a redirect, CI or cron has neither, so lazyhub prints that message and exits with status 1.</p>
+    <p><strong>Fix:</strong> run <code>lazyhub</code> directly in a terminal. For scripts, use <code>lazyhub status</code>, <code>lazyhub doctor --json</code> or <code>lazyhub --mcp</code>.</p>
+
+    <h3 id="rendering">The screen looks wrong</h3>
+    <ul>
+      <li><strong>Boxes or question marks instead of icons.</strong> Set <code>[ui].icons = "ascii"</code>. The default, <code>"auto"</code>, already switches to ASCII on <code>TERM=linux</code> or <code>dumb</code>, in non-UTF-8 locales, and on legacy Windows consoles.</li>
+      <li><strong>Colours are wrong, or you want none.</strong> Set <code>[ui].no_color = true</code>, or set a non-empty <code>NO_COLOR</code>. Colour depth follows <code>COLORTERM</code> and <code>TERM</code>, so check those first.</li>
+      <li><strong>Flicker or tearing.</strong> lazyhub writes each frame as one update in terminals that support it. Set <code>LAZYHUB_SYNC_OUTPUT=0</code> to turn that off, or <code>LAZYHUB_SYNC_OUTPUT=1</code> to turn it on in a terminal that lazyhub does not list.</li>
+      <li><strong>Footer hints take space.</strong> Set <code>[ui].show_hints = false</code>, or <code>compact_footer = true</code> under <code>[layout]</code>.</li>
+    </ul>
+
+    <h3 id="stale">A list or PR looks out of date</h3>
+    <p>Lists show what was cached first, then refresh from GitHub. Press <kbd>r</kbd> in a list, or <kbd>r</kbd> in the evidence view, to read it again. The review queue has no disk cache, so its first screen waits for GitHub.</p>
+
+    <h3 id="capped">A list says "1000 of 5000"</h3>
+    <p>GitHub search returns at most 1,000 results for one query. lazyhub shows the total and says the list is capped, so nothing is hidden silently. Narrow the filter, or use the review queue to reach the rest.</p>
+
+    <h3 id="config-warning">Config warnings after an edit</h3>
+    <p><strong>Fix:</strong> run <code>lazyhub doctor --config</code>. It lists each invalid or unknown key. A key that is not understood is ignored, and the default is used for it.</p>
+
+    <h3 id="writes-refused">An action is refused</h3>
+    <ul>
+      <li><strong>Writes from an editor are refused.</strong> Editor writes need <code>[ipc].allow_writes = true</code>. See <a href="editors.html#writes">the writes gate</a>.</li>
+      <li><strong>A review submit is refused as stale.</strong> The PR head moved after your draft started. Discard the draft and add your comments again on the new head.</li>
+      <li><strong>GitHub refuses the write.</strong> Your token or login lacks permission for it. <code>gh auth status</code> shows which scopes you have.</li>
+    </ul>
+
+    <h3 id="editor-open">Opening a file in an editor does nothing</h3>
+    <p><strong>Fix:</strong> set <code>[editor].command</code> to the editor you use, or to <code>"custom"</code> with a <code>custom_command</code> that takes <code>{file}</code> and <code>{line}</code>. See <a href="editors.html#editor">Open files in your editor</a>.</p>
+
+    <h3 id="nvim-health">The Neovim plugin is not working</h3>
+    <p><strong>Fix:</strong> run <code>:checkhealth lazyhub</code>. It names the problem. The usual causes are:</p>
+    <ul>
+      <li>Neovim older than 0.10, which is not supported.</li>
+      <li>The <code>lazyhub</code> binary is not on the PATH Neovim sees. Install it with <code>npm install -g lazyhub</code>, or set <code>cmd</code> in the plugin's options.</li>
+      <li>A socket or token file was ignored. Health gives the reason: the file is not yours, is a symbolic link, or its token is not mode <code>0600</code>. Fix the ownership or mode, and restart lazyhub.</li>
+      <li>The running app does not answer. Open lazyhub (<code>:LazyHub</code>), then check again.</li>
+    </ul>
+    <p>The plugin is set up by its manager. The <a href="editors.html#install">install snippets</a> show each one, and they must load the folder <code>integrations/nvim</code>.</p>
+
+    <h3 id="ai-unavailable">AI says no provider is available</h3>
+    <p><strong>Fix:</strong> run <code>lazyhub ai status</code>. It shows each provider and the reason it is unavailable, such as a missing key or a CLI that is not installed. Set the key the reason names, or <code>claude setup-token</code> for Claude Code. See <a href="ai.html#providers">AI and MCP</a>.</p>
+
+    <h2 id="debug">Get debug state</h2>
+    <ul>
+      <li><code>lazyhub --debug-state</code> prints the newest state snapshot as JSON. If there is none, it writes one first. It holds the version, Node and platform, the terminal size, the active view and filters, the keyboard focus, and the recent <code>gh</code> calls. Tokens, authorization headers, URLs and repository paths are scrubbed.</li>
+      <li><kbd>Ctrl</kbd>+<kbd>D</kbd> in the app writes a new snapshot to <code>~/.cache/lazyhub</code>.</li>
+      <li>Set <code>LAZYHUB_DEBUG=1</code> to keep the errors that lazyhub absorbs, with where they happened, in the snapshot.</li>
+      <li>Diagnostic lines are appended to <code>~/.config/lazyhub/debug.log</code>.</li>
+      <li><code>LAZYHUB_PERF=1</code> records timings; <code>lazyhub perf report</code> summarises them. <code>LAZYHUB_DEBUG_AI=1</code> prints one line per AI call.</li>
+    </ul>
+    <p>Read a snapshot before you share it. Scrubbing removes the usual secrets, but it is not a guarantee.</p>
+
+    <h2 id="bug">Report a bug</h2>
+    <p>Run <code>lazyhub feedback</code>. It builds a redacted report with your config check, the version and the platform, and it prints exactly what it would send. In a terminal it then asks before it opens a pre-filled new issue in your browser. You read the text there and submit it yourself. lazyhub sends nothing itself.</p>
+    <ul>
+      <li><code>lazyhub feedback --print</code> prints the report only. Use it to paste the text into an issue by hand.</li>
+      <li>Your GitHub Enterprise host is hidden by default. Add <code>--include-host</code> to keep it in the report.</li>
+      <li>In the issue, say what you did, what you expected and what happened instead. Attach a debug snapshot if it helps, after you have read it.</li>
+    </ul>
+    <p>Report security problems privately, not in an issue. See <a href="security.html#report">Report a vulnerability</a>.</p>
+
+    <h2 id="faq">FAQ</h2>
+
+    <h3 id="faq-ai">Do I need an AI provider?</h3>
+    <p>No. The review journey (the queue, evidence, why CI is red, the claims check, the collision radar and the review story) works without one. AI is only used when you start an AI action. See <a href="ai.html">AI and MCP</a>.</p>
+
+    <h3 id="faq-token">Do I need to create a GitHub token?</h3>
+    <p>No. lazyhub uses your <code>gh</code> sign-in and never asks you for a token. To limit what it can reach, you can start it with a read-only token of your own. See <a href="security.html#auth">Authentication stays in gh</a>.</p>
+
+    <h3 id="faq-write">Can lazyhub change things on GitHub?</h3>
+    <p>Only when you start a write yourself, such as approving, commenting or merging from the panes. Destructive actions ask for confirmation first. The MCP server and the in-app assistant are read-only, and they cannot write.</p>
+
+    <h3 id="faq-telemetry">Does lazyhub send usage data?</h3>
+    <p>No. There is no telemetry, no analytics and no crash reporting. Data goes to GitHub through <code>gh</code>, and to an AI provider only when you use AI. See <a href="security.html#telemetry">No telemetry</a>.</p>
+
+    <h3 id="faq-safe">Does lazyhub tell me whether a PR is safe?</h3>
+    <p>No. It shows facts with their sources, how fresh they are, and what is unknown. It does not give a verdict. Anything GitHub did not return is marked <code>unknown</code>, not guessed.</p>
+
+    <h3 id="faq-keys">Can I change the keys?</h3>
+    <p>Yes. Override any key under <code>[keymaps.*]</code> or <code>[actions.*]</code> in your config. The defaults are in <a href="keybindings.html">Keybindings</a>, and <kbd>?</kbd> shows the keys for the view you are in.</p>
+
+    <h3 id="faq-stable">Is lazyhub stable?</h3>
+    <p>It is in its Review Alpha stage. Keys, views and config can still change between releases. Check the version you run with <code>lazyhub --version</code> against the changelog on the <a href="https://github.com/saketh-kowtha/lazyhub/releases">releases page</a>.</p>
+
+    <h3 id="faq-config">Where is my configuration?</h3>
+    <p>In <code>~/.config/lazyhub/lazyhub.toml</code>. It is created when first-run setup completes and holds only what you chose. Run <code>lazyhub --onboarding</code> to go through first-run setup again. See <a href="configuration.html">Configuration</a>.</p>
+
+    <h3 id="faq-ghes">Does it work with GitHub Enterprise Server?</h3>
+    <p>Yes. It uses the host from your <code>gh</code> login and the repository's remote, or <code>GH_HOST</code>. See <a href="#ghes">GitHub Enterprise Server</a> above.</p>
+
+    <h3 id="faq-local">Why does my unpushed work not show up?</h3>
+    <p>lazyhub reads what GitHub shows. A commit or branch that was never pushed is invisible to GitHub, so lazyhub cannot see it either.</p>
+
+    <h3 id="faq-vim">Does it work in Vim as well as Neovim?</h3>
+    <p>Partly. Vim 8.2 and Vim 9 get a small shim with <code>:LazyHub</code>, <code>:LazyHubPR</code>, <code>:LazyHubBlame</code> and <code>:LazyHubQf {checks|why-red}</code>. The other commands need Neovim 0.10 or newer. See <a href="editors.html#vim">Vim 8.2 and Vim 9</a>.</p>
+
+    <h3 id="faq-screen">Why is the first screen slow on a huge repository?</h3>
+    <p>The first screen waits for GitHub, so it is as fast as your network allows. Lists are paged rather than loaded at once, and the cache makes a revisit quicker.</p>
+    <p>The numbers behind this are on the Performance page. The budgets and the measured numbers are on the <a href="performance.html">Performance</a> page.</p>
+
+    <h3 id="faq-data">Where does lazyhub keep its data?</h3>
+    <p>Settings in <code>~/.config/lazyhub</code>, and a disk cache of GitHub responses in <code>~/.cache/lazyhub/data</code>. Deleting the cache is safe, because lazyhub reads GitHub again. The full list is in <a href="security.html#stored">What lazyhub stores, and where</a>.</p>
+
     <!-- gen:layout:pager:start -->
 <nav class="pager" aria-label="Previous and next page"><a rel="prev" href="performance.html"><span class="pager-label">Previous</span><span class="pager-title">Performance</span></a><span></span></nav>
     <!-- gen:layout:pager:end -->

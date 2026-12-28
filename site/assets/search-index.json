@@ -6,7 +6,57 @@
    {
     "heading": "AI and MCP",
     "anchor": "",
-    "text": "AI and MCP AI providers and setup, AI review, the claims check, the MCP server and the --json commands for agents. This page is being written. Previous Editors Next CLI"
+    "text": "AI and MCP AI is optional. The review journey works without it. This page covers the AI providers lazyhub can use, what it sends to them, the read-only MCP server for agent clients, and the --json commands for scripts and agents."
+   },
+   {
+    "heading": "AI is optional and off until you use it",
+    "anchor": "optional",
+    "text": "Nothing is sent to a model provider until you start an AI action: an AI review in the diff, the AI claims pass, or the assistant. lazyhub never sends anything in the background. AI review can be switched off with ai_review_enabled = false u"
+   },
+   {
+    "heading": "Providers",
+    "anchor": "providers",
+    "text": "lazyhub uses the AI tools you already have. Five providers exist: Provider Id How lazyhub reaches it Credential lazyhub reads Claude Code claude-code Runs claude -p once with JSON output and one turn. CLAUDE_CODE_OAUTH_TOKEN (from claude se"
+   },
+   {
+    "heading": "Which provider is used",
+    "anchor": "choose",
+    "text": "The first rule that applies wins: LAZYHUB_AI_PROVIDER set to a provider id. If that provider is not available, lazyhub reports why and does not fall back. [defaults].ai_provider = \"openai-compatible\" . This is the only value of that key tha"
+   },
+   {
+    "heading": "Setup",
+    "anchor": "setup",
+    "text": "Claude Code Install Claude Code, then create a long-lived token once and export it in your shell: claude setup-token export CLAUDE_CODE_OAUTH_TOKEN=... # the token that setup-token printed An API key works too: set ANTHROPIC_API_KEY . If bo"
+   },
+   {
+    "heading": "AI review",
+    "anchor": "review",
+    "text": "A in the diff runs an AI review of the change. The output is labelled as AI. It is never posted to GitHub automatically: you choose what to post, and you can edit a comment first ( e opens it in your editor). V checks the claims in a PR des"
+   },
+   {
+    "heading": "What is sent to a provider",
+    "anchor": "sent",
+    "text": "Only these parts of a PR leave your machine, and only when you start an AI action: AI review: a fixed system prompt, the PR title, the first 500 characters of the PR description, and the diff with line numbers. The diff is cut to its first "
+   },
+   {
+    "heading": "MCP server",
+    "anchor": "mcp",
+    "text": "lazyhub --mcp serves GitHub reads to MCP clients over stdio (JSON-RPC). lazyhub mcp-server is the same command. The server is read-only. It offers these tools: Group Tools Reads lazyhub_pr_list (alias list_prs ), lazyhub_pr_view ( get_pr ),"
+   },
+   {
+    "heading": "The --json commands",
+    "anchor": "json",
+    "text": "Shell scripts and agents that cannot speak MCP can use the same review data from the command line. These commands are read-only, never prompt, and print JSON. On failure they exit non-zero with a structured error. Command Prints lazyhub que"
+   },
+   {
+    "heading": "Environment variables",
+    "anchor": "env",
+    "text": "Variable Effect LAZYHUB_AI_PROVIDER Forces one provider id for review calls. Use it in CI. ANTHROPIC_API_KEY Used by Claude Code (API key mode) and by the Anthropic API provider. CLAUDE_CODE_OAUTH_TOKEN Subscription token for Claude Code, f"
+   },
+   {
+    "heading": "Related",
+    "anchor": "more",
+    "text": "Security and privacy for what lazyhub stores and what the read-only surface protects. Configuration for every [ai] and [app] key. Editors for the write gate that editor integrations use. Previous Editors Next CLI"
    }
   ]
  },
@@ -79,7 +129,67 @@
    {
     "heading": "Editors",
     "anchor": "",
-    "text": "Editors Neovim, Vim, VS Code and $EDITOR integration. This page is being written. Previous Configuration Next AI and MCP"
+    "text": "Editors lazyhub has a Neovim plugin, a small shim for Vim 8.2 and Vim 9, and a VS Code extension. They open lazyhub from the editor, load review comments and run review actions from a buffer. You can also open files from lazyhub in your own"
+   },
+   {
+    "heading": "Requirements",
+    "anchor": "requirements",
+    "text": "Neovim 0.10 or newer. This is the minimum; older versions are not supported. The lazyhub binary on your PATH: npm install -g lazyhub . Optional: the gh CLI, signed in with gh auth login . After install, run :checkhealth lazyhub . See Health"
+   },
+   {
+    "heading": "Install the Neovim plugin",
+    "anchor": "install",
+    "text": "The plugin lives in the integrations/nvim folder of the repository. Each snippet puts that folder on the runtime path and calls require('lazyhub').setup(opts) . Snippets use version = '*' or a release tag. They do not track main . The lazy."
+   },
+   {
+    "heading": "Commands",
+    "anchor": "commands",
+    "text": "Every command is also listed in :help lazyhub-commands . Command What it does :LazyHub [path] [line] , :LazyHubPR , :LazyHubBlame Open lazyhub for the current file's repository, a directory's repository ( :LazyHub . ), or the PR that last c"
+   },
+   {
+    "heading": "Setup options",
+    "anchor": "setup",
+    "text": "require('lazyhub').setup({opts}) checks the options, stores them, and registers the commands and keymaps. Calling it more than once replaces the stored options. An invalid option raises an error that names the bad key, and unknown keys are "
+   },
+   {
+    "heading": "Keymaps",
+    "anchor": "keymaps",
+    "text": "The plugin sets no keys by default. Map actions in opts.keymaps , or take the suggested set with keymaps = require('lazyhub').default_keymaps . The suggested keys all sit under <leader>gh . Each action runs the command of the same name. Act"
+   },
+   {
+    "heading": "Health",
+    "anchor": "health",
+    "text": "Run :checkhealth lazyhub . It reports: The Neovim version. It must be 0.10 or newer. The lazyhub binary: where it was found, the source ( opts.cmd , the path, or npx), and the version. The gh command, and whether it is signed in to gh_host "
+   },
+   {
+    "heading": "The IPC socket",
+    "anchor": "socket",
+    "text": "The running lazyhub app opens a local socket that the plugin and the VS Code extension use. The plugin uses a socket and its token file only when they are owned by you, are not symbolic links, and the token file has mode 0600 . Anything els"
+   },
+   {
+    "heading": "The writes gate",
+    "anchor": "writes",
+    "text": "Writes are off by default. To allow them, set allow_writes under [ipc] in ~/.config/lazyhub/lazyhub.toml : [ipc] allow_writes = true write_methods = [\"reply-thread\", \"resolve-thread\"] # optional: allow only these [ipc].allow_writes (default"
+   },
+   {
+    "heading": "Vim 8.2 and Vim 9",
+    "anchor": "vim",
+    "text": "The same folder works in plain Vim through a small shim, plugin/lazyhub.vim . It defines :LazyHub , :LazyHubPR , :LazyHubBlame and :LazyHubQf {checks|why-red} . It opens lazyhub in a terminal window and fills the quickfix list from the lazy"
+   },
+   {
+    "heading": "VS Code extension",
+    "anchor": "vscode",
+    "text": "The VS Code extension lives in integrations/vscode . The list below is what its package.json contributes. Command Title in the palette lazyhub.open LazyHub: Open lazyhub.openPR LazyHub: Open PR for current branch lazyhub.showDiagnostics Laz"
+   },
+   {
+    "heading": "Open files in your editor",
+    "anchor": "editor",
+    "text": "In the terminal UI, E in the PR detail or the diff opens the first changed file, or the cursor line in the diff, in your editor. Ctrl + E opens the current field in a text box or dialog. In an AI review, e edits a comment in the editor. Laz"
+   },
+   {
+    "heading": "See also",
+    "anchor": "see-also",
+    "text": "Keybindings for the keys inside lazyhub. Configuration for the full lazyhub.toml reference. AI and MCP for the agent surface, which is read-only. Previous Configuration Next AI and MCP"
    }
   ]
  },
@@ -258,7 +368,52 @@
    {
     "heading": "Performance",
     "anchor": "",
-    "text": "Performance What lazyhub measures, the budgets, the memory cap and the environment variables that tune it. This page is being written. Previous Security and privacy Next Troubleshooting"
+    "text": "Performance lazyhub is meant to respond at once, even on repositories with thousands of PRs, long comment threads and very large diffs. The numbers on this page come from tests in the repository, and the budgets fail the CI job when a chang"
+   },
+   {
+    "heading": "What is measured",
+    "anchor": "measured",
+    "text": "The tests drive the built terminal app in an 80 by 24 pseudo-terminal, against a fake gh that answers after a fixed 300 ms per call. The fixture has 5,000 open PRs, 2,000 open issues, a PR conversation of 400 comments and 150 review threads"
+   },
+   {
+    "heading": "Budgets",
+    "anchor": "budgets",
+    "text": "Baselines were recorded on macOS with Node 22, as the median of several runs. Each budget leaves room for a loaded machine, so a run that fails is a real regression, such as an extra round trip, a lost page, or a whole-diff download. Metric"
+   },
+   {
+    "heading": "Keys and frames",
+    "anchor": "vitals",
+    "text": "The vitals run measures what you see while you use the app. Each row below is gated unless noted. Measure Target From g p to the first PR rows, cold cache 1,200 ms or less The same, when the list was visited before in this session 100 ms or"
+   },
+   {
+    "heading": "GitHub calls per journey",
+    "anchor": "calls",
+    "text": "Every gh call costs a network round trip, so the number of calls is gated. These counts are exact and asserted by the tests: Journey Calls Startup on Focus 4 Open an issue 1 Issues list, notifications, Actions runs, review queue 1 each Open"
+   },
+   {
+    "heading": "Memory",
+    "anchor": "memory",
+    "text": "The target is a machine with 4 GB of RAM and 2 cores. The peak memory gate is 186 MB for the whole run on the fixture above. To keep memory bounded, lazyhub limits the memory V8 (the JavaScript engine) may use for its heap. On Node 22.15 or"
+   },
+   {
+    "heading": "Very long lines",
+    "anchor": "long-lines",
+    "text": "Syntax colour is expensive on very long lines, such as minified bundles or data blobs. A diff line longer than 4,096 characters is shown without colour. Nothing is cut out of the diff: the line is shown the same way as any other, clipped to"
+   },
+   {
+    "heading": "Environment settings",
+    "anchor": "knobs",
+    "text": "Variable Effect LAZYHUB_GH_CONCURRENCY A positive whole number that caps how many gh processes run at once. The default is your CPU count, kept between 2 and 8. Extra calls wait their turn in order. Interactive gh auth login is never queued"
+   },
+   {
+    "heading": "Tips for large repositories",
+    "anchor": "huge",
+    "text": "Launch inside the clone. Running lazyhub in a repository, or with --repo owner/name , makes the review queue start on that repository, so you do not page through everything you can see. Start from the review queue. Set default_pane = \"queue"
+   },
+   {
+    "heading": "Check the numbers yourself",
+    "anchor": "contributors",
+    "text": "In a clone, npm run build && npm run test:perf runs the budget tests, and npm run vitals prints the key-to-frame measures. The method and the history of each number are in docs/PERF_BUDGETS.md . Previous Security and privacy Next Troublesho"
    }
   ]
  },
@@ -291,7 +446,47 @@
    {
     "heading": "Security and privacy",
     "anchor": "",
-    "text": "Security and privacy Privacy, authentication through gh, the IPC socket, allow_writes, cached data and how to report a vulnerability. This page is being written. Previous CLI Next Performance"
+    "text": "Security and privacy lazyhub runs on your machine and talks to GitHub through the gh CLI you already use. It has no telemetry and no login of its own. This page says what it stores, where, what it can change, and how to report a problem."
+   },
+   {
+    "heading": "No telemetry",
+    "anchor": "telemetry",
+    "text": "lazyhub sends no analytics and no crash reports, and it does not phone home. Data goes to GitHub through gh . Data goes to an AI provider only when you start an AI action (see AI and MCP ). lazyhub feedback prepares a diagnostics report for"
+   },
+   {
+    "heading": "Authentication stays in gh",
+    "anchor": "auth",
+    "text": "lazyhub stores no GitHub credentials. It runs gh with your environment unchanged, so the login gh already has is the one lazyhub uses. lazyhub never asks you for a token. If gh has no session, an interactive start asks before it runs gh aut"
+   },
+   {
+    "heading": "What lazyhub stores, and where",
+    "anchor": "stored",
+    "text": "All local files are created with private permissions: directories 0700 , files 0600 . Path What it holds ~/.config/lazyhub/lazyhub.toml Your settings. Written by first run and by a few settings you change in the app. It holds no credentials"
+   },
+   {
+    "heading": "GitHub text is untrusted",
+    "anchor": "untrusted",
+    "text": "Titles, bodies, comments and branch names are cleaned of terminal control characters before they are shown. A title cannot send terminal control codes to your screen. HTML in PR and issue bodies renders as formatted text through a strict al"
+   },
+   {
+    "heading": "Read-only for agents",
+    "anchor": "readonly",
+    "text": "The MCP server and the in-app assistant offer read-only tools only. A write call from an agent is refused with MCP_MUTATIONS_DISABLED and never reaches GitHub. Writes that you start yourself from the panes are a different path. They still a"
+   },
+   {
+    "heading": "The editor socket",
+    "anchor": "socket",
+    "text": "The running app listens on a local socket so that editor integrations can read review data and navigate. The socket is protected as follows: Private folder. The socket lives in $XDG_RUNTIME_DIR/lazyhub , or in ~/.config/lazyhub/run when tha"
+   },
+   {
+    "heading": "What lazyhub does not promise",
+    "anchor": "model",
+    "text": "lazyhub shows what it can observe through GitHub, with the source and its age. It does not give a verdict on whether a change is safe. No enforcement. No GitHub App or required check enforces anything in this release. lazyhub doctor --cover"
+   },
+   {
+    "heading": "Report a vulnerability",
+    "anchor": "report",
+    "text": "Please report security problems privately, not in a public issue. Open the repository's Security page on GitHub. Select Advisories , then Report a vulnerability . Include the lazyhub version ( lazyhub --version ), your platform, the operati"
    }
   ]
  },
@@ -302,7 +497,32 @@
    {
     "heading": "Troubleshooting",
     "anchor": "",
-    "text": "Troubleshooting lazyhub doctor, common problems and frequently asked questions. This page is being written. Previous Performance"
+    "text": "Troubleshooting Start with lazyhub doctor . It checks your config file, the gh CLI and your sign-in, and it changes nothing. Then find your symptom below, or read the FAQ at the end."
+   },
+   {
+    "heading": "Start with lazyhub doctor",
+    "anchor": "doctor",
+    "text": "lazyhub doctor # config file, gh installed, gh sign-in (the default) lazyhub doctor --coverage # what lazyhub can observe per operation, from GitHub through gh lazyhub doctor --ai # which AI providers are ready lazyhub doctor --json # the s"
+   },
+   {
+    "heading": "Common problems",
+    "anchor": "problems",
+    "text": "gh is not signed in Symptom: doctor reports You are not signed in to GitHub , or an interactive start asks whether it should run gh auth login . Fix: run gh auth login , then gh auth status to confirm. lazyhub never asks you for a token. If"
+   },
+   {
+    "heading": "Get debug state",
+    "anchor": "debug",
+    "text": "lazyhub --debug-state prints the newest state snapshot as JSON. If there is none, it writes one first. It holds the version, Node and platform, the terminal size, the active view and filters, the keyboard focus, and the recent gh calls. Tok"
+   },
+   {
+    "heading": "Report a bug",
+    "anchor": "bug",
+    "text": "Run lazyhub feedback . It builds a redacted report with your config check, the version and the platform, and it prints exactly what it would send. In a terminal it then asks before it opens a pre-filled new issue in your browser. You read t"
+   },
+   {
+    "heading": "FAQ",
+    "anchor": "faq",
+    "text": "Do I need an AI provider? No. The review journey (the queue, evidence, why CI is red, the claims check, the collision radar and the review story) works without one. AI is only used when you start an AI action. See AI and MCP . Do I need to "
    }
   ]
  },
