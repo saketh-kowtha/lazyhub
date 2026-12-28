@@ -127,6 +127,7 @@ T[':LazyHub file:line and :LazyHub file (last commit of the file)'] = function()
   vim.cmd('LazyHub ' .. vim.fn.fnameescape(repo .. '/src/app.js'))
   wait_log('^git log %-1 %-%-format=%%H %-%- ')
   wait_log('^gh api repos/{owner}/{repo}/commits/1234567890abcdef')
+  wait_log('^lazyhub ') -- let the whole chain finish so nothing lands in the next case's log
 end
 
 T[':LazyHub with a missing path or a bad line warns and runs nothing'] = function()
