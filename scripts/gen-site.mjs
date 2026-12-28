@@ -1,23 +1,26 @@
 #!/usr/bin/env node
-// Regenerates the machine-derived parts of the GitHub Pages site from the shipped config:
+// Regenerates the machine-derived parts of the GitHub Pages site in site/ from the shipped config:
 //
-//   node scripts/gen-site.mjs           rewrite docs/keybindings.html and docs/config.html
-//   node scripts/gen-site.mjs --check   exit 1 if either page is stale (src/docs-site.test.js runs this check)
+//   node scripts/gen-site.mjs           rewrite site/** pages and site/assets/search-index.json
+//   node scripts/gen-site.mjs --check   exit 1 if anything is stale (src/docs-site.test.js runs this check)
 //
-// docs/keybindings.html: every key comes from the [actions.*] registry in src/config/defaultConfig.toml.
-// docs/config.html: the defaults tables come from the same file (values parsed, notes from its comments).
+// site/docs/keybindings.html: every key comes from the [actions.*] registry in src/config/defaultConfig.toml.
+// site/docs/configuration.html: the defaults tables come from the same file (values parsed, notes from its comments).
 // Only the text between the gen:*:start / gen:*:end markers is replaced; the prose around it is hand-written.
+// Every site/**/*.html also gets the shared header, nav, pager and footer between the gen:layout:* markers.
 
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'smol-toml'
 
 const ROOT = new URL('../', import.meta.url)
 const TOML_PATH = fileURLToPath(new URL('src/config/defaultConfig.toml', ROOT))
-const PAGES = {
-  keys: fileURLToPath(new URL('docs/keybindings.html', ROOT)),
-  config: fileURLToPath(new URL('docs/config.html', ROOT)),
-}
+const SITE_DIR = fileURLToPath(new URL('site/', ROOT))
+const SEARCH_INDEX = join(SITE_DIR, 'assets', 'search-index.json')
+/** Generated page -> the marker name its table block lives between. */
+const GENERATED = { 'docs/keybindings.html': 'keys', 'docs/configuration.html': 'config' }
+const REPO = 'https://github.com/saketh-kowtha/lazyhub'
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
@@ -247,18 +250,183 @@ export function replaceBetween(html, name, inner) {
   return `${html.slice(0, a + start.length)}\n${inner}\n    ${html.slice(b)}`
 }
 
-/** @returns {{file: string, next: string, current: string}[]} each generated page, as it should be and as it is */
+/** The docs pages, in sidebar and prev/next order. Each is a file under site/. */
+export const DOCS = [
+  { path: 'docs/index.html', title: 'Docs home' },
+  { path: 'docs/install.html', title: 'Install' },
+  { path: 'docs/quickstart.html', title: 'Quickstart' },
+  { path: 'docs/views.html', title: 'Views' },
+  { path: 'docs/review.html', title: 'Review journey' },
+  { path: 'docs/keybindings.html', title: 'Keybindings' },
+  { path: 'docs/configuration.html', title: 'Configuration' },
+  { path: 'docs/editors.html', title: 'Editors' },
+  { path: 'docs/ai.html', title: 'AI and MCP' },
+  { path: 'docs/cli.html', title: 'CLI' },
+  { path: 'docs/security.html', title: 'Security and privacy' },
+  { path: 'docs/performance.html', title: 'Performance' },
+  { path: 'docs/troubleshooting.html', title: 'Troubleshooting' },
+]
+
+/** Relative href from the page at `from` (a site path such as docs/x.html) to the site file `to`. */
+export const hrefTo = (from, to) => posix.relative(posix.dirname(from), to)
+
+/** Relative prefix back to the site root ('' for the root, '../' under docs/). */
+const rootOf = from => {
+  const up = posix.relative(posix.dirname(from), '.')
+  return up ? `${up}/` : ''
+}
+
+/** Plain text of an HTML fragment: tags dropped, entities decoded, whitespace collapsed. */
+export const plain = html => html
+  .replace(/<script[\s\S]*?<\/script>/g, ' ')
+  .replace(/<[^>]+>/g, ' ')
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+  .replace(/\s+/g, ' ')
+  .trim()
+
+/**
+ * Split a <main> body at its h2s. The first chunk (before any h2) has an empty heading.
+ * @param {string} main
+ * @returns {{heading: string, anchor: string, body: string}[]}
+ */
+export function sectionsOf(main) {
+  return main.split(/(?=<h2\b)/).map(chunk => {
+    const m = chunk.match(/^<h2\b([^>]*)>([\s\S]*?)<\/h2>([\s\S]*)$/)
+    if (!m) return { heading: '', anchor: '', body: chunk }
+    const id = (m[1].match(/\sid="([^"]*)"/) || [])[1] || ''
+    return { heading: plain(m[2]), anchor: id, body: m[3] }
+  })
+}
+
+const current = (from, page) => (from === page ? ' aria-current="page"' : '')
+
+/** The shared header: wordmark, top nav, search and theme toggle (search and toggle need JS). */
+function header(from) {
+  const docs = from.startsWith('docs/')
+  return `<header class="site-header">
+    <div class="bar">
+      <a class="brand" href="${rootOf(from)}index.html">lazyhub</a>
+      <nav class="top-nav" aria-label="Main">
+        <a href="${hrefTo(from, 'docs/index.html')}"${docs ? ' aria-current="page"' : ''}>Docs</a>
+        <a href="${hrefTo(from, 'docs/keybindings.html')}"${current(from, 'docs/keybindings.html')}>Keys</a>
+        <a href="${hrefTo(from, 'docs/editors.html')}"${current(from, 'docs/editors.html')}>Neovim</a>
+        <a href="${REPO}">GitHub</a>
+      </nav>
+      <div class="bar-tools">
+        <div class="search js-only" data-root="${rootOf(from)}" role="search">
+          <label class="sr-only" for="site-search">Search the site</label>
+          <input id="site-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search" aria-controls="site-results" data-search-input>
+          <ul id="site-results" class="results" data-search-results hidden></ul>
+        </div>
+        <button type="button" class="theme-toggle js-only" data-theme-toggle>Theme</button>
+      </div>
+    </div>
+  </header>`
+}
+
+/** Docs pages only: the sidebar of every docs page and the "On this page" list from the h2s. */
+function nav(from, main) {
+  if (!from.startsWith('docs/')) return ''
+  const pages = DOCS.map(d => `<li><a href="${hrefTo(from, d.path)}"${current(from, d.path)}>${esc(d.title)}</a></li>`).join('\n          ')
+  const toc = sectionsOf(main).filter(s => s.anchor).map(s => `<li><a href="#${esc(s.anchor)}">${esc(s.heading)}</a></li>`).join('\n          ')
+  return `<nav class="side" aria-label="Documentation">
+      <ul class="side-list">
+          ${pages}
+      </ul>
+    </nav>${toc ? `
+    <aside class="onpage" aria-label="On this page">
+      <p class="onpage-title">On this page</p>
+      <ul>
+          ${toc}
+      </ul>
+    </aside>` : ''}`
+}
+
+/** Docs pages only: previous and next links at the bottom of the page. */
+function pager(from) {
+  const i = DOCS.findIndex(d => d.path === from)
+  if (i < 0) return ''
+  const link = (d, rel, label) => (d
+    ? `<a rel="${rel}" href="${hrefTo(from, d.path)}"><span class="pager-label">${label}</span><span class="pager-title">${esc(d.title)}</span></a>`
+    : '<span></span>')
+  return `<nav class="pager" aria-label="Previous and next page">${link(DOCS[i - 1], 'prev', 'Previous')}${link(DOCS[i + 1], 'next', 'Next')}</nav>`
+}
+
+/** The shared footer: licence, project links and the edit link for this file. */
+function footer(from) {
+  return `<footer class="site-footer">
+    <div class="foot">
+      <p>lazyhub is MIT licensed, by <a href="https://github.com/saketh-kowtha">Saketh Kowtha</a>. Not an official GitHub product.</p>
+      <nav class="foot-links" aria-label="Project links">
+        <a href="${REPO}">GitHub</a>
+        <a href="https://www.npmjs.com/package/lazyhub">npm</a>
+        <a href="${REPO}/releases">Changelog</a>
+        <a href="${REPO}/edit/main/site/${from}">Edit this page</a>
+      </nav>
+      <p class="muted">This site loads no third-party scripts, fonts or trackers.</p>
+    </div>
+  </footer>`
+}
+
+/**
+ * Fill every gen:layout:* block of one page.
+ * @param {string} html the page as it is
+ * @param {string} from its path under site/ (posix), e.g. docs/install.html
+ * @returns {string}
+ */
+export function applyLayout(html, from) {
+  const main = (html.match(/<main\b[\s\S]*?<\/main>/) || [''])[0]
+  let out = replaceBetween(html, 'layout:header', header(from))
+  out = replaceBetween(out, 'layout:nav', nav(from, main))
+  out = replaceBetween(out, 'layout:pager', pager(from))
+  return replaceBetween(out, 'layout:footer', footer(from))
+}
+
+/**
+ * The search index: one entry per page with its h2 sections and a short text for each.
+ * @param {{url: string, html: string}[]} pages url is the site path; html is the page as it will be written
+ * @returns {object[]}
+ */
+export function searchIndex(pages) {
+  return pages.filter(p => p.url !== '404.html').map(({ url, html }) => {
+    const main = (html.match(/<main\b[\s\S]*?<\/main>/) || [''])[0]
+    const title = plain((html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/) || ['', ''])[1])
+    const sections = sectionsOf(main)
+      .map(s => ({ heading: s.heading || title, anchor: s.anchor, text: plain(s.body).slice(0, 240) }))
+    return { title, url, sections }
+  })
+}
+
+/** Every .html under a directory, as posix paths relative to it, sorted. */
+function htmlFiles(dir, prefix = '') {
+  return readdirSync(dir, { withFileTypes: true })
+    .sort((a, b) => (a.name < b.name ? -1 : 1))
+    .flatMap(e => {
+      if (e.isDirectory()) return htmlFiles(join(dir, e.name), `${prefix}${e.name}/`)
+      return e.name.endsWith('.html') ? [`${prefix}${e.name}`] : []
+    })
+}
+
+/**
+ * Everything the site generator owns, as it should be and as it is.
+ * @returns {{file: string, next: string, current: string}[]}
+ */
 export function build() {
   const defaults = readDefaults()
   const tomlText = readFileSync(TOML_PATH, 'utf8')
-  const jobs = [
-    ['keys', renderKeysHtml(defaults)],
-    ['config', renderConfigHtml(defaults, tomlText)],
-  ]
-  return jobs.map(([name, inner]) => {
-    const current = readFileSync(PAGES[name], 'utf8')
-    return { file: PAGES[name], current, next: replaceBetween(current, name, inner) }
+  const inner = { keys: renderKeysHtml(defaults), config: renderConfigHtml(defaults, tomlText) }
+  const pages = htmlFiles(SITE_DIR).map(rel => {
+    const file = join(SITE_DIR, rel)
+    const current = readFileSync(file, 'utf8')
+    const gen = GENERATED[rel]
+    const withTables = gen ? replaceBetween(current, gen, inner[gen]) : current
+    return { file, rel, current, next: applyLayout(withTables, rel) }
   })
+  const index = JSON.stringify(searchIndex(pages.map(p => ({ url: p.rel, html: p.next }))), null, 1) + '\n'
+  return [
+    ...pages.map(({ file, current, next }) => ({ file, current, next })),
+    { file: SEARCH_INDEX, current: existsSync(SEARCH_INDEX) ? readFileSync(SEARCH_INDEX, 'utf8') : '', next: index },
+  ]
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

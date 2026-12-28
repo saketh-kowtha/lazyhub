@@ -1,0 +1,361 @@
+[
+ {
+  "title": "AI and MCP",
+  "url": "docs/ai.html",
+  "sections": [
+   {
+    "heading": "AI and MCP",
+    "anchor": "",
+    "text": "AI and MCP AI providers and setup, AI review, the claims check, the MCP server and the --json commands for agents. This page is being written. Previous Editors Next CLI"
+   }
+  ]
+ },
+ {
+  "title": "CLI",
+  "url": "docs/cli.html",
+  "sections": [
+   {
+    "heading": "CLI",
+    "anchor": "",
+    "text": "CLI Every CLI command and flag. This page is being written. Previous AI and MCP Next Security and privacy"
+   }
+  ]
+ },
+ {
+  "title": "Configuration",
+  "url": "docs/configuration.html",
+  "sections": [
+   {
+    "heading": "Configuration",
+    "anchor": "",
+    "text": "Configuration lazyhub works with no config. Everything here is optional."
+   },
+   {
+    "heading": "The file",
+    "anchor": "file",
+    "text": "Configuration is TOML at ~/.config/lazyhub/lazyhub.toml . The file is sparse: it holds only what you chose, and first run writes a comment header, never a copy of the defaults, so upgrades can change default keys and actions. Changes apply "
+   },
+   {
+    "heading": "Which repository opens",
+    "anchor": "repo",
+    "text": "--repo owner/name (this launch only, never saved) The repository picked in a first-run flow for this launch The repository detected from the current directory (remote URL or gh repo view ) [defaults].repo , with [defaults].repo_host the hos"
+   },
+   {
+    "heading": "Review queue scopes",
+    "anchor": "queue",
+    "text": "The review queue ( g q ) starts on the repository you launched in, from the current directory or --repo . A repository that only came from [defaults].repo , the picker or a owner/repo#123 reference does not narrow it. Without a launch repos"
+   },
+   {
+    "heading": "Themes and terminals",
+    "anchor": "themes",
+    "text": "The default theme uses only your terminal's 16 ANSI colours, so it follows your terminal scheme. Set [theme].name to one of: terminal , lazyhub-dark , lazyhub-light , github-dark , github-light , catppuccin-mocha , catppuccin-latte , tokyo-"
+   },
+   {
+    "heading": "Environment variables",
+    "anchor": "env",
+    "text": "Variable Effect GH_HOST The GitHub host, for Enterprise Server. Read by gh and lazyhub. GH_TOKEN A token for gh , for scripts and CI. NO_COLOR Same as [ui].no_color = true when non-empty. LAZYHUB_GH_CONCURRENCY Positive integer, default the"
+   },
+   {
+    "heading": "Keys and actions",
+    "anchor": "keys",
+    "text": "Key bindings live in [actions.*] (keys plus label and description) and [keymaps.*] . The shipped defaults are on the keybindings page . A binding that matches a value lazyhub once shipped is treated as an old frozen copy and ignored so upgr"
+   },
+   {
+    "heading": "Defaults",
+    "anchor": "defaults",
+    "text": "Built from src/config/defaultConfig.toml (panes: prs, issues, branches, actions, notifications). Any key you leave out keeps this value. [meta] Key Default Notes schema_version \"1.0\" bumped on breaking schema changes config_url \"\" optional "
+   },
+   {
+    "heading": "Full reference",
+    "anchor": "more",
+    "text": "The repository's CONFIG_REFERENCE.md covers the remaining tables (AI providers, agent scope, state) and setup behaviour in more detail. Previous Keybindings Next Editors"
+   }
+  ]
+ },
+ {
+  "title": "Editors",
+  "url": "docs/editors.html",
+  "sections": [
+   {
+    "heading": "Editors",
+    "anchor": "",
+    "text": "Editors Neovim, Vim, VS Code and $EDITOR integration. This page is being written. Previous Configuration Next AI and MCP"
+   }
+  ]
+ },
+ {
+  "title": "Documentation",
+  "url": "docs/index.html",
+  "sections": [
+   {
+    "heading": "Documentation",
+    "anchor": "",
+    "text": "Documentation Start with the install page, then the quickstart. Each page below covers one part of lazyhub. Install Requirements, npm, Homebrew, npx, upgrading and GitHub Enterprise Server. Quickstart First run, signing in with gh, and open"
+   }
+  ]
+ },
+ {
+  "title": "Install",
+  "url": "docs/install.html",
+  "sections": [
+   {
+    "heading": "Install",
+    "anchor": "",
+    "text": "Install Requirements, npm, Homebrew, npx, upgrading, uninstalling and GitHub Enterprise Server. This page is being written. Previous Docs home Next Quickstart"
+   }
+  ]
+ },
+ {
+  "title": "Keybindings",
+  "url": "docs/keybindings.html",
+  "sections": [
+   {
+    "heading": "Keybindings",
+    "anchor": "",
+    "text": "Keybindings The default keys for every view. Press ? inside lazyhub for the keys of the view you are in. This page is generated from the [actions.*] registry in src/config/defaultConfig.toml by scripts/gen-site.mjs , and a test fails if it "
+   },
+   {
+    "heading": "Everywhere",
+    "anchor": "h-global",
+    "text": "Work in every view that is not typing into a field. Everywhere keys Ctrl+A Open the AI assistant overlay (in a focused text field Ctrl+A is start of line) Tab Cycle panes forward 1 to 9 Jump to the Nth active pane (list views only) Shift+Ta"
+   },
+   {
+    "heading": "Review queue",
+    "anchor": "h-queue",
+    "text": "Open it with g q. Each row says why the PR is there. Review queue keys Enter Open the selected pull request o Open the selected pull request in the browser S Review story of the selected pull request: a guided walkthrough of the diff ] Next"
+   },
+   {
+    "heading": "Focus and custom tabs",
+    "anchor": "h-focus",
+    "text": "The Focus dashboard and any tab declared in your config. Focus and custom tabs keys Enter Open the selected item o Open the selected item in the browser ] Next section [ Previous section"
+   },
+   {
+    "heading": "Lists",
+    "anchor": "h-lists",
+    "text": "Movement and search in every list. Lists keys j or Down Move the cursor down k or Up Move the cursor up g g Jump to the top G Jump to the bottom r Refresh the active list / Search the active list"
+   },
+   {
+    "heading": "Pull request list",
+    "anchor": "h-pr-list",
+    "text": "Pull request list keys Enter Open PR detail d Open PR diff m Merge selected PR no default key (command palette) Toggle auto-merge for selected PR (merge picker m, or command palette) a Approve selected PR x Request changes on selected PR c "
+   },
+   {
+    "heading": "Pull request detail",
+    "anchor": "h-pr-detail",
+    "text": "Includes the read-only evidence, claims, collisions, story and why-red views. Pull request detail keys d Open PR diff m Merge selected PR no default key (command palette) Toggle auto-merge for selected PR (merge picker m, or command palette"
+   },
+   {
+    "heading": "Review evidence",
+    "anchor": "h-evidence",
+    "text": "Opened with e from a pull request or Enter in the review queue. Read-only: d opens the read-only diff, Esc goes back. Review evidence keys 1 to 4 Jump to an evidence section: 1 Conversation, 2 Commits, 3 Checks, 4 Files changed"
+   },
+   {
+    "heading": "Review story",
+    "anchor": "h-story",
+    "text": "Opened with s from a pull request. Review story keys n Next step of the review story p Previous step of the review story Enter Open the diff at the selected file Space Expand or collapse the noise step"
+   },
+   {
+    "heading": "CI checks",
+    "anchor": "h-checks",
+    "text": "CI checks keys f Why is CI red? Failing check, log excerpt and the PR lines that likely caused it Enter Show the selected check log o Open the selected check in the browser Ctrl+R Re-run the selected check Esc Leave checks mode"
+   },
+   {
+    "heading": "Diff",
+    "anchor": "h-diff",
+    "text": "Diff keys m Merge selected PR a Approve selected PR x Request changes on selected PR o Open PR in browser v Open the comments view E Open the first changed file, or the cursor line in the diff, in $EDITOR t Jump to a file in the diff T Togg"
+   },
+   {
+    "heading": "PR comments",
+    "anchor": "h-comments",
+    "text": "PR comments keys c Reply to the selected comment e Edit the selected comment Ctrl+X Delete the selected comment (confirms) z Resolve the selected thread f Cycle all / open / resolved J Jump to this line in the diff"
+   },
+   {
+    "heading": "Issue list",
+    "anchor": "h-issue-list",
+    "text": "Issue list keys Enter Open issue detail n Create an issue X Close selected issue l Edit issue labels A Edit issue assignees y Copy issue URL v Mark or unmark the selected issue; y then copies the links of every marked issue o Open issue in "
+   },
+   {
+    "heading": "Issue detail",
+    "anchor": "h-issue-detail",
+    "text": "Issue detail keys l Edit issue labels A Edit issue assignees o Open issue in browser c Comment on the issue Q Quote-reply to the selected comment e Edit your selected comment Ctrl+X Delete your selected comment (confirms) n Load comments th"
+   },
+   {
+    "heading": "Branches",
+    "anchor": "h-branches",
+    "text": "Branches keys Enter Checkout selected branch n Create a new branch Ctrl+X Delete selected branch p Push current branch"
+   },
+   {
+    "heading": "Actions (workflow runs)",
+    "anchor": "h-actions",
+    "text": "Actions (workflow runs) keys Enter or l Open workflow run logs Ctrl+R Re-run selected workflow run X Cancel selected workflow run F Clear workflow branch filter"
+   },
+   {
+    "heading": "Notifications",
+    "anchor": "h-notifications",
+    "text": "Notifications keys Enter Open selected notification target u Mark selected notification as read U Mark all notifications as read"
+   },
+   {
+    "heading": "Leader (Space)",
+    "anchor": "h-leader",
+    "text": "Press Space, then one of these. Leader (Space) keys t Open theme controls from leader mode a Open AI assistant from leader mode ? Open help from leader mode"
+   },
+   {
+    "heading": "Dialogs and pickers",
+    "anchor": "h-dialogs",
+    "text": "Dialogs and pickers keys / Filter log output f Switch between the failure excerpt and the full log Esc Cancel or close the active dialog Enter Confirm the current dialog action j or Down Move down in a dialog list k or Up Move up in a dialo"
+   },
+   {
+    "heading": "Command palette",
+    "anchor": "h-palette",
+    "text": "Opened with : or Space Space. Enter runs the highlighted action, Esc closes. Command palette keys Up or Ctrl+P Move up in the command palette Down or Ctrl+N Move down in the command palette Tab Fill the query with the highlighted action"
+   },
+   {
+    "heading": "Settings",
+    "anchor": "h-settings",
+    "text": "Opened with a comma. Movement and Esc use the shared list and back keys. Settings keys s Configure the OpenAI-compatible endpoint no own key; uses Ctrl+G Save the form (Ctrl+G, the shared submit key, saves it; s no longer does)"
+   },
+   {
+    "heading": "Resolve conflicts",
+    "anchor": "h-conflict",
+    "text": "Opened with C from a conflicting pull request. Resolve conflicts keys s Prepare the local merge so conflicts can be resolved e Open the selected conflicted file in the editor Space Stage or unstage the selected file c Commit and push once e"
+   },
+   {
+    "heading": "New pull request",
+    "anchor": "h-new-pr",
+    "text": "Push prompts shown before the form. New pull request keys p Push the head branch to origin"
+   },
+   {
+    "heading": "Collisions radar",
+    "anchor": "h-collisions",
+    "text": "Opened with K from a pull request. Collisions radar keys Tab or Shift+Tab or K Switch between this PR and the whole repo"
+   },
+   {
+    "heading": "Debug logs",
+    "anchor": "h-logs",
+    "text": "Available with LAZYHUB_DEBUG=1. Debug logs keys y Copy the selected log entry f Cycle the log level filter"
+   },
+   {
+    "heading": "AI review and assistant",
+    "anchor": "h-ai",
+    "text": "AI review and assistant keys s Post this AI review comment n or Space Skip this AI review comment i Edit the comment inline e Edit the comment in $EDITOR PageUp Scroll the assistant transcript to the top PageDown or Ctrl+Shift+G Scroll the "
+   },
+   {
+    "heading": "Custom panes",
+    "anchor": "h-custom-pane",
+    "text": "Panes declared with [panes.<name>] in your config. Custom panes keys y Copy the selected item URL in a custom pane"
+   },
+   {
+    "heading": "First-run setup",
+    "anchor": "h-onboarding",
+    "text": "First-run setup keys q Leave first-run setup without writing anything r Retry loading your repositories Previous Review journey Next Configuration"
+   }
+  ]
+ },
+ {
+  "title": "Performance",
+  "url": "docs/performance.html",
+  "sections": [
+   {
+    "heading": "Performance",
+    "anchor": "",
+    "text": "Performance What lazyhub measures, the budgets, the memory cap and the environment variables that tune it. This page is being written. Previous Security and privacy Next Troubleshooting"
+   }
+  ]
+ },
+ {
+  "title": "Quickstart",
+  "url": "docs/quickstart.html",
+  "sections": [
+   {
+    "heading": "Quickstart",
+    "anchor": "",
+    "text": "Quickstart First run, signing in with gh, launching inside or outside a repository, and how to reference a PR or issue. This page is being written. Previous Install Next Views"
+   }
+  ]
+ },
+ {
+  "title": "Review journey",
+  "url": "docs/review.html",
+  "sections": [
+   {
+    "heading": "Review journey",
+    "anchor": "",
+    "text": "Review journey The review journey from the queue to the diff, step by step. This page is being written. Previous Views Next Keybindings"
+   }
+  ]
+ },
+ {
+  "title": "Security and privacy",
+  "url": "docs/security.html",
+  "sections": [
+   {
+    "heading": "Security and privacy",
+    "anchor": "",
+    "text": "Security and privacy Privacy, authentication through gh, the IPC socket, allow_writes, cached data and how to report a vulnerability. This page is being written. Previous CLI Next Performance"
+   }
+  ]
+ },
+ {
+  "title": "Troubleshooting",
+  "url": "docs/troubleshooting.html",
+  "sections": [
+   {
+    "heading": "Troubleshooting",
+    "anchor": "",
+    "text": "Troubleshooting lazyhub doctor, common problems and frequently asked questions. This page is being written. Previous Performance"
+   }
+  ]
+ },
+ {
+  "title": "Views",
+  "url": "docs/views.html",
+  "sections": [
+   {
+    "heading": "Views",
+    "anchor": "",
+    "text": "Views Every view in lazyhub, from Focus and the PR list to evidence, story and collisions. This page is being written. Previous Quickstart Next Review journey"
+   }
+  ]
+ },
+ {
+  "title": "Your GitHub pull request review queue in the terminal and Neovim",
+  "url": "index.html",
+  "sections": [
+   {
+    "heading": "Your GitHub pull request review queue in the terminal and Neovim",
+    "anchor": "",
+    "text": "Review Alpha. The read-only review journey. Keys, views and config may still change. Your GitHub pull request review queue in the terminal and Neovim A keyboard-driven GitHub workspace for maintainers who review more agent-written PRs than "
+   },
+   {
+    "heading": "What it does",
+    "anchor": "what-title",
+    "text": "Review queue Lists the PRs that wait on you, with the reason on each row. Review evidence Read-only facts, their sources and how fresh they are, for the head commit inspected. Why CI is red The failing check, a log excerpt and the PR lines "
+   },
+   {
+    "heading": "How a review goes",
+    "anchor": "how-title",
+    "text": "Find what needs you The review queue ( g q ) sorts open PRs into needs you, waiting on others and stale. Each row says why. Read the evidence e opens the facts, their sources and their freshness. Anything GitHub did not return says unknown "
+   },
+   {
+    "heading": "Works where you work",
+    "anchor": "where-title",
+    "text": "Terminal Run lazyhub inside a clone, or open one item with lazyhub owner/repo#123 . Neovim A plugin picks PRs, issues, checks and runs, loads review comments as diagnostics, and drafts reviews from a buffer. Needs Neovim 0.10 or newer. Vim "
+   },
+   {
+    "heading": "Privacy and security",
+    "anchor": "privacy-title",
+    "text": "No telemetry No analytics and no crash reporting. Data goes to GitHub through gh , and to an AI provider only if you use an AI feature. Sign-in stays in gh lazyhub has no login of its own and never asks you for a token. Read-only by default"
+   },
+   {
+    "heading": "Install",
+    "anchor": "install-title",
+    "text": "Requires Node.js 20 or later and the gh CLI, signed in with gh auth login . npm Homebrew npm install -g lazyhub brew install saketh-kowtha/tap/lazyhub To try it without installing: npx lazyhub . If your shell cannot find lazyhub after an in"
+   },
+   {
+    "heading": "Questions",
+    "anchor": "faq-title",
+    "text": "Do I need a lazyhub account or a server? No. lazyhub has no login of its own. It uses the gh session you already have. If gh has no session, an interactive start offers to run gh auth login . Does lazyhub send my data anywhere? No telemetry"
+   }
+  ]
+ }
+]
