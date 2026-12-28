@@ -97,3 +97,26 @@ cache, so the longest main-thread block on a 40,000-line file or a large diff is
 (about 2 ms median, 7 ms worst of 9 runs, for 60 rows), far below the 50 ms nav budget. Nothing in
 the app highlights a whole file in one call. Numbers and the rejected-risk notes are in
 `docs/bugs/625.md`. No budget changes; nothing to gate.
+
+## Line-diff frame writer (#619), no-go
+
+A writer that sends only the changed lines of a frame was built and measured, then not shipped: it
+did not reach the go bar (FRAME-BYTES median down at least 50 % on j/k navigation, KTF p95 within
+noise, equivalence test green). Method: the `test/perf/vitals.js` navigation run (80x24 PTY, fake gh,
+30 `j` presses on the PR list, FRAME-BYTES = median bytes of the first frame after each key), run
+alternately with the writer on and with `LAZYHUB_FRAME_DIFF=0`, median of the per-run values.
+macOS, Node 22.20. FRAME-BYTES and KTF are both reported per run, so the run-to-run spread is shown.
+
+| Variant | Runs | FRAME-BYTES median, off to on | KTF-nav p95 median (min to max), off / on |
+|---|---|---|---|
+| Designed (diff only when at most half the lines changed) | 7 | 2,961 B to 2,952 B (1.54x grid both, -0.3 %) | 22.2 ms (18.6 to 30.9) / 23.6 ms (20.9 to 33.1), loaded machine |
+| Same, no half-lines cap (diff whenever fewer bytes) | 5 | 2,961 B to 1,711 B (1.54x to 0.89x grid, -42 %) | 7.4 ms (6.4 to 24.3) / 8.1 ms (7.5 to 8.5), quiet machine |
+
+Why: the 11 `j` presses that only move the cursor inside the visible rows shrink from about 2,960 B to
+470 B (-84 %), but the other 19 scroll the list. A scroll changes every list row, and each row is also
+a line of the sidebar and detail panes, so about 15 of 23 lines change and a whole-line differ (no
+column math, by design) has nothing to skip. The median across the 30 presses is a scroll frame.
+Per run the FRAME-BYTES values did not vary (the fixture is deterministic): 7 of 7 and 5 of 5 equal.
+The KTF cost of the writer is about 0.7 ms at p95 on a quiet machine, inside the spread of the
+loaded one. Details, the Ink assumptions that were checked, and where the code is kept are in
+`docs/bugs/619.md`. No budget changes; FRAME-BYTES stays reported only.
