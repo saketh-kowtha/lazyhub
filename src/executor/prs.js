@@ -1,7 +1,8 @@
 // @ts-nocheck
 // TODO(#197): typed gh PR payload shapes should replace broad JS destructuring.
 import { getRepo, runGh } from './core.js'
-import { withSchemaFallback } from './schema-compat.js'
+import { isSchemaError, withSchemaFallback } from './schema-compat.js'
+import { createPageBatcher, prListBatchArgs } from './pr-list-batch.js'
 
 const PR_LIST_MAX_GRAPHQL_NODES = 100
 // GitHub search never returns more than 1,000 results, so paging stops there.
@@ -111,6 +112,64 @@ export function normalizePRListGraphQL(result) {
     }))
 }
 
+// The fields of one PR list row, shared by the single query and the batched one (#622).
+const PR_LIST_ROW_FIELDS = `
+  number
+  title
+  state
+  author { login }
+  labels(first: 20) { nodes { name color } }
+  reviewRequests(first: 10) {
+    nodes {
+      requestedReviewer {
+        __typename
+        ... on User { login name }
+        ... on Team { name slug organization { login } }
+      }
+    }
+  }
+  commits(last: 1) {
+    nodes {
+      commit {
+        statusCheckRollup {
+          contexts(first: 50) {
+            nodes {
+              __typename
+              ... on CheckRun { name status conclusion startedAt completedAt }
+              ... on StatusContext { context state }
+            }
+          }
+        }
+      }
+    }
+  }
+  reviewDecision
+  updatedAt
+  isDraft
+  headRefName
+  baseRefName
+  assignees(first: 10) { nodes { login name } }
+  body
+  mergeable
+  autoMergeRequest { enabledAt }
+  url
+`
+
+const singleListArgs = ({ query, owner, name, searchQuery, limit, after }) => [
+  'api', 'graphql',
+  '-f', `query=${query}`,
+  '-f', `owner=${owner}`,
+  '-f', `name=${name}`,
+  '-f', `searchQuery=${searchQuery}`,
+  '-F', `limit=${limit}`,
+  ...(after ? ['-f', `after=${after}`] : []),
+]
+const firstPageBatcher = createPageBatcher({
+  runBatch: requests => runGh(prListBatchArgs(PR_LIST_ROW_FIELDS, requests)),
+  runSingle: request => runGh(singleListArgs(request)),
+  isShapeError: isSchemaError,
+})
+
 /**
  * List pull requests for a repo with optional filters.
  * @param repo
@@ -128,64 +187,21 @@ export async function listPRs(repo, filter = {}) {
         nodes {
           __typename
           ... on PullRequest {
-            number
-            title
-            state
-            author { login }
-            labels(first: 20) { nodes { name color } }
-            reviewRequests(first: 10) {
-              nodes {
-                requestedReviewer {
-                  __typename
-                  ... on User { login name }
-                  ... on Team { name slug organization { login } }
-                }
-              }
-            }
-            commits(last: 1) {
-              nodes {
-                commit {
-                  statusCheckRollup {
-                    contexts(first: 50) {
-                      nodes {
-                        __typename
-                        ... on CheckRun { name status conclusion startedAt completedAt }
-                        ... on StatusContext { context state }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-            reviewDecision
-            updatedAt
-            isDraft
-            headRefName
-            baseRefName
-            assignees(first: 10) { nodes { login name } }
-            body
-            mergeable
-            autoMergeRequest { enabledAt }
-            url
-          }
+${PR_LIST_ROW_FIELDS}          }
         }
       }
       repository(owner: $owner, name: $name) { id }
     }
   `
   // Page through the search connection (<=100 nodes per call, sequentially) until `wanted` rows are in.
+  // The first page of each list asked in the same tick shares one gh call (#622); later pages are single.
+  const readPage = (limit, after) => (after
+    ? runGh(singleListArgs({ query, owner, name, searchQuery: queryText, limit, after }))
+    : firstPageBatcher({ query, owner, name, searchQuery: queryText, limit }))
   const nodes = []
   let after = null
   while (nodes.length < wanted) {
-    const result = await runGh([
-      'api', 'graphql',
-      '-f', `query=${query}`,
-      '-f', `owner=${owner}`,
-      '-f', `name=${name}`,
-      '-f', `searchQuery=${queryText}`,
-      '-F', `limit=${Math.min(PR_LIST_MAX_GRAPHQL_NODES, wanted - nodes.length)}`,
-      ...(after ? ['-f', `after=${after}`] : []),
-    ])
+    const result = await readPage(Math.min(PR_LIST_MAX_GRAPHQL_NODES, wanted - nodes.length), after)
     const search = result?.data?.search
     nodes.push(...(search?.nodes || []))
     if (!search?.pageInfo?.hasNextPage || !search.pageInfo.endCursor) break
