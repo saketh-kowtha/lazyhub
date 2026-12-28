@@ -375,7 +375,7 @@ export function fuzzyScore(label, query) {
 const PALETTE_SCOPE = {
   'pr-list': 'pr-list', 'pr-detail': 'pr-detail', diff: 'diff', issues: 'issue-list',
   'issues-detail': 'issue-detail', branches: 'branch-list', actions: 'workflow-list',
-  notifications: 'notification-list',
+  notifications: 'notification-list', queue: 'queue-list',
 }
 
 function keyLiveIn(action, context) {
@@ -386,18 +386,56 @@ function keyLiveIn(action, context) {
 }
 
 /**
+ * Split a trailing number off the query: "go to pr 15474" -> { text: 'go to pr', number: 15474 }.
+ * @param {string} query user query
+ * @returns {{ text: string, number: number|null }} the words and the number (null when none is typed)
+ */
+export function splitNumberArg(query) {
+  const m = String(query ?? '').trim().match(/^(.*?)\s*#?(\d+)$/)
+  if (!m || !m[1]) return { text: String(query ?? ''), number: null }
+  return { text: m[1], number: Number.parseInt(m[2], 10) }
+}
+
+/**
+ * What Tab puts in the query for an action: the label, without the "#..." placeholder of an
+ * action that takes a number, so the number can be typed straight after it.
+ * @param {object} action palette action
+ * @returns {string} query text
+ */
+export function completionFor(action) {
+  const label = action.numberArg ? action.label.replace(/\s*#….*$/, '') : action.label
+  return `${label} `
+}
+
+/**
+ * The argument text after the action's label in the query (the number of a "Go to" action).
+ * @param {object} action palette action
+ * @param {string} query user query
+ * @returns {string} argument text
+ */
+export function argsFor(action, query) {
+  if (action.numberArg) return String(splitNumberArg(query).number ?? '')
+  const q = String(query ?? '').trim()
+  return q.toLowerCase().startsWith(action.label.toLowerCase()) ? q.slice(action.label.length).trim() : ''
+}
+
+/**
  * Filter and rank actions for the given query and current context.
  *
  * @param {object[]} actions   — full action list
  * @param {string}   query     — user query (may be empty)
  * @param {string}   context   — resolved context string from resolveContext()
  * @param {number}   [limit=8] max results to return
+ * @param {object}   [runCtx]  the context run() will get; an action whose `when` says it cannot work there is not listed
  * @returns {object[]}         — scored and sorted actions (score attached as ._score)
  */
-export function filterActions(actions, query, context, limit = 8) {
+export function filterActions(actions, query, context, limit = 8, runCtx = undefined) {
   const results = []
+  const { text, number } = splitNumberArg(query)
 
   for (let action of actions) {
+    // An action that needs something this view cannot give is hidden, not listed as a no-op (#709).
+    if (runCtx && action.when && !action.when(runCtx)) continue
     // Context gate: skip actions not relevant to current view
     const ctx = Array.isArray(action.context) ? action.context : [action.context]
     if (!ctx.includes('global') && !ctx.includes(context) && !ctx.includes('*')) {
@@ -407,9 +445,11 @@ export function filterActions(actions, query, context, limit = 8) {
     // Show a key only where it is bound: `Checkout [b]` is a PR-list key, not a PR-detail one (#449).
     if (action.keys?.length && !keyLiveIn(action, context)) action = { ...action, keys: [] }
 
-    const labelScore = fuzzyScore(action.label, query)
-    const hintScore  = action.hint ? fuzzyScore(action.hint, query) : -1
-    const idScore    = fuzzyScore(action.id, query)
+    // "Go to PR 15474": the number is the action's argument, so only the words are matched.
+    const q = action.numberArg && number != null ? text : query
+    const labelScore = fuzzyScore(action.label, q)
+    const hintScore  = action.hint ? fuzzyScore(action.hint, q) : -1
+    const idScore    = fuzzyScore(action.id, q)
     const score = Math.max(labelScore, hintScore, idScore)
 
     if (score >= 0) {
@@ -476,7 +516,8 @@ export function buildActions({ onNavigate, onTheme, onClose, onQuit, themes = []
     category: 'global',
     context:  'global',
     keys:     ['?'],
-    run:      (ctx) => { onClose(); ctx.onHelp?.() },
+    when:     ctx => !!ctx.onHelp,
+    run:      (ctx) => { onClose(); ctx.onHelp() },
   })
 
   actions.push({
@@ -486,7 +527,8 @@ export function buildActions({ onNavigate, onTheme, onClose, onQuit, themes = []
     category: 'global',
     context:  'global',
     keys:     [],
-    run:      (ctx) => { onClose(); ctx.onSwitchRepo?.() },
+    when:     ctx => !!ctx.onSwitchRepo,
+    run:      (ctx) => { onClose(); ctx.onSwitchRepo() },
   })
 
   actions.push({
@@ -496,7 +538,8 @@ export function buildActions({ onNavigate, onTheme, onClose, onQuit, themes = []
     category: 'global',
     context:  'global',
     keys:     ['r'],
-    run:      (ctx) => { onClose(); ctx.onRefresh?.() },
+    when:     ctx => !!ctx.onRefresh,
+    run:      (ctx) => { onClose(); ctx.onRefresh() },
   })
 
   actions.push({
@@ -549,12 +592,24 @@ export function buildActions({ onNavigate, onTheme, onClose, onQuit, themes = []
     category: 'pr',
     context:  'pr-list',
     keys:     ['Enter'],
+    when:     ctx => !!(ctx.openItem || ctx.selectedItem?.number),
     run:      (ctx) => {
-      if (ctx.selectedItem) {
-        onNavigate({ pane: 'prs', view: 'detail', itemNumber: ctx.selectedItem.number })
-        onClose()
-      }
+      onClose()
+      if (ctx.openItem) ctx.openItem('detail')
+      else onNavigate({ pane: 'prs', view: 'detail', itemNumber: ctx.selectedItem.number })
     },
+  })
+
+  // The queue is read-only: Enter opens the row's evidence view, and so does this.
+  actions.push({
+    id:       'queue.open',
+    label:    'Open PR',
+    hint:     'Open the focused pull request of the review queue',
+    category: 'pr',
+    context:  'queue',
+    keys:     ['Enter'],
+    when:     ctx => !!ctx.openItem,
+    run:      (ctx) => { onClose(); ctx.openItem('detail') },
   })
 
   actions.push({
@@ -564,11 +619,11 @@ export function buildActions({ onNavigate, onTheme, onClose, onQuit, themes = []
     category: 'pr',
     context:  ['pr-list', 'pr-detail'],
     keys:     ['d'],
+    when:     ctx => !!(ctx.openItem || ctx.selectedItem?.number),
     run:      (ctx) => {
-      if (ctx.selectedItem) {
-        onNavigate({ pane: 'prs', view: 'diff', itemNumber: ctx.selectedItem.number })
-        onClose()
-      }
+      onClose()
+      if (ctx.openItem) ctx.openItem('diff')
+      else onNavigate({ pane: 'prs', view: 'diff', itemNumber: ctx.selectedItem.number })
     },
   })
 
@@ -705,11 +760,37 @@ export function buildActions({ onNavigate, onTheme, onClose, onQuit, themes = []
     category: 'pr',
     context:  ['pr-list', 'pr-detail'],
     keys:     ['y'],
+    when:     ctx => !!ctx.selectedItem?.url,
     run:      (ctx) => {
-      if (ctx.selectedItem?.url) {
-        onClose()
-        copyToClipboard(ctx.selectedItem.url)
-      }
+      onClose()
+      return copyToClipboard(ctx.selectedItem.url)
+    },
+  })
+
+  // ── Issue list context ──────────────────────────────────────────────────────
+
+  actions.push({
+    id:       'issue.open-selected',
+    label:    'Open Issue',
+    hint:     'Open the focused issue',
+    category: 'issue',
+    context:  'issues',
+    keys:     ['Enter'],
+    when:     ctx => !!ctx.openItem,
+    run:      (ctx) => { onClose(); ctx.openItem('detail') },
+  })
+
+  actions.push({
+    id:       'issue.copy-url',
+    label:    'Copy Issue URL',
+    hint:     'Copy the issue URL to clipboard',
+    category: 'issue',
+    context:  'issues',
+    keys:     ['y'],
+    when:     ctx => !!ctx.selectedItem?.url,
+    run:      (ctx) => {
+      onClose()
+      return copyToClipboard(ctx.selectedItem.url)
     },
   })
 
@@ -734,17 +815,12 @@ export function buildActions({ onNavigate, onTheme, onClose, onQuit, themes = []
   actions.push({
     id:       'pr.scope.cycle',
     label:    'Cycle PR Scope',
-    hint:     'Cycle filter: all → own → reviewing',
+    hint:     'Cycle scope: all → own → reviewing → oldest first',
     category: 'pr',
     context:  'pr-list',
     keys:     [],
-    run:      (ctx) => {
-      const scopes = ['all', 'own', 'reviewing']
-      const cur = ctx.prScope || 'all'
-      const next = scopes[(scopes.indexOf(cur) + 1) % scopes.length]
-      onNavigate({ pane: 'prs', filter: next })
-      onClose()
-    },
+    when:     ctx => !!ctx.onCycleScope,
+    run:      (ctx) => { onClose(); ctx.onCycleScope() },
   })
 
   // Goto by number
@@ -755,14 +831,13 @@ export function buildActions({ onNavigate, onTheme, onClose, onQuit, themes = []
     category: 'navigation',
     context:  'global',
     keys:     [],
+    numberArg: true,
     run:      (ctx) => {
-      // The palette's Tab-complete fills in the action name; user appends number.
-      // This run() is called with ctx.args from the palette.
+      // The palette's Tab-complete fills in the action name; the number typed after it is _args.
       const num = parseInt(ctx._args, 10)
-      if (!isNaN(num)) {
-        onNavigate({ pane: 'prs', view: 'detail', itemNumber: num })
-        onClose()
-      }
+      if (!(num > 0)) throw new Error('Type a PR number after "Go to PR"')
+      onNavigate({ pane: 'prs', view: 'detail', itemNumber: num })
+      onClose()
     },
   })
 
@@ -773,16 +848,16 @@ export function buildActions({ onNavigate, onTheme, onClose, onQuit, themes = []
     category: 'navigation',
     context:  'global',
     keys:     [],
+    numberArg: true,
     run:      (ctx) => {
       const num = parseInt(ctx._args, 10)
-      if (!isNaN(num)) {
-        onNavigate({ pane: 'issues', view: 'detail', itemNumber: num })
-        onClose()
-      }
+      if (!(num > 0)) throw new Error('Type an issue number after "Go to Issue"')
+      onNavigate({ pane: 'issues', view: 'detail', itemNumber: num })
+      onClose()
     },
   })
 
-  return actions.map(withRegistryKeys).map(guardWrite)
+  return actions.map(withRegistryKeys).map(withWriteTarget).map(guardWrite)
 }
 
 /**
@@ -799,6 +874,12 @@ export function confirmationFor(action, ctx = {}) {
   const title = ctx.selectedItem?.title ? ` (${sanitize(String(ctx.selectedItem.title))})` : ''
   const message = typeof action.confirmText === 'function' ? action.confirmText(ctx) : `${action.label}?`
   return { message: `${message}${title}`, destructive: !!action.destructive }
+}
+
+// A write on a PR needs the PR and its repository; without them the action is not listed (#709).
+function withWriteTarget(action) {
+  if (!action.write || action.when) return action
+  return { ...action, when: ctx => !!(ctx.selectedItem?.number && ctx.repo) }
 }
 
 function guardWrite(action) {

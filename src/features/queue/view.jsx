@@ -34,6 +34,7 @@ import { displayWidth, truncateEllipsis, sanitize, sanitizePath, shortAge, TextI
 import { columnWidth, fitCell, fitGap } from '../../ui/row-layout.js'
 import { firstActionKey, matchesAction } from '../../config/actions.js'
 import { useInput } from '../../hooks/useSafeInput.js'
+import { usePaletteBridge } from '../../hooks/usePaletteBridge.js'
 import { useCoveredInterval } from '../../shell/covered.js'
 import {
   ciCell, countsAreLowerBounds, failureNextStep, fitQueueHeader, freshnessMark, groupQueue, matchesFind, partialSummary, rowWhy,
@@ -358,6 +359,13 @@ function QueueScreen({ onOpen, onOpenRow, onPaneState, innerWidth, listHeight, q
   useEffect(() => {
     if (focusedKey && selection.key !== focusedKey && found < 0) remember({ group: group.id, key: focusedKey })
   }, [focusedKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The palette opens the focused row and refreshes like Enter and `r` (#709). The queue is
+  // read-only, so it offers no row item: nothing that writes to a PR is listed here.
+  usePaletteBridge(onPaneState, 'queue', {
+    open: () => { if (focused && onOpen) { remember({ group: group.id, key: keyOf(focused) }); onOpen(focused) } },
+    refresh: () => queue.refresh(),
+  })
 
   // The footer and ? help offer `f` only when the focused row may be red (WHEN in ui/actions.js).
   const redRow = focused ? mayBeRed(focused) : false
