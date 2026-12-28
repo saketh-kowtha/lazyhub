@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { hasOverlongLine, MAX_HIGHLIGHT_LINE_CHARS } from '../../../highlight.js'
 import { t } from '../../../theme.js'
 import { stripAnsi } from '../../../utils-core.js'
 import { expandTabs, syntaxHighlight } from './highlight.js'
@@ -30,15 +31,45 @@ describe('entity decoding order', () => {
   })
 })
 
+describe('long-line highlight cap (#625)', () => {
+  const minified = 'var a=function(b,c){return b+c*"x"}+'.repeat(Math.ceil(500 * 1024 / 36)) + '0'
+
+  it('renders a 500 KB minified line plain and within the per-row budget', () => {
+    syntaxHighlight('const warm = 1', 'javascript', null, t) // load hljs outside the timed region
+    const times = []
+    let out
+    for (let i = 0; i < 5; i++) {
+      const s = performance.now()
+      out = syntaxHighlight(minified + ' '.repeat(i), 'javascript', null, t)
+      times.push(performance.now() - s)
+    }
+    times.sort((a, b) => a - b)
+    expect(times[2]).toBeLessThan(25) // uncapped this is ~500 ms; 5 ms target, slack for loaded CI
+    expect(stripAnsi(out).trimEnd()).toBe(minified)
+    expect(out).toBe(syntaxHighlight(minified + '    ', null, null, t))
+  })
+
+  it('treats lines up to the cap as highlightable and leaves normal lines unchanged', () => {
+    expect(hasOverlongLine('a'.repeat(MAX_HIGHLIGHT_LINE_CHARS))).toBe(false)
+    expect(hasOverlongLine('a'.repeat(MAX_HIGHLIGHT_LINE_CHARS + 1))).toBe(true)
+    expect(hasOverlongLine('ok\n' + 'a'.repeat(MAX_HIGHLIGHT_LINE_CHARS + 1) + '\nok')).toBe(true)
+    expect(hasOverlongLine(('short line\n').repeat(2000))).toBe(false) // long block, short lines
+    expect(stripAnsi(syntaxHighlight('const x = 1', 'javascript', null, t))).toBe('const x = 1')
+  })
+})
+
 describe('syntax cache memory bound (#621)', () => {
   it('stays inside its byte budget with huge lines, and a trim under pressure empties it', async () => {
     const { clearSyntaxCache, syntaxCacheStats, SYNTAX_CACHE_MAX_BYTES } = await import('./highlight.js')
     const { setPressureProbe } = await import('../../../memory/pressure.js')
     clearSyntaxCache()
-    for (let i = 0; i < 60; i++) syntaxHighlight(`const v${i} = "${'x'.repeat(60_000)}${i}"`, 'javascript', null, t)
+    // Lines stay under the #625 long-line cap (overlong lines are never highlighted or cached), so it takes
+    // a few hundred ~4 KB lines to pass the byte budget.
+    const n = 700
+    for (let i = 0; i < n; i++) syntaxHighlight(`const v${i} = "${'x'.repeat(4_000)}${i}"`, 'javascript', null, t)
     const stats = syntaxCacheStats()
-    expect(stats.bytes).toBeLessThanOrEqual(SYNTAX_CACHE_MAX_BYTES + 60_100 * 4 * 8) // the newest entry is always kept
-    expect(stats.entries).toBeLessThan(60)
+    expect(stats.bytes).toBeLessThanOrEqual(SYNTAX_CACHE_MAX_BYTES + 4_100 * 4 * 8) // the newest entry is always kept
+    expect(stats.entries).toBeLessThan(n)
     expect(stats.entries).toBeGreaterThan(0)
     const release = setPressureProbe(() => ({ used: 90, limit: 100 }))
     try {

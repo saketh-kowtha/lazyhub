@@ -5,7 +5,7 @@
 
 import { createLruCache } from '../../../cache.js'
 import { logSwallowed } from '../../../contain.js'
-import { getHljs } from '../../../highlight.js'
+import { getHljs, hasOverlongLine } from '../../../highlight.js'
 import { checkPressure, registerTrimmer } from '../../../memory/pressure.js'
 import { applyThemeStyle, expandTabs } from '../../../utils.js'
 
@@ -145,7 +145,7 @@ export function clearSyntaxCache() { for (const key of _syntaxCache.keys()) _syn
  */
 export function syntaxHighlight(rawCode, lang, bgColor, t) {
   const code = expandTabs(rawCode)
-  if (!lang) {
+  if (!lang || hasOverlongLine(code)) { // overlong rows render plain (#625)
     return applyThemeStyle(code, t.syntax.default, bgColor)
   }
   const cacheKey = `${lang}:${bgColor}:${code}`
