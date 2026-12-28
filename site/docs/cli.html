@@ -80,7 +80,7 @@
     <h2 id="usage">Usage</h2>
     <pre><code>lazyhub                              open the TUI for the current repository
 lazyhub --repo owner/name            open that repository instead of the detected one
-lazyhub &lt;reference&gt;                  open a PR or issue directly (read-only)
+lazyhub &lt;reference&gt;                  open a PR or issue directly
 lazyhub &lt;command&gt; [options]</code></pre>
     <p>A reference is one of these forms:</p>
     <table>
@@ -92,6 +92,7 @@ lazyhub &lt;command&gt; [options]</code></pre>
         <tr><th scope="row"><code>https://github.com/owner/repo/pull/123</code></th><td>A pull request URL. Issue URLs work too, as <code>/issues/123</code>. Your configured GitHub Enterprise host works as well.</td></tr>
       </tbody>
     </table>
+    <p>A pull request opens in its detail view and an issue in its detail view, the same views you reach from the lists, with the same keys. A reference does not make the item read-only: approve, request changes and merge work on it, and each asks you to confirm first.</p>
 
     <h2 id="options">Options</h2>
     <table>
@@ -112,7 +113,7 @@ lazyhub &lt;command&gt; [options]</code></pre>
       <caption class="sr-only">All commands</caption>
       <thead><tr><th scope="col">Command</th><th scope="col">Use</th></tr></thead>
       <tbody>
-        <tr><th scope="row"><code>doctor</code></th><td>Check setup, auth and review-coverage evidence. <a href="#doctor">Details</a>.</td></tr>
+        <tr><th scope="row"><code>doctor</code></th><td>Check setup and your gh login. <code>--coverage</code> adds review-coverage evidence. <a href="#doctor">Details</a>.</td></tr>
         <tr><th scope="row"><code>ai</code></th><td>Show AI providers and manage the opt-in CLI login. <a href="#ai">Details</a>.</td></tr>
         <tr><th scope="row"><code>feedback</code></th><td>Prepare a pre-filled issue with redacted diagnostics. <a href="#feedback">Details</a>.</td></tr>
         <tr><th scope="row"><code>status</code></th><td>Print review, CI and notification counts. <a href="#status">Details</a>.</td></tr>
@@ -145,7 +146,7 @@ lazyhub story 123 --json</code></pre>
       </tbody>
     </table>
     <p>A <code>&lt;pr&gt;</code> is <code>123</code>, <code>'#123'</code>, <code>owner/name#123</code> or a pull request URL. Without <code>--repo</code>, the repository of the current directory is used, or the saved default.</p>
-    <p>Each command prints one JSON document on stdout. On failure it prints one plain line on stderr. The exit codes are:</p>
+    <p>Each command prints one JSON document on stdout. On failure it prints one plain line on stderr, and with <code>--json</code> also a JSON error document on stdout. The exit codes are:</p>
     <table>
       <caption class="sr-only">Exit codes for review commands</caption>
       <thead><tr><th scope="col">Code</th><th scope="col">Meaning</th></tr></thead>
@@ -248,7 +249,7 @@ lazyhub mcp-server</code></pre>
       <caption class="sr-only">Diagnostic commands</caption>
       <thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
       <tbody>
-        <tr><th scope="row"><code>lazyhub --debug-state</code></th><td>Writes a timestamped JSON file with the current state to <code>~/.cache/lazyhub/</code>. It prints the file path and the state. Each run writes a new file. In the app, <kbd>Ctrl+D</kbd> does the same.</td></tr>
+        <tr><th scope="row"><code>lazyhub --debug-state</code></th><td>Prints the newest saved debug-state file in <code>~/.cache/lazyhub/</code>, as its path and its contents. It writes a new file only when none exists yet, and that file holds the environment only. It does not write a new file on each run. In the app, <kbd>Ctrl+D</kbd> writes a new timestamped snapshot, with the app state, each time you press it.</td></tr>
         <tr><th scope="row"><code>lazyhub perf report</code></th><td>Summarises the timings recorded with <code>LAZYHUB_PERF=1</code>. The output is tab-separated: operation, count, p50, p95 and max.</td></tr>
         <tr><th scope="row"><code>lazyhub --print-heap-limit</code></th><td>Prints the V8 heap limit as JSON (<code>heapLimitMb</code>, <code>capped</code>) and exits. The test suite uses it.</td></tr>
       </tbody>
@@ -265,10 +266,10 @@ lazyhub mcp-server</code></pre>
         <tr><th scope="row"><code>GITHUB_TOKEN</code></th><td>If set, lazyhub first tries to sign <code>gh</code> in with it when an interactive launch starts a sign-in.</td></tr>
         <tr><th scope="row"><code>NO_COLOR</code></th><td>Any non-empty value turns off colour. Same as <code>[ui].no_color = true</code>.</td></tr>
         <tr><th scope="row"><code>LAZYHUB_GH_CONCURRENCY</code></th><td>How many <code>gh</code> processes run at once. A positive whole number. The default is the CPU count, clamped to 2 to 8.</td></tr>
-        <tr><th scope="row"><code>LAZYHUB_SYNC_OUTPUT</code></th><td>Set to <code>0</code> or <code>1</code> to turn synchronized terminal output off or on. By default it is on only in terminals that support it.</td></tr>
+        <tr><th scope="row"><code>LAZYHUB_SYNC_OUTPUT</code></th><td>Set to <code>0</code> or <code>1</code> to turn synchronized terminal output off or on. By default it is on only in a short list of terminals known to support it, and never inside tmux or screen.</td></tr>
         <tr><th scope="row"><code>LAZYHUB_NO_COMPILE_CACHE</code></th><td>Set to <code>1</code> to turn off Node's on-disk compile cache.</td></tr>
         <tr><th scope="row"><code>LAZYHUB_PERF</code></th><td>Set to <code>1</code> to record local timings. Read them with <code>lazyhub perf report</code>.</td></tr>
-        <tr><th scope="row"><code>LAZYHUB_HEAP_CAP</code></th><td>Sets the memory cap in MB. <code>0</code> turns it off.</td></tr>
+        <tr><th scope="row"><code>LAZYHUB_HEAP_CAP</code></th><td>Sets the memory cap in MB, from 128 to 4096. <code>0</code> or <code>off</code> turns it off.</td></tr>
         <tr><th scope="row"><code>LAZYHUB_NO_DAEMON</code></th><td>Set to <code>1</code> to stop lazyhub from starting the helper.</td></tr>
       </tbody>
     </table>

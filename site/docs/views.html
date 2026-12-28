@@ -83,7 +83,7 @@
 
     <h2 id="focus">Focus</h2>
     <p>The start view. It shows PRs waiting for your review, your open PRs and issues assigned to you. Focus can also hold custom tabs that you declare in your config.</p>
-    <p><strong>Open:</strong> <kbd>g</kbd> then <kbd>h</kbd>. lazyhub starts here unless <code>default_pane</code> is set to <code>"queue"</code>.</p>
+    <p><strong>Open:</strong> <kbd>g</kbd> then <kbd>h</kbd>. lazyhub starts here unless <code>default_pane</code> names another pane or is set to <code>"queue"</code>.</p>
     <p><strong>Useful keys:</strong> <kbd>j</kbd>/<kbd>k</kbd> move, <kbd>Enter</kbd> opens the selected item, <kbd>r</kbd> refreshes. See <a href="keybindings.html#focus">Focus keys</a>.</p>
 
     <h2 id="pr-list">PR list</h2>
@@ -92,7 +92,7 @@
     <p><strong>Useful keys:</strong> <kbd>Enter</kbd> opens the PR detail, <kbd>d</kbd> the diff, <kbd>s</kbd> changes the scope, <kbd>f</kbd> changes the state filter, <kbd>p</kbd> previews. <kbd>n</kbd> starts a new PR. See <a href="keybindings.html#pr-list">PR list keys</a>.</p>
 
     <h2 id="pr-detail">PR detail</h2>
-    <p>One PR, in full: the conversation, commits, checks and files changed. Write actions live here, such as approve, request changes, comment and merge. Writes you start from here ask for confirmation first.</p>
+    <p>One PR, in full: the conversation, commits, checks and files changed. Write actions live here: approve, request changes and merge. Each opens a dialog that you submit or confirm before anything is sent. Comments are in the comments view, opened with <kbd>v</kbd>.</p>
     <p><strong>Open:</strong> <kbd>Enter</kbd> on a row in the PR list. Smart Enter can open a failed log or the diff instead. See <a href="configuration.html">Configuration</a>.</p>
     <p><strong>Useful keys:</strong> <kbd>e</kbd> evidence, <kbd>f</kbd> why CI is red, <kbd>V</kbd> claims, <kbd>K</kbd> collisions, <kbd>s</kbd> story, <kbd>c</kbd> checks, <kbd>d</kbd> diff, <kbd>v</kbd> comments. See <a href="keybindings.html#pr-detail">PR detail keys</a>.</p>
 
@@ -102,7 +102,7 @@
     <p><strong>Useful keys:</strong> <kbd>]</kbd> and <kbd>[</kbd> move between files, <kbd>w</kbd> switches split and unified, <kbd>T</kbd> shows the file tree, <kbd>t</kbd> jumps to a file, <kbd>{</kbd> and <kbd>}</kbd> move between threads, <kbd>c</kbd> adds an inline comment, <kbd>E</kbd> opens it in your editor ($EDITOR). See <a href="keybindings.html#diff">Diff keys</a>.</p>
 
     <h2 id="comments">Comments</h2>
-    <p>The review comment threads of a PR. Replies, edits and resolve are writes. They ask for confirmation first.</p>
+    <p>The review threads and the conversation comments of a PR. Replying and editing open a form that you submit. Deleting asks you to confirm. Resolving a thread takes effect at once, with no confirmation.</p>
     <p><strong>Open:</strong> <kbd>v</kbd> in a PR.</p>
     <p><strong>Useful keys:</strong> <kbd>c</kbd> replies, <kbd>e</kbd> edits, <kbd>z</kbd> resolves, <kbd>f</kbd> filters, <kbd>J</kbd> jumps to the line in the diff. See <a href="keybindings.html#comments">Comment keys</a>.</p>
 

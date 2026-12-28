@@ -106,7 +106,7 @@ lazyhub doctor</code></pre>
       <tbody>
         <tr><th scope="row"><code>lazyhub --version</code></th><td>Prints the version number and exits. <code>-v</code> works too.</td></tr>
         <tr><th scope="row"><code>gh auth status</code></th><td>Shows the account <code>gh</code> is signed in to. This is a <code>gh</code> command, not a lazyhub one.</td></tr>
-        <tr><th scope="row"><code>lazyhub doctor</code></th><td>Checks the config file, that <code>gh</code> is installed and signed in, and prints review-coverage evidence. It changes nothing. Add <code>--json</code> for scripts. Exit code 0 means the checks passed.</td></tr>
+        <tr><th scope="row"><code>lazyhub doctor</code></th><td>Checks the config file, that <code>gh</code> is installed and signed in. It changes nothing. Add <code>--coverage</code> for the review-coverage evidence. Add <code>--json</code> for scripts. Exit code 0 means the checks passed.</td></tr>
       </tbody>
     </table>
     <p>If your shell says <code>lazyhub: command not found</code> right after an install, open a new terminal or run <code>hash -r</code>. Also check that the npm global bin folder is on your <code>PATH</code>. Run <code>npm prefix -g</code> and look in its <code>bin</code> folder.</p>

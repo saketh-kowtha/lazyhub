@@ -72,7 +72,7 @@
    {
     "heading": "Usage",
     "anchor": "usage",
-    "text": "lazyhub open the TUI for the current repository lazyhub --repo owner/name open that repository instead of the detected one lazyhub <reference> open a PR or issue directly (read-only) lazyhub <command> [options] A reference is one of these f"
+    "text": "lazyhub open the TUI for the current repository lazyhub --repo owner/name open that repository instead of the detected one lazyhub <reference> open a PR or issue directly lazyhub <command> [options] A reference is one of these forms: Refere"
    },
    {
     "heading": "Options",
@@ -82,7 +82,7 @@
    {
     "heading": "Commands",
     "anchor": "commands",
-    "text": "All commands Command Use doctor Check setup, auth and review-coverage evidence. Details . ai Show AI providers and manage the opt-in CLI login. Details . feedback Prepare a pre-filled issue with redacted diagnostics. Details . status Print "
+    "text": "All commands Command Use doctor Check setup and your gh login. --coverage adds review-coverage evidence. Details . ai Show AI providers and manage the opt-in CLI login. Details . feedback Prepare a pre-filled issue with redacted diagnostics"
    },
    {
     "heading": "Review commands for scripts and agents",
@@ -127,7 +127,7 @@
    {
     "heading": "Diagnostics",
     "anchor": "diagnostics",
-    "text": "Diagnostic commands Command What it does lazyhub --debug-state Writes a timestamped JSON file with the current state to ~/.cache/lazyhub/ . It prints the file path and the state. Each run writes a new file. In the app, Ctrl+D does the same."
+    "text": "Diagnostic commands Command What it does lazyhub --debug-state Prints the newest saved debug-state file in ~/.cache/lazyhub/ , as its path and its contents. It writes a new file only when none exists yet, and that file holds the environment"
    },
    {
     "heading": "Environment variables",
@@ -605,12 +605,12 @@
    {
     "heading": "3. Check why CI is red",
     "anchor": "why-red",
-    "text": "If a check failed, press f to see why. The view shows the failing check, a log excerpt, and the PR lines that likely caused it. Press f inside a log to switch between the excerpt and the full log."
+    "text": "If a check failed, press f on a queue row or in the full PR to see why. The view shows the failing check, a log excerpt, and the PR lines that likely caused it. Press f inside a log to switch between the excerpt and the full log."
    },
    {
     "heading": "4. Check the claims in the description",
     "anchor": "claims",
-    "text": "Press V to check the claims in the PR description. Examples are \"fixes #N\", \"adds tests\" and \"no breaking changes\". Each claim is marked: Claim statuses Status Meaning verified The diff supports the claim. The view cites the files and lines"
+    "text": "In the full PR, press V to check the claims in the PR description. Examples are \"fixes #N\", \"adds tests\" and \"no breaking changes\". Each claim is marked: Claim statuses Status Meaning verified The diff supports the claim. The view cites the"
    },
    {
     "heading": "5. Read the diff",
@@ -620,7 +620,7 @@
    {
     "heading": "6. Comment or review on GitHub",
     "anchor": "comment-review",
-    "text": "Open the full PR with Enter from the evidence view. This is where write actions live. Press c to comment. Press a to approve, x to request changes, or m to merge. Every write you start asks for confirmation first. Nothing is posted or merge"
+    "text": "Open the full PR with Enter from the evidence view. This is where write actions live. Press a to approve, x to request changes, or m to merge. In the full PR, c enters checks navigation, not comments. Press v to open the comments view, then"
    },
    {
     "heading": "What lazyhub never does",
@@ -738,7 +738,7 @@
    {
     "heading": "Focus",
     "anchor": "focus",
-    "text": "The start view. It shows PRs waiting for your review, your open PRs and issues assigned to you. Focus can also hold custom tabs that you declare in your config. Open: g then h . lazyhub starts here unless default_pane is set to \"queue\" . Us"
+    "text": "The start view. It shows PRs waiting for your review, your open PRs and issues assigned to you. Focus can also hold custom tabs that you declare in your config. Open: g then h . lazyhub starts here unless default_pane names another pane or "
    },
    {
     "heading": "PR list",
@@ -748,7 +748,7 @@
    {
     "heading": "PR detail",
     "anchor": "pr-detail",
-    "text": "One PR, in full: the conversation, commits, checks and files changed. Write actions live here, such as approve, request changes, comment and merge. Writes you start from here ask for confirmation first. Open: Enter on a row in the PR list. "
+    "text": "One PR, in full: the conversation, commits, checks and files changed. Write actions live here: approve, request changes and merge. Each opens a dialog that you submit or confirm before anything is sent. Comments are in the comments view, op"
    },
    {
     "heading": "Diff",
@@ -758,7 +758,7 @@
    {
     "heading": "Comments",
     "anchor": "comments",
-    "text": "The review comment threads of a PR. Replies, edits and resolve are writes. They ask for confirmation first. Open: v in a PR. Useful keys: c replies, e edits, z resolves, f filters, J jumps to the line in the diff. See Comment keys ."
+    "text": "The review threads and the conversation comments of a PR. Replying and editing open a form that you submit. Deleting asks you to confirm. Resolving a thread takes effect at once, with no confirmation. Open: v in a PR. Useful keys: c replies"
    },
    {
     "heading": "Issues",

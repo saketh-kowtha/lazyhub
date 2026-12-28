@@ -100,6 +100,7 @@ ai_review_enabled = false   # default true</code></pre>
       <li><code>[defaults].ai_provider = "openai-compatible"</code>. This is the only value of that key that changes the choice today.</li>
       <li>Otherwise the first available provider in this order: <code>claude-code</code>, <code>codex</code>, <code>gemini-cli</code>, <code>anthropic-api</code>. The OpenAI-compatible provider is never picked automatically.</li>
     </ol>
+    <p>When the PR author looks like an AI agent (a login that names Copilot, Claude, Codex or Gemini), lazyhub tries to use a provider from a different family. The pairs are set in <code>[ai.second_opinion.map]</code>, and <code>[ai.second_opinion].enabled = false</code> turns this off. It does not apply when a provider is forced as above.</p>
     <p>Check what is ready with <code>lazyhub ai status</code>, or <code>lazyhub doctor --ai</code>. The report shows each provider, its auth mode, and why one is unavailable. It never prints a credential.</p>
 
     <h2 id="setup">Setup</h2>
@@ -129,7 +130,7 @@ base_url = "http://localhost:11434/v1"
 model = "llama3"
 api_key = ""           # optional; leave out for an endpoint with no auth
 timeout_ms = 60000</code></pre>
-    <p>You can also force it for one launch with <code>LAZYHUB_AI_PROVIDER=openai-compatible</code>. Both <code>base_url</code> and <code>model</code> are required; without them the provider reports itself unavailable.</p>
+    <p>You can also force it for one launch with <code>LAZYHUB_AI_PROVIDER=openai-compatible</code>. The shipped defaults are <code>http://localhost:11434/v1</code> and <code>qwen2.5-coder:32b</code>. The provider reports itself unavailable when <code>base_url</code> or <code>model</code> is empty.</p>
 
     <h2 id="review">AI review</h2>
     <ul>

@@ -111,7 +111,7 @@ gh auth status</code></pre>
 lazyhub '#123'
 lazyhub 123
 lazyhub https://github.com/owner/repo/pull/123</code></pre>
-    <p>The forms <code>'#123'</code> and <code>123</code> mean an item in the repository of the current directory. A full URL works too, including URLs on your configured GitHub Enterprise host. An item opened this way is read-only.</p>
+    <p>The forms <code>'#123'</code> and <code>123</code> mean an item in the repository of the current directory. A full URL works too, including URLs on your configured GitHub Enterprise host. A pull request opens in its detail view in the Pull Requests pane, and an issue opens in its detail view in the Issues pane. They are the same views you reach from the lists, with the same keys. A pull request opened this way can be approved, sent back with changes requested, or merged, and each of those asks you to confirm first. Esc goes back to the list.</p>
 
     <h2 id="start-view">Choose the start view</h2>
     <p>By default, lazyhub starts on Focus. To start on the review queue instead, set <code>default_pane</code> under <code>[app]</code> in <code>~/.config/lazyhub/lazyhub.toml</code>:</p>
