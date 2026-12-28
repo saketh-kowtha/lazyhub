@@ -4,6 +4,8 @@
   'use strict';
   var doc = document;
   var root = doc.documentElement;
+  // The site root, from this script's own URL (assets/site.js): never from page markup.
+  var SITE_ROOT = doc.currentScript && doc.currentScript.src ? new URL('..', doc.currentScript.src) : null;
   var THEME_KEY = 'lazyhub-theme';
   root.classList.add('js');
 
@@ -102,16 +104,13 @@
   // Site search: the index loads on first use and is filtered in the page.
   var box = doc.querySelector('[data-search-input]');
   var results = doc.querySelector('[data-search-results]');
-  var rawBase = box && box.closest('[data-root]') ? box.closest('[data-root]').getAttribute('data-root') : '';
-  // Only a relative path back to the site root ('', '../', '../../') may prefix a result link.
-  var base = /^(\.\.\/)*$/.test(rawBase || '') ? rawBase || '' : '';
   var SAFE_URL = /^[a-z0-9][a-z0-9\/._-]*\.html$/i;
   var SAFE_ANCHOR = /^[A-Za-z0-9_-]+$/;
   var index = null;
   function load() {
-    if (index || !box) return;
+    if (index || !box || !SITE_ROOT) return;
     index = [];
-    fetch(base + 'assets/search-index.json').then(function (r) { return r.json(); }).then(function (data) {
+    fetch(new URL('assets/search-index.json', SITE_ROOT)).then(function (r) { return r.json(); }).then(function (data) {
       index = data;
       show();
     }, function () { index = []; });
@@ -140,7 +139,7 @@
     hits.slice(0, 12).forEach(function (h) {
       var li = el('li');
       var a = el('a');
-      a.setAttribute('href', base + h.page.url + (h.s.anchor ? '#' + h.s.anchor : ''));
+      a.href = new URL(h.page.url + (h.s.anchor ? '#' + h.s.anchor : ''), SITE_ROOT).href;
       a.appendChild(el('strong', h.page.title + (h.s.heading && h.s.heading !== h.page.title ? ' · ' + h.s.heading : '')));
       a.appendChild(el('small', h.s.text.slice(0, 120)));
       li.appendChild(a);
