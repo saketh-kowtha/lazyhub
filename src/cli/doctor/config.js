@@ -63,6 +63,7 @@ export function checkConfig(opts = {}) {
     actions: Object.keys(config.actions || {}).length,
     keyBindings: countActionKeys(config),
     tabs: config.tabs?.length || 0,
+    repoHost: config.defaults?.repo_host || '',
   }
 
   return { ok: checks.every(c => c.ok), configPath, checks, warnings, summary }

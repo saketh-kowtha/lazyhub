@@ -70,7 +70,7 @@ export async function runDoctor(argv = process.argv.slice(2), out = process.stdo
   let ok = true
   if (configOnly) {
     const report = checkConfig()
-    const gh = await checkGh()
+    const gh = await checkGh({ savedHost: report.summary.repoHost })
     report.checks.push(...gh.checks)
     report.ok = report.ok && gh.ok
     ok = ok && report.ok

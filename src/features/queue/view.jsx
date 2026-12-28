@@ -31,7 +31,7 @@ import { useActionResolver, useKeymapInput } from '../../config/keymap.js'
 import { classifyGhFailure } from '../../executor.js'
 import { openUrl } from '../../services/platform.js'
 import { displayWidth, truncateEllipsis, sanitize, sanitizePath, shortAge, TextInput } from '../../utils.js'
-import { fitCell } from '../../ui/row-layout.js'
+import { columnWidth, fitCell, fitGap } from '../../ui/row-layout.js'
 import { firstActionKey, matchesAction } from '../../config/actions.js'
 import { useInput } from '../../hooks/useSafeInput.js'
 import { useCoveredInterval } from '../../shell/covered.js'
@@ -188,7 +188,8 @@ function Rows({ lines, cursor, offset, rows, width, wide }) {
   const refOf = item => (wide ? sanitizePath(item.identity.repo) : sanitizePath(item.identity.repo).split('/').pop()) + `#${item.identity.number}`
   const refWidth = Math.min(wide ? 26 : 18, Math.max(10, ...items.map(i => refOf(i).length)))
   const whyWidth = wide ? Math.min(40, Math.floor(width * 0.26)) : Math.min(26, Math.floor(width * 0.34))
-  const ciWidth = wide ? 8 : 0
+  // Sized from the CI texts on screen, gap included: "✗ 47/128" and "✓ 1000/1000" never touch the size cell (#752).
+  const ciWidth = wide ? columnWidth(lines.slice(offset, offset + rows).flatMap(l => (l.kind === 'item' ? [ciCell(l.item).text] : [])), { min: 8, max: 14 }) : 0
   // Size plus one badge and a "+N" fit; the strip's sig line lists them all. The title outranks the
   // badges (secondary metadata goes first, DESIGN_REFERENCES): when it would get too narrow the
   // cell keeps only the size.
@@ -214,7 +215,7 @@ function Rows({ lines, cursor, offset, rows, width, wide }) {
               <Text color={t.ui.selected} bold>{selected ? '▶ ' : '  '}</Text>
               <Text color={t.ui.dim}>{fitCell(refOf(item), refWidth)} </Text>
               <Text color={selected ? t.ui.selected : undefined} bold={selected}>{fitCell(sanitize(item.untrusted?.title || ''), titleWidth)} </Text>
-              {wide && <Text color={tones[ci.tone]}>{fitCell(ci.text, ciWidth)}</Text>}
+              {wide && <Text color={tones[ci.tone]}>{fitGap(ci.text, ciWidth)}</Text>}
               <BadgeCell item={item} width={badgeWidth} withCi={!wide} />
               <Text> </Text>
               <Text color={t.ui.muted}>{fitCell(sanitize(rowWhy(item)), whyWidth)} </Text>

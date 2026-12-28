@@ -8,7 +8,7 @@ import { firstActionKey } from '../../config/actions.js'
 import { IssueListSkeleton } from '../../components/Skeleton.jsx'
 import { QueryBoundary } from '../../components/QueryBoundary.jsx'
 import { EmptyState } from '../../components/EmptyState.jsx'
-import { IssueRow } from './list-row.jsx'
+import { IssueRow, issueNumberCols } from './list-row.jsx'
 import { clearMarksHint } from '../../hooks/useRowMarks.js'
 import { sanitizeRaw } from '../../utils.js'
 
@@ -56,7 +56,7 @@ export function IssueListView({ items, query, filterState, sortMode, statusMsg, 
             </Box>
           )}
         >
-          {() => list.visibleItems.map((issue, i) => (
+          {() => list.visibleItems.map((issue, i, visible) => (
             <IssueRow
               key={issue.number}
               issue={issue}
@@ -64,6 +64,7 @@ export function IssueListView({ items, query, filterState, sortMode, statusMsg, 
               marked={marked.has(issue.number)}
               t={t}
               width={width}
+              numCols={issueNumberCols(visible)}
             />
           ))}
         </QueryBoundary>

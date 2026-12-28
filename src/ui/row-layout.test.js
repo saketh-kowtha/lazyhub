@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellWidth, fitCell, planRow } from './row-layout.js'
+import { cellWidth, columnWidth, fitCell, fitGap, planRow } from './row-layout.js'
 import { displayWidth, inkSafe, sanitize } from '../utils.js'
 
 describe('planRow', () => {
@@ -47,5 +47,23 @@ describe('Ink-safe text', () => {
 
   it('removes joiners and variation selectors that Ink and terminals measure differently', () => {
     expect(inkSafe('\u{1F469}\u{200D}\u{1F4BB}')).toBe('\u{1F469}\u{1F4BB}')
+  })
+})
+
+describe('columnWidth and fitGap (#752)', () => {
+  it('sizes a column from its widest cell plus a gap, within bounds', () => {
+    expect(columnWidth(['#9', '#999'], { min: 6, max: 12 })).toBe(6)
+    expect(columnWidth(['#9', '#80387'], { min: 6, max: 12 })).toBe(7)
+    expect(columnWidth(['#1234567'], { min: 6, max: 12 })).toBe(9)
+    expect(columnWidth(['#1234567890123'], { min: 6, max: 12 })).toBe(12)
+    expect(columnWidth([], { min: 6, max: 12 })).toBe(6)
+  })
+  it('fitGap always ends in a space and takes exactly the column', () => {
+    for (const text of ['', '#9', '#80387', '#1234567890123']) {
+      const cell = fitGap(text, 8)
+      expect(cell).toHaveLength(8)
+      expect(cell.endsWith(' ')).toBe(true)
+    }
+    expect(fitGap('#1234567890123', 8)).toBe('#12345… ')
   })
 })

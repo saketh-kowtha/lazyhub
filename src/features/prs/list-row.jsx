@@ -4,7 +4,7 @@ import { Box, Text } from 'ink'
 import { effectiveHintKey, getActionConfig } from '../../config/actions.js'
 import { ListRow, MARK_GLYPH } from '../../ui/ListRow.jsx'
 import { sanitize, shortAge, truncateToWidth, formatLogin, padEndWidth, padStartWidth } from '../../utils.js'
-import { fitCell } from '../../ui/row-layout.js'
+import { columnWidth, fitCell, fitGap } from '../../ui/row-layout.js'
 
 // ─── Badges ───────────────────────────────────────────────────────────────────
 // Colour budget (#566): the state is the glyph (● open, ◐ draft, ⟳ auto-merge, ◆ merged, ○ closed,
@@ -26,7 +26,12 @@ function PRStateBadge({ pr, t, isSelected }) {
   }
 }
 
-function CIBadge({ pr, t, isSelected }) {
+/**
+ * The row's CI summary as plain text plus its look, or null when the PR reports no checks.
+ * @param {any} pr list PR
+ * @returns {{text: string, tone: 'fail'|'pending'|'pass', bold?: boolean}|null} summary
+ */
+export function ciSummaryOf(pr) {
   const checks = pr.statusCheckRollup
   let total; let failing; let pending
   const partial = !(checks && checks.length > 0) && pr.checkSummary?.partial === true
@@ -43,21 +48,56 @@ function CIBadge({ pr, t, isSelected }) {
   }
   // `partial`: the host cannot count by state, so only the first checks were read; the counts are lower bounds.
   const more = partial ? '+' : ''
-  if (failing > 0) return <Text color={t.ci.fail} bold> ✗ {failing}{more}/{total}</Text>
-  if (pending > 0) return <Text color={t.ci.pending}> ● {pending}{more}/{total}</Text>
-  return <Text color={isSelected ? t.ui.selected : t.ui.muted}> ✓{more}</Text>
+  if (failing > 0) return { text: `✗ ${failing}${more}/${total}`, tone: 'fail', bold: true }
+  if (pending > 0) return { text: `● ${pending}${more}/${total}`, tone: 'pending' }
+  return { text: `✓${more}`, tone: 'pass' }
+}
+
+/** The CI cell: a gap, then the summary cut to the column, so the cell is exactly `width` columns. */
+function CIBadge({ pr, t, isSelected, width }) {
+  const ci = ciSummaryOf(pr)
+  if (!ci) return <Text>{' '.repeat(width)}</Text>
+  const color = ci.tone === 'fail' ? t.ci.fail : ci.tone === 'pending' ? t.ci.pending : (isSelected ? t.ui.selected : t.ui.muted)
+  return <Text color={color} bold={ci.bold}>{` ${fitCell(ci.text, width - 1)}`}</Text>
 }
 
 function ReviewBadge({ pr, t, isSelected }) {
   const rd = pr.reviewDecision
-  if (!rd || rd === 'REVIEW_REQUIRED') return <Text> </Text>
+  if (!rd || rd === 'REVIEW_REQUIRED') return <Text>  </Text>
   if (rd === 'APPROVED')          return <Text color={isSelected ? t.ui.selected : t.ui.muted}> ✓</Text>
   if (rd === 'CHANGES_REQUESTED') return <Text color={t.review?.changes  || t.ci.fail} bold> ✗</Text>
-  return <Text> </Text>
+  return <Text>  </Text>
 }
 
-// Fixed columns: paddingX(2) + cursor(1) + badge(2) + num(7) + review(2) + CI_max(8) + author(13) + age(5) = 40; +4 buffer
-export const PR_ROW_FIXED_COLS = 44
+// The row's other cells: paddingX(2) + cursor(1) + state badge(1) + review(2) + author(13) + age(5) = 24,
+// +5 buffer. The number and CI columns are sized from the visible rows (prRowColumns), so a
+// 5-digit PR number or a 1000/1000 CI count keeps its gap and the title absorbs the difference.
+const PR_ROW_OTHER_COLS = 29
+/** Number column: marker(1) + "#" + digits + gap. 4-digit numbers fit the minimum. */
+export const PR_NUM_COLS = { min: 7, max: 14 }
+/** CI column: gap + "✗ 12/34"-style summary. */
+export const PR_CI_COLS = { min: 8, max: 14 }
+
+/**
+ * Number and CI column widths for the rows on screen.
+ * @param {any[]} prs rows being drawn
+ * @returns {{numCol: number, ciCol: number}} columns, gaps included
+ */
+export function prRowColumns(prs) {
+  return {
+    numCol: columnWidth(prs.map(pr => ` #${pr.number}`), PR_NUM_COLS),
+    ciCol: columnWidth(prs.map(pr => ` ${ciSummaryOf(pr)?.text ?? ''}`), PR_CI_COLS),
+  }
+}
+
+/**
+ * Columns every row keeps before the title.
+ * @param {{numCol: number, ciCol: number}} cols from prRowColumns
+ * @returns {number} columns for planRow's `fixed`
+ */
+export function prRowFixedCols({ numCol, ciCol }) { return PR_ROW_OTHER_COLS + numCol + ciCol }
+
+export const PR_ROW_FIXED_COLS = prRowFixedCols({ numCol: PR_NUM_COLS.min, ciCol: PR_CI_COLS.min })
 
 // Expanded rows and popovers use the same CI summary. The compact row badge
 // retains its separate status fallback for legacy status-only check payloads.
@@ -129,7 +169,7 @@ function PRExpandedDetail({ pr, t }) {
 
 // `maskTitle` blanks the title cell for rows a popover floats over: the popover
 // covers only its own width, so the title's tail would otherwise peek out beside it.
-export const PRRow = memo(({ pr, isSelected, t, titleWidth, expanded, maskTitle = false, marked = false }) => {
+export const PRRow = memo(({ pr, isSelected, t, titleWidth, expanded, maskTitle = false, marked = false, numCol = PR_NUM_COLS.min, ciCol = PR_CI_COLS.min }) => {
   // Use display-width-aware helpers so CJK/emoji authors don't break borders
   const rawLogin    = sanitize(pr.author?.login)
   const authorLogin = padEndWidth(formatLogin(rawLogin, 11), 11)
@@ -141,12 +181,12 @@ export const PRRow = memo(({ pr, isSelected, t, titleWidth, expanded, maskTitle 
       <ListRow selected={isSelected}>
         <PRStateBadge pr={pr} t={t} isSelected={isSelected} />
         {/* A row marked with `v` (#314) shows ◆ in the gap before its number; the width does not change. */}
-        <Text color={marked || isSelected ? t.ui.selected : t.ui.muted}>{marked ? MARK_GLYPH : ' '}{'#' + String(pr.number).padEnd(5)}</Text>
+        <Text color={marked || isSelected ? t.ui.selected : t.ui.muted}>{marked ? MARK_GLYPH : ' '}{fitGap('#' + pr.number, numCol - 1)}</Text>
         {/* The width contract (#512, R10): the title is cut and padded to exactly its planned columns. */}
         <Text color={isSelected ? t.ui.selected : undefined} bold={isSelected} italic={pr.isDraft}>
           {fitCell(maskTitle ? '' : sanitize(pr.title), tw)}
         </Text>
-        <CIBadge pr={pr} t={t} isSelected={isSelected} />
+        <CIBadge pr={pr} t={t} isSelected={isSelected} width={ciCol} />
         <ReviewBadge pr={pr} t={t} isSelected={isSelected} />
         <Text color={isSelected ? t.ui.selected : t.ui.muted}> @{authorLogin}</Text>
         <Text color={isSelected ? t.ui.selected : t.ui.muted}> {ageStr}</Text>
