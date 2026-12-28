@@ -11,7 +11,7 @@ import { useInput } from './hooks/useSafeInput.js'
 import { useTextFieldScope } from './keyscope.js'
 /* eslint-enable no-unused-vars */
 import chalk from 'chalk'
-import { getHljs } from './highlight.js'
+import { getHljs, hasOverlongLine } from './highlight.js'
 import stringWidth from 'string-width'
 import { useTheme } from './theme.js'
 import { sanitizeBlock, sanitizeLog, sanitizeRaw, sanitizePath } from './utils-core.js'
@@ -96,6 +96,7 @@ const themeMap = {
  */
 function highlightCode(code, lang) {
   const safeCode = String(code || '')
+  if (hasOverlongLine(safeCode)) return safeCode // #625: no highlighting for minified/very long lines
   try {
     const hljs = getHljs()
     const highlighted = lang ? hljs.highlight(safeCode, { language: lang }) : hljs.highlightAuto(safeCode)

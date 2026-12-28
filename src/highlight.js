@@ -39,3 +39,28 @@ export function getHljs() {
   }
   return instance
 }
+
+/**
+ * Longest line (UTF-16 units) that is syntax highlighted (#625). highlight.js costs about
+ * 1 us per char (10 KB line 11 ms, 100 KB 100 ms, measured), so 4,096 keeps one row near 5 ms.
+ * Longer lines (minified bundles, data blobs) render plain; rows are truncated to the
+ * terminal width anyway.
+ */
+export const MAX_HIGHLIGHT_LINE_CHARS = 4096
+
+/**
+ * True when any line of `text` is longer than the highlight cap.
+ * @param {string} text
+ * @returns {boolean}
+ */
+export function hasOverlongLine(text) {
+  if (text.length <= MAX_HIGHLIGHT_LINE_CHARS) return false
+  let start = 0
+  for (;;) {
+    const nl = text.indexOf('\n', start)
+    const end = nl === -1 ? text.length : nl
+    if (end - start > MAX_HIGHLIGHT_LINE_CHARS) return true
+    if (nl === -1) return false
+    start = nl + 1
+  }
+}
