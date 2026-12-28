@@ -3,6 +3,7 @@
 import { getRepo, runGh } from './core.js'
 import { isSchemaError, withSchemaFallback } from './schema-compat.js'
 import { createPageBatcher, prListBatchArgs } from './pr-list-batch.js'
+import { isIsoDate } from '../config/tab-filter.js'
 
 const PR_LIST_MAX_GRAPHQL_NODES = 100
 // GitHub search never returns more than 1,000 results, so paging stops there.
@@ -15,10 +16,24 @@ function compact(value) {
   return String(value || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').trim()
 }
 
+/**
+ * A YYYY-MM-DD date for a merged: qualifier; anything else could add qualifiers to the query.
+ * @param {unknown} value
+ * @param {string} name the config key, for the error
+ */
+function searchDate(value, name) {
+  const date = String(value).trim()
+  if (!isIsoDate(date)) throw new Error(`${name} must be a date written YYYY-MM-DD`)
+  return date
+}
+
 function prSearchQuery(repo, filter) {
   const state = PR_SEARCH_STATES.has(filter.state) ? filter.state : 'open'
+  const search = validatePRSearch(filter.search)
   const parts = [`repo:${repo}`, 'is:pr']
-  if (state === 'merged') {
+  if (searchOwnsState(search)) {
+    // The typed search names its own state, which replaces the pane's state filter.
+  } else if (state === 'merged') {
     parts.push('is:merged')
   } else if (state === 'closed') {
     // GitHub search counts merged PRs as closed; `gh pr list --state closed` does not (#425).
@@ -34,6 +49,14 @@ function prSearchQuery(repo, filter) {
     if (filter.scope === 'own') parts.push('author:@me')
     if (filter.scope === 'reviewing') parts.push('review-requested:@me')
   }
+  if (typeof filter.isDraft === 'boolean') parts.push(`draft:${filter.isDraft}`)
+  if (typeof filter.hasChangesRequested === 'boolean') parts.push(`${filter.hasChangesRequested ? '' : '-'}review:changes_requested`)
+  const after = filter.mergedAfter ? searchDate(filter.mergedAfter, 'merged_after') : null
+  const before = filter.mergedBefore ? searchDate(filter.mergedBefore, 'merged_before') : null
+  if (after && before) parts.push(`merged:${after}..${before}`)
+  else if (after) parts.push(`merged:>=${after}`)
+  else if (before) parts.push(`merged:<=${before}`)
+  if (search) parts.push(search)
   return parts.join(' ')
 }
 

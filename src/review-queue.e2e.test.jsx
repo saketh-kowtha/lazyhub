@@ -34,7 +34,7 @@ vi.mock('./hooks/useGh.js', () => ({ useGh: vi.fn() }))
 vi.mock('./config.js', async () => {
   const actual = await vi.importActual('./config.js')
   const base = actual.loadConfig()
-  return { ...actual, loadConfig: () => ({ ...base, panes: ['focus', 'prs', 'issues'], defaultPane: 'focus' }) }
+  return { ...actual, loadConfig: () => ({ ...base, panes: ['focus', 'prs', 'issues', 'branches', 'actions', 'notifications'], defaultPane: 'focus' }) }
 })
 vi.mock('./hooks/useLayout.js', () => ({
   useLayout: () => ({
@@ -289,6 +289,23 @@ describe('review queue in the app (#177)', () => {
     await press([key('q')])
     await waitForExpectation(() => expect(view.lastFrame()).toContain('Review requested'))
     expect(view.lastFrame()).not.toContain('Review queue')
+  })
+
+  // #750: the queue is a view over the pane it was opened from, so `g h` from a queue opened on Focus
+  // found "already home" and left the queue open. Every go-to key must leave the queue.
+  it.each([
+    ['h'], ['p'], ['i'], ['b'], ['a'], ['n'],
+  ])('g %s leaves the queue opened from Focus (#750)', async (k) => {
+    const view = await openQueue()
+    await press([key('g'), key(k)])
+    await waitForExpectation(() => expect(view.lastFrame()).not.toContain('Review queue'))
+  })
+
+  it('g h leaves the queue while a kept find filter is active (#750)', async () => {
+    const view = await openQueue()
+    await press([key('/'), ...'shard'.split('').map(ch => key(ch)), ENTER])
+    await press([key('g'), key('h')])
+    await waitForExpectation(() => expect(view.lastFrame()).not.toContain('Review queue'))
   })
 
   it('find (/) -> evidence -> Esc keeps the filter and the row; Esc clears the filter, then leaves the queue', async () => {
