@@ -194,6 +194,7 @@ async function runReferenceFlow() {
     term = spawnTerminal({ ...childEnv(stubBin, temp), LAZYHUB_GH_LOG: ghLog }, ['saketh-kowtha/lazyhub#186'])
     term.onData(data => { output += data })
     await waitForScreen(() => output, /Fixture body/, 'PR detail opened by reference')
+    assert.match(output, /estimate 6 lines · 3 files · ~1 min/)
     output = ''
     term.write('\x1b')
     await waitForScreen(() => output, /open.*closed.*merged/, 'Esc back to the PR list')

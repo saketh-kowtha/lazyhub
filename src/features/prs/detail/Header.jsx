@@ -5,9 +5,10 @@ import React from 'react'
 import { Box, Text } from 'ink'
 import { format } from 'timeago.js'
 import { useTheme } from '../../../theme.js'
+import { DetailEstimate } from '../ReviewEstimate.jsx'
 import { sanitize } from '../../../utils.js'
 
-/** @typedef {{number: number, title?: string, state?: string, isDraft?: boolean, mergeable?: string, author?: {login?: string}, updatedAt?: string | Date, baseRefName?: string, headRefName?: string, additions?: number, deletions?: number, changedFiles?: number}} PRDetailHeaderData */
+/** @typedef {{number: number, title?: string, state?: string, isDraft?: boolean, mergeable?: string, author?: {login?: string}, updatedAt?: string | Date, baseRefName?: string, headRefName?: string, additions?: number, deletions?: number, changedFiles?: number, files?: object[]}} PRDetailHeaderData */
 
 /** @param {PRDetailHeaderData} pr @param {object} t */
 function prStateBadge(pr, t) {
@@ -22,8 +23,8 @@ function prStateBadge(pr, t) {
   }
 }
 
-/** @param {{pr: PRDetailHeaderData}} props */
-export function PRDetailHeader({ pr }) {
+/** @param {{pr: PRDetailHeaderData, repo?: string, width?: number}} props */
+export function PRDetailHeader({ pr, repo = '', width = 78 }) {
   const { t } = useTheme()
   const badge = prStateBadge(pr, t)
   return (
@@ -52,6 +53,7 @@ export function PRDetailHeader({ pr }) {
           <Text color={t.ui.dim}> {pr.changedFiles || 0} files · {format(pr.updatedAt)}</Text>
         </Text>
       </Box>
+      {Array.isArray(pr.files) && <DetailEstimate pr={pr} repo={repo} width={width} />}
     </Box>
   )
 }

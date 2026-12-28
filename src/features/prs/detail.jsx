@@ -77,6 +77,8 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
   const baseBranch = pr?.baseRefName || rowBaseRefName || ''
   const { data: protection } = useGh(getBranchProtection, [repo, baseBranch], { ttl: 300_000 })
 
+  // A refresh must retry failed file pages even if getPR returns identical metadata.
+  const [estimateAttempt, setEstimateAttempt] = useState(0)
   const [scrollY, setScrollY] = useState(0)
   const [dialog, setDialog]   = useState(null)
   const [adminMergeMsg, setAdminMergeMsg] = useState('')
@@ -134,8 +136,8 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
     })
   }, [contentRows, searchText])
 
-  // Fixed header takes 3 rows, hint line 1, so content window is rows - 3 - 1 - 2(statusbar+footer)
-  const visibleHeight = Math.max(3, termRows - 8)
+  // The file estimate adds a fixed header line once the detail replaces the list seed.
+  const visibleHeight = Math.max(3, termRows - 8 - (Array.isArray(pr?.files) ? 1 : 0))
   const maxScroll     = Math.max(0, filteredRows.length - visibleHeight)
   const visibleRows   = filteredRows.slice(scrollY, scrollY + visibleHeight)
 
@@ -254,7 +256,7 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
     const id = resolveAction(input, key)
     const open = pr && pr.state === 'OPEN'
 
-    if (id === 'list.refresh') { refetch(); return }
+    if (id === 'list.refresh') { setEstimateAttempt(n => n + 1); refetch(); return }
     // Seeded from the list row (#481): body, reviews and files are still loading, so anything
     // that needs them waits for the real PR rather than acting on a partial one.
     if (pr?.partial && String(id).startsWith('pr.') && id !== 'pr.open-browser') {
@@ -582,7 +584,7 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
     <Box flexDirection="column" flexGrow={1}>
 
       {/* ── Fixed title header ── */}
-      <PRDetailHeader pr={pr} />
+      <PRDetailHeader key={estimateAttempt} pr={pr} repo={repo} width={cols - 4} />
 
       {/* ── Search bar ── */}
       {(searching || searchText) && (

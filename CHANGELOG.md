@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Design proposal:** [Review mode](docs/mockups/review-mode.md) shows a persistent file tree and GitHub viewed progress at 80 and 120 columns (#769).
+- The review queue and PR header now estimate review time locally, excluding generated files and lockfiles and showing their counts separately (#770).
 
 ## v27.0.3
 

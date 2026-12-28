@@ -41,7 +41,7 @@ const PASSING_CONCLUSIONS = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED'])
  * listed here cannot be placed, so the read fails as a whole instead of guessing.
  */
 export const EVIDENCE_FIELD_EFFECTS = Object.freeze(/** @type {Record<string, string[]>} */ ({
-  number: [], url: [], repository: [],
+  number: [], url: [], repository: [], files: [],
   title: ['untrusted.title'],
   body: ['untrusted.body'],
   author: ['actor'],

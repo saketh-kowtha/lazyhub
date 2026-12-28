@@ -129,9 +129,10 @@ export async function listPRDiffFiles(repo, number, sha) { return fetchDiffFiles
  * @param number
  * @param sha
  * @param cursor
+ * @param {{priority?: 'low'}} [opts]
  */
-export async function listPRDiffFilesAfter(repo, number, sha, cursor) {
-  const page = await listPRFilesPage(repo, number, { after: cursor })
+export async function listPRDiffFilesAfter(repo, number, sha, cursor, opts) {
+  const page = await listPRFilesPage(repo, number, { after: cursor, ...opts })
   const head = validSha(page?.headRefOid)
   if (head && sha && head !== sha) throw headMoved(repo, number, head)
   return page

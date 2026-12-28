@@ -113,7 +113,7 @@ try {
   await journey('open run log', async () => { await session.press('\r'); await session.waitFor(text => text.includes('perf fixture failure'), 'the run log excerpt') }, 3500)
   await session.press('\x1b')
   await journey('branches', async () => { await session.press('gb'); await session.waitFor(text => text.includes('main'), 'the branch list') })
-  await journey('review queue', async () => { await session.press('gq'); await session.waitFor(text => text.includes('Review queue'), 'the review queue') })
+  await journey('review queue', async () => { await session.press('gq'); await session.waitFor(text => text.includes('Review queue') && text.includes('estimate 3 lines'), 'the review queue with estimates') })
   await journey('reopen review queue', async () => { await session.press('gq'); await session.waitFor(text => text.includes('Review queue'), 'the review queue again') })
   await session.press('gp')
   await session.waitFor(listData, 'the PR list for the search')
