@@ -117,7 +117,7 @@ lazyhub https://github.com/owner/repo/pull/123</code></pre>
     <p>By default, lazyhub starts on Focus. To start on the review queue instead, set <code>default_pane</code> under <code>[app]</code> in <code>~/.config/lazyhub/lazyhub.toml</code>:</p>
     <pre><code>[app]
 default_pane = "queue"</code></pre>
-    <p>With <code>"queue"</code>, a plain <code>lazyhub</code> opens the review queue. Pressing <kbd>q</kbd> or <kbd>Esc</kbd> returns to it. A reference such as <code>owner/repo#123</code>, or <code>--repo</code>, still opens that item or repository. You can always reach Focus with <kbd>g</kbd> then <kbd>h</kbd>, and the queue with <kbd>g</kbd> then <kbd>q</kbd>.</p>
+    <p>With <code>"queue"</code>, a plain <code>lazyhub</code> opens the review queue. Pressing <kbd>q</kbd> or <kbd>Esc</kbd> leaves the queue for Focus (or the first active pane when Focus is not active). To return to the queue, press <kbd>g</kbd> then <kbd>q</kbd>. A reference such as <code>owner/repo#123</code>, or <code>--repo</code>, still opens that item or repository. You can always reach Focus with <kbd>g</kbd> then <kbd>h</kbd>.</p>
 
     <h2 id="first-five-minutes">Five things to try in the first five minutes</h2>
     <table>
