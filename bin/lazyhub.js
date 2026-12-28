@@ -1,7 +1,11 @@
+// The old-space cap re-executes this process in place, so it runs before anything else loads (#621).
+import { applyHeapCap } from '../src/memory/heap-cap.js'
 import { enableCompileCache } from '../src/cli/compile-cache.js'
 // Headless exits wait for stdout/stderr to flush: a pipe is asynchronous on macOS and a bare
 // process.exit() cut large MCP replies and --json documents short.
 import { exitWhenFlushed } from '../src/cli/exit.js'
+
+applyHeapCap()
 
 {
   const { nodeVersionProblem } = await import('../src/cli/node-guard.js')
@@ -25,6 +29,14 @@ if (process.argv.includes('--version') || process.argv.includes('-v')) {
 
 if (process.argv.includes('--mouse')) {
   process.env.LAZYHUB_MOUSE = '1'
+}
+
+// Diagnostic for the old-space cap (#621): V8's heap limit in this process, then exit. Tests read it.
+if (process.argv.includes('--print-heap-limit')) {
+  const { getHeapStatistics } = await import('node:v8')
+  const heapLimitMb = Math.round(getHeapStatistics().heap_size_limit / 1048576)
+  process.stdout.write(`${JSON.stringify({ heapLimitMb, capped: process.env.LAZYHUB_HEAP_CAPPED === '1' })}\n`)
+  await exitWhenFlushed(0)
 }
 
 if (process.argv.includes('--debug-state')) {

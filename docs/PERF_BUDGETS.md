@@ -32,7 +32,7 @@ download) costs far more than that or fails an exact assertion.
 | Each further list page, G to the footer count growing | 1,800 ms | ~490 ms |
 | `d` on a PR to the first diff file | 1,800 ms (2 round trips + 1,200) | ~0 ms prefetched, ~380 ms cold |
 | Conversation first comments | 1,200 ms | ~415 ms |
-| Peak RSS across the whole run | 512 MB (`LAZYHUB_PERF_RSS_MB`) | 150 to 225 MB |
+| Peak RSS across the whole run | 186 MB (`LAZYHUB_PERF_RSS_MB`, #621) | 157 to 161 MB (was 200 to 239 MB uncapped) |
 
 Exact assertions (no tolerance):
 
@@ -90,6 +90,35 @@ low load, 20 runs per mode, alternating modes, with the cache warmed first:
 FMF-cold does not move: by the time the key is pressed every chunk is already compiled, and the
 number is the 300 ms fake `gh` round trip. The saving shows at process start.
 
+## Memory budget (#621)
+
+Target machine: **4 GB RAM, 2 cores** (a small laptop or a 2-vCPU CI runner), Node 22.15+ on POSIX for
+the capped path. Every number in this file is meant for that class of machine; a faster box passes
+easily, so a failure is real.
+
+- **Gate:** peak RSS of the TUI process across the whole `npm run test:perf` run (5,000 PRs, 2,000
+  issues, 3,000-file diff, 400-comment conversation) is at most 186 MB, which is
+  ceil(1.15 x 161.3 MB), the worst of 6 capped runs on macOS. Uncapped the same run peaked at 200 to
+  239 MB (11 runs, bimodal: 160 or 225 depending on when V8 collects), so the old gate of 512 MB hid it.
+  The 150 MB container gate in `test/pty/memory.js` is unchanged.
+- **V8 old-space cap:** `bin/lazyhub.js` re-executes itself in place with `--max-old-space-size=256`
+  (`process.execve`, `src/memory/heap-cap.js`) before anything loads. `LAZYHUB_HEAP_CAP=<MB>` changes it,
+  `LAZYHUB_HEAP_CAP=0` turns it off; `LAZYHUB_HEAP_CAPPED=1` is the loop guard. Skipped on Node without
+  `process.execve`, on Windows, for one-shot subcommands, and when the user passed `--max-old-space-size`.
+  The reported V8 limit is the cap plus about 48 MB of young generation (256 gives 304).
+  Cost: one extra runtime start at launch, about +41 ms on macOS (81 vs 40 ms to `--print-heap-limit`,
+  median of 25). It is before the first frame, not in FMF-cold (`g p` to rows), which did not move.
+- **Why 256:** the standard and huge fixtures peak at 50 to 75 MB of used heap, so 2 x peak is below the
+  256 MB floor of the design clamp. The cap is a backstop, not the budget.
+- **Degrade, never truncate (D16):** the heap is read only where work already happens (cache insert, page
+  fetch). At 70 % of V8's limit the syntax cache empties; at 85 % list paging stops and the footer says
+  `Stopped at N of M (memory limit)`. Rows already shown are kept. `test/perf/run.js` fails if that
+  message appears on the standard fixture.
+- **Re-measure after #625 lands:** highlight workers count toward RSS (design doc section 0); the gate
+  must be re-measured with the pool active at peak. The gate above does not depend on the pool.
+
+Left: the header cell `memory: caches trimmed` and a `load anyway` key for the stopped list (see
+`docs/bugs/621.md`); the Linux baseline for the gate is the first CI run on ubuntu-latest.
 ## Worker offload for highlighting (#625), no-go
 
 Spike result: no worker pool. highlight.js runs per visible row, lazily, in render with a 5,000-entry
@@ -124,6 +153,47 @@ Noise between two runs on the same machine (macOS, one session each, other lanes
 
 Treat a change under about 0.5 ms per action, or a few percent, as noise. Two runs are too few to set a
 budget; a later lane that wants to gate one of these must record more runs first.
+
+## gh spawns per journey (#622)
+
+`node test/perf/gh-calls.js` (part of `npm run test:perf`) asserts the exact number of gh processes
+each journey starts. Counts on main before this change, and now:
+
+| Journey | Before | Now | Why |
+|---|---|---|---|
+| startup (Focus) | 5 | 4 | the two PR panes are one aliased GraphQL query (`src/executor/pr-list-batch.js`) |
+| open issue detail | 2 | 1 | the header rides on the first timeline page (was a second `gh issue view`) |
+| issues list, notifications, actions, review queue | 1 | 1 | already one read |
+| open run log (failed run) | 2 | 2 | `--log` and `--log-failed` are different outputs |
+| branches | 2 | 2 | REST branch list and GraphQL open PR heads are different data |
+| reopen Focus, reopen review queue | 0 | 0 | served from the cache |
+| PR search | 1 | 1 | one list read for the typed query |
+
+The fake gh answers these journeys' commands from `test/support/gh-shim/perf.mjs`. Details and the
+journeys left as they are: `docs/bugs/622.md`.
+
+## Line-diff frame writer (#619), no-go
+
+A writer that sends only the changed lines of a frame was built and measured, then not shipped: it
+did not reach the go bar (FRAME-BYTES median down at least 50 % on j/k navigation, KTF p95 within
+noise, equivalence test green). Method: the `test/perf/vitals.js` navigation run (80x24 PTY, fake gh,
+30 `j` presses on the PR list, FRAME-BYTES = median bytes of the first frame after each key), run
+alternately with the writer on and with `LAZYHUB_FRAME_DIFF=0`, median of the per-run values.
+macOS, Node 22.20. FRAME-BYTES and KTF are both reported per run, so the run-to-run spread is shown.
+
+| Variant | Runs | FRAME-BYTES median, off to on | KTF-nav p95 median (min to max), off / on |
+|---|---|---|---|
+| Designed (diff only when at most half the lines changed) | 7 | 2,961 B to 2,952 B (1.54x grid both, -0.3 %) | 22.2 ms (18.6 to 30.9) / 23.6 ms (20.9 to 33.1), loaded machine |
+| Same, no half-lines cap (diff whenever fewer bytes) | 5 | 2,961 B to 1,711 B (1.54x to 0.89x grid, -42 %) | 7.4 ms (6.4 to 24.3) / 8.1 ms (7.5 to 8.5), quiet machine |
+
+Why: the 11 `j` presses that only move the cursor inside the visible rows shrink from about 2,960 B to
+470 B (-84 %), but the other 19 scroll the list. A scroll changes every list row, and each row is also
+a line of the sidebar and detail panes, so about 15 of 23 lines change and a whole-line differ (no
+column math, by design) has nothing to skip. The median across the 30 presses is a scroll frame.
+Per run the FRAME-BYTES values did not vary (the fixture is deterministic): 7 of 7 and 5 of 5 equal.
+The KTF cost of the writer is about 0.7 ms at p95 on a quiet machine, inside the spread of the
+loaded one. Details, the Ink assumptions that were checked, and where the code is kept are in
+`docs/bugs/619.md`. No budget changes; FRAME-BYTES stays reported only.
 
 ## V8 startup snapshot and Node SEA (#623), no-go
 

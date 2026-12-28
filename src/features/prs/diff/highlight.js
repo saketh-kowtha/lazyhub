@@ -3,8 +3,10 @@
  * src/features/prs/diff/highlight.js — language detection and cached terminal syntax highlighting.
  */
 
+import { createLruCache } from '../../../cache.js'
 import { logSwallowed } from '../../../contain.js'
 import { getHljs, hasOverlongLine } from '../../../highlight.js'
+import { checkPressure, registerTrimmer } from '../../../memory/pressure.js'
 import { applyThemeStyle, expandTabs } from '../../../utils.js'
 
 // Shared util now (#463); kept exported here for existing importers.
@@ -118,10 +120,21 @@ function htmlToChalk(html, bgColor, t) {
   return parts.join('')
 }
 
-// Module-level cache: (lang:bgColor:code) → chalk string. Survives re-renders.
-// Cap at 5000 entries with simple FIFO eviction.
-const _syntaxCache = new Map()
-const _SYNTAX_CACHE_MAX = 5000
+// Module-level cache: (lang:bgColor:code) → chalk string. Survives re-renders. Bounded by entries and
+// by bytes (#621): one minified 200 KB line is not allowed to pin five thousand copies of itself.
+// The newest entry is always kept; under heap pressure everything else goes.
+export const SYNTAX_CACHE_MAX_ENTRIES = 5000
+export const SYNTAX_CACHE_MAX_BYTES = 8 * 1024 * 1024
+const _syntaxCache = createLruCache(SYNTAX_CACHE_MAX_ENTRIES, {
+  maxBytes: SYNTAX_CACHE_MAX_BYTES,
+  sizeOf: value => String(value).length * 4, // the key repeats the code; chars are UTF-16
+})
+registerTrimmer(() => { for (const key of _syntaxCache.keys()) _syntaxCache.delete(key) })
+
+/** The cache's current size, for tests and the memory budget notes. */
+export function syntaxCacheStats() { return { entries: _syntaxCache.size, bytes: _syntaxCache.bytes } }
+/** Empty the syntax cache (tests). */
+export function clearSyntaxCache() { for (const key of _syntaxCache.keys()) _syntaxCache.delete(key) }
 
 /** Color a code line, preserving its diff background and the bounded cache.
  * @param {string} rawCode
@@ -147,10 +160,8 @@ export function syntaxHighlight(rawCode, lang, bgColor, t) {
     result = applyThemeStyle(code, t.syntax.default, bgColor)
   }
 
-  if (_syntaxCache.size >= _SYNTAX_CACHE_MAX) {
-    _syntaxCache.delete(_syntaxCache.keys().next().value)
-  }
   _syntaxCache.set(cacheKey, result)
+  checkPressure() // work already happened here; under pressure this empties the cache
   return result
 }
 

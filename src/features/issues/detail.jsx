@@ -50,8 +50,10 @@ export function IssueDetail({ issueNumber, repo, onBack }) {
 
   // Bodies branch on the derived render mode (V4c, #597), never on `loading`: cached rows stay
   // under a revalidate or a failure, and a skeleton only shows when there is nothing to keep.
-  const { data: issue, mode: headerMode, isFetching: headerFetching, error, refetch: refetchHeader } = useGh(getIssueHeader, [repo, issueNumber])
+  // The first timeline page is read first: it carries the header's fields, so the header read beside it
+  // joins that call instead of spawning its own gh (#622).
   const { data: firstPage, mode: pageMode, isFetching: pageFetching, error: pageError, refetch: refetchFirst } = useGh(listIssueTimelinePage, [repo, issueNumber])
+  const { data: issue, mode: headerMode, isFetching: headerFetching, error, refetch: refetchHeader } = useGh(getIssueHeader, [repo, issueNumber])
 
   // Every loaded page lives in `loaded`; a write patches it in place and only an explicit refresh starts over.
   const [loaded, setLoaded] = useState(() => (firstPage ? seedOf(firstPage) : null))

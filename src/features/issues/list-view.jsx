@@ -45,6 +45,8 @@ export function IssueListView({ items, query, filterState, sortMode, statusMsg, 
               <Text color={paging.error ? t.ci.fail : t.ui.dim}>
                 {paging.error
                   ? `Could not load more issues; showing ${items.length}${paging.total ? ` of ${paging.total}` : ''} [${firstActionKey('list.refresh', 'r', actions)}] retry`
+                  : paging.memoryLimited
+                    ? `Stopped at ${items.length} of ${paging.total ?? '?'} (memory limit); refine the filter, or open the list in the browser`
                   : paging.hasMore
                     ? `${items.length} of ${paging.total ?? '?'}${paging.loadingMore ? ' · loading more…' : ''}`
                     : paging.total > items.length
