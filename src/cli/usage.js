@@ -11,7 +11,7 @@ export const USAGE = `lazyhub - keyboard-driven GitHub TUI
 Usage:
   lazyhub                         open the TUI for the current repository
   lazyhub --repo owner/name       open that repository instead of the detected one
-  lazyhub <reference>             open a PR or issue directly (read-only)
+  lazyhub <reference>             open a PR or issue directly
   lazyhub <command> [options]
 
 Reference forms:
@@ -22,7 +22,7 @@ Reference forms:
                                   (also your configured GitHub Enterprise host)
 
 Commands:
-  doctor [--json]                 check setup, auth and review-coverage evidence
+  doctor [--json]                 check setup and auth (--coverage adds review-coverage evidence)
   ai status | login enable|disable <cli>
                                   AI providers; opt in to a CLI's own subscription login
   feedback [--print]              open a pre-filled issue with redacted diagnostics

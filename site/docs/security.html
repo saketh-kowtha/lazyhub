@@ -76,7 +76,7 @@
     <h2 id="auth">Authentication stays in gh</h2>
     <ul>
       <li>lazyhub stores no GitHub credentials. It runs <code>gh</code> with your environment unchanged, so the login <code>gh</code> already has is the one lazyhub uses.</li>
-      <li>lazyhub never asks you for a token. If <code>gh</code> has no session, an interactive start asks before it runs <code>gh auth login</code> for you. Only <code>y</code> accepts.</li>
+      <li>lazyhub never asks you for a token. If <code>gh</code> has no session, an interactive start asks before it runs <code>gh auth login</code> for you. Only <code>y</code> or <code>yes</code> accepts.</li>
       <li>lazyhub never runs <code>gh auth token</code>.</li>
       <li><code>GH_TOKEN</code> and <code>GH_HOST</code> set in your shell take precedence over the stored login, because <code>gh</code> reads them.</li>
     </ul>

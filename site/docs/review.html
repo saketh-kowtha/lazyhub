@@ -87,10 +87,10 @@
     <p>The header names the head commit that lazyhub inspected. Press <kbd>1</kbd> to <kbd>4</kbd> to jump to Conversation, Commits, Checks or Files changed. Press <kbd>r</kbd> to read again.</p>
 
     <h2 id="why-red">3. Check why CI is red</h2>
-    <p>If a check failed, press <kbd>f</kbd> to see why. The view shows the failing check, a log excerpt, and the PR lines that likely caused it. Press <kbd>f</kbd> inside a log to switch between the excerpt and the full log.</p>
+    <p>If a check failed, press <kbd>f</kbd> on a queue row or in the full PR to see why. The view shows the failing check, a log excerpt, and the PR lines that likely caused it. Press <kbd>f</kbd> inside a log to switch between the excerpt and the full log.</p>
 
     <h2 id="claims">4. Check the claims in the description</h2>
-    <p>Press <kbd>V</kbd> to check the claims in the PR description. Examples are "fixes #N", "adds tests" and "no breaking changes". Each claim is marked:</p>
+    <p>In the full PR, press <kbd>V</kbd> to check the claims in the PR description. Examples are "fixes #N", "adds tests" and "no breaking changes". Each claim is marked:</p>
     <table>
       <caption class="sr-only">Claim statuses</caption>
       <thead><tr><th scope="col">Status</th><th scope="col">Meaning</th></tr></thead>
@@ -107,8 +107,8 @@
     <p>For a guided order through the same change, press <kbd>s</kbd> in the PR to open the <a href="views.html#story">story</a>. Press <kbd>K</kbd> to see the <a href="views.html#collisions">collisions</a> with other open PRs that touch the same files.</p>
 
     <h2 id="comment-review">6. Comment or review on GitHub</h2>
-    <p>Open the full PR with <kbd>Enter</kbd> from the evidence view. This is where write actions live. Press <kbd>c</kbd> to comment. Press <kbd>a</kbd> to approve, <kbd>x</kbd> to request changes, or <kbd>m</kbd> to merge.</p>
-    <p>Every write you start asks for confirmation first. Nothing is posted or merged until you confirm it. Writes to GitHub only happen when you press a write key yourself. The AI assistant and the MCP server cannot write.</p>
+    <p>Open the full PR with <kbd>Enter</kbd> from the evidence view. This is where write actions live. Press <kbd>a</kbd> to approve, <kbd>x</kbd> to request changes, or <kbd>m</kbd> to merge. In the full PR, <kbd>c</kbd> enters checks navigation, not comments. Press <kbd>v</kbd> to open the comments view, then <kbd>c</kbd> to reply to the selected comment. On a row in the diff, <kbd>c</kbd> comments on that line.</p>
+    <p>Every write you start opens a form or a confirmation first. Nothing is posted or merged until you submit or confirm it. Writes to GitHub only happen when you press a write key yourself. The AI assistant and the MCP server cannot write.</p>
 
     <h2 id="never">What lazyhub never does</h2>
     <ul>

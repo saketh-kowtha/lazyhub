@@ -89,7 +89,7 @@ active_panes = ["focus", "prs", "issues"]
 default_pane = "focus"
 
 [state]
-smartEnter = true     # Enter on a PR row jumps to the failing log, Files changed or conflicts</code></pre>
+smartEnter = true     # Enter on a PR row jumps to the failing log, the conflicts, or (in the reviewing scope) Files changed</code></pre>
     <p>The <code>[state]</code> table is owned by lazyhub, which may rewrite it at the end of the file when it remembers a choice (for example a PR filter per repository). Keep hand-written notes elsewhere.</p>
 
     <h2 id="repo">Which repository opens</h2>
@@ -115,7 +115,7 @@ work = ["acme/api", "acme/web"]   # up to 20 owner/name entries per set</code></
     <p>The default theme is <code>lazyhub-dark</code>. <code>terminal</code> is an option: it uses only your terminal's 16 ANSI colours, so it follows your terminal scheme. Set <code>[theme].name</code> to one of: <code>lazyhub-dark</code>, <code>lazyhub-light</code>, <code>github-dark</code>, <code>github-light</code>, <code>catppuccin-mocha</code>, <code>catppuccin-latte</code>, <code>tokyo-night</code>, <code>terminal</code>, <code>ansi-16</code>, <code>aurora-dark</code>, <code>aurora-light</code>. lazyhub has no high-contrast theme. Individual tokens go in <code>[theme.overrides]</code>, for example <code>"accent.primary" = "#ff7eb6"</code>.</p>
     <ul>
       <li><code>[ui].icons</code> is <code>auto</code>, <code>unicode</code> or <code>ascii</code>. Auto picks ASCII on <code>TERM=linux</code> or <code>dumb</code>, non-UTF-8 locales and legacy Windows consoles.</li>
-      <li><code>[ui].no_color = true</code> or a non-empty <code>NO_COLOR</code> drops colour but keeps bold and inverse. <code>FORCE_COLOR</code> and <code>--no-color</code> are honoured, and colour depth follows <code>COLORTERM</code> and <code>TERM</code>.</li>
+      <li><code>[ui].no_color = true</code> or a non-empty <code>NO_COLOR</code> drops colour but keeps bold, dim, inverse and underline. There is no <code>--no-color</code> flag: lazyhub rejects it as an unknown option. Colour depth follows <code>COLORTERM</code> and <code>TERM</code>, as detected by the chalk library.</li>
       <li><code>[ui].show_hints = false</code> hides the footer key hints.</li>
     </ul>
 
@@ -135,7 +135,7 @@ work = ["acme/api", "acme/web"]   # up to 20 owner/name entries per set</code></
 
     <h2 id="keys">Keys and actions</h2>
     <p>Key bindings live in <code>[actions.*]</code> (keys plus label and description) and <code>[keymaps.*]</code>. The shipped defaults are on the <a href="keybindings.html">keybindings page</a>. A binding that matches a value lazyhub once shipped is treated as an old frozen copy and ignored so upgrades can change defaults; actions you define yourself are kept.</p>
-    <p>The <code>[ipc].allow_writes</code> setting (default <code>false</code>) lets editor integrations reply to and resolve review threads; a remote <code>config_url</code> can never set it.</p>
+    <p>The <code>[ipc].allow_writes</code> setting (default <code>false</code>) lets editor integrations write over the IDE socket: reply to and resolve threads, submit reviews, request reviewers, re-run failed jobs and mark notifications read. A remote <code>config_url</code> can never set it.</p>
 
     <h2 id="defaults">Defaults</h2>
     <!-- gen:config:start -->
