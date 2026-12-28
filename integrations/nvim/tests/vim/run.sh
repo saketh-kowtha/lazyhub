@@ -41,15 +41,24 @@ cat > "$tmp/bin/git" <<'EOF'
 #!/bin/sh
 case "$*" in
   "rev-parse --abbrev-ref HEAD") echo feat/716-stub ;;
+  "rev-parse --abbrev-ref feat/716-stub@{push}") echo fork/feat/716-stub ;;
+  "remote -v") printf 'origin\thttps://github.com/cli/cli.git (push)\nfork\tgit@github.com:alice/cli.git (push)\n' ;;
   *) exit 1 ;;
 esac
 EOF
 
-# Stub gh: answers only the PR-for-branch lookup. A fork PR with the same branch name comes first (#757).
+# Stub gh: answers only the PR-for-branch lookup (#757). Default: a stranger's fork PR with the same
+# branch name comes first, then the own-repository PR 7. LH_PR_CASE=fork: only fork PRs, one of them
+# the contributor's own (alice, whose fork the branch pushes to). LH_PR_CASE=stranger: only a stranger's.
 cat > "$tmp/bin/gh" <<'EOF'
 #!/bin/sh
 case "$*" in
-  "pr list --head "*) echo '[{"number":99,"isCrossRepository":true},{"number":7,"isCrossRepository":false}]' ;;
+  "pr list --head "*)
+    case "${LH_PR_CASE:-}" in
+      fork) echo '[{"number":99,"isCrossRepository":true,"headRepositoryOwner":{"login":"stranger"}},{"number":77,"isCrossRepository":true,"headRepositoryOwner":{"login":"Alice"}}]' ;;
+      stranger) echo '[{"number":99,"isCrossRepository":true,"headRepositoryOwner":{"login":"stranger"}}]' ;;
+      *) echo '[{"number":99,"isCrossRepository":true,"headRepositoryOwner":{"login":"stranger"}},{"number":7,"isCrossRepository":false,"headRepositoryOwner":{"login":"cli"}}]' ;;
+    esac ;;
   *) exit 1 ;;
 esac
 EOF

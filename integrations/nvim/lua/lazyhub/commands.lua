@@ -10,7 +10,6 @@ local cli = require('lazyhub.cli')
 local ipc = require('lazyhub.ipc')
 local state = require('lazyhub.state')
 local config = require('lazyhub.core.config')
-local branch_pr = require('lazyhub.core.branch_pr')
 local paths = require('lazyhub.core.paths')
 local sanitize = require('lazyhub.core.sanitize')
 
@@ -208,10 +207,8 @@ function M.open_pr()
           return open_at(root, pr)
         end
         -- No app running (or no PR through IPC): ask gh directly.
-        cli.exec(branch_pr.argv('gh', branch, 'number'), { cwd = root }, function(res)
-          local ok, parsed = pcall(vim.json.decode, res and res.code == 0 and res.stdout or '')
-          local pick = ok and branch_pr.pick(parsed)
-          local n = pick and pick.number
+        require('lazyhub.pr_lookup').for_branch('gh', branch, 'number', root, function(row)
+          local n = row and row.number
           if pos_int(n) then
             return open_at(root, n)
           end

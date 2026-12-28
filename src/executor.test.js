@@ -1311,6 +1311,20 @@ describe('getPRStateForBranch (#438)', () => {
     expect(args[args.indexOf('--json') + 1]).toContain('isCrossRepository')
   })
 
+  it("accepts a contributor's own fork PR when the branch pushes to that fork (#757)", async () => {
+    execa.mockImplementation(async (cmd, args) => {
+      if (cmd === 'git') {
+        const out = args[0] === 'remote' ? 'fork\tgit@github.com:alice/cli.git (push)\norigin\thttps://github.com/cli/cli.git (push)\n' : 'fork/feat\n'
+        return { exitCode: 0, stdout: out, stderr: '' }
+      }
+      return { exitCode: 0, stderr: '', stdout: JSON.stringify([
+        { number: 15453, state: 'OPEN', statusCheckRollup: [], isCrossRepository: true, headRepositoryOwner: { login: 'lingyicute' } },
+        { number: 77, state: 'OPEN', statusCheckRollup: [], isCrossRepository: true, headRepositoryOwner: { login: 'alice' } },
+      ]) }
+    })
+    await expect(getPRStateForBranch('feat', 'cli/cli')).resolves.toMatchObject({ prNumber: 77 })
+  })
+
   it('reports no PR when the only match is a fork PR (#757)', async () => {
     mockSuccess([{ number: 15453, state: 'OPEN', statusCheckRollup: [], isCrossRepository: true }])
     await expect(getPRStateForBranch('trunk', 'cli/cli')).resolves.toEqual({ prNumber: null })

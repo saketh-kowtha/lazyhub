@@ -1,5 +1,6 @@
 import { getRepo, repoPath, runGh } from './core.js'
 import { logger } from '../utils-core.js'
+import { BRANCH_PR_FIELDS, branchPushOwner, pickBranchPR } from './branch-pr.js'
 
 /**
  * Request reviewers for a PR.
@@ -158,7 +159,7 @@ export async function getPRStateForBranch(branch, repo) {
   const args = [
     'pr', 'list',
     '--head', branch,
-    '--json', 'number,state,statusCheckRollup,isCrossRepository',
+    '--json', `number,state,statusCheckRollup,${BRANCH_PR_FIELDS}`,
     '--limit', '30', // forks can share the branch name; the own-repository PR may not be first
   ]
 
@@ -175,8 +176,10 @@ export async function getPRStateForBranch(branch, repo) {
     return { prNumber: null }
   }
 
-  // Only a PR whose head is this repository: a same-named branch in a fork is not ours (#757).
-  const pr = Array.isArray(results) ? results.find(r => r && r.isCrossRepository === false) : null
+  // Only a PR whose head is this repository or the branch's push target: a same-named branch in a
+  // stranger's fork is not ours (#757). The push owner is looked up only when a fork PR is in play.
+  const needsOwner = Array.isArray(results) && results.some(r => r && r.isCrossRepository !== false)
+  const pr = pickBranchPR(results, needsOwner ? await branchPushOwner(branch) : null)
   if (!pr) return { prNumber: null }
 
   // Map statusCheckRollup to ciStatus
