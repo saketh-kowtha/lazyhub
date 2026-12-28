@@ -89,3 +89,21 @@ low load, 20 runs per mode, alternating modes, with the cache warmed first:
 
 FMF-cold does not move: by the time the key is pressed every chunk is already compiled, and the
 number is the 300 ms fake `gh` round trip. The saving shows at process start.
+
+## gh spawns per journey (#622)
+
+`node test/perf/gh-calls.js` (part of `npm run test:perf`) asserts the exact number of gh processes
+each journey starts. Counts on main before this change, and now:
+
+| Journey | Before | Now | Why |
+|---|---|---|---|
+| startup (Focus) | 5 | 4 | the two PR panes are one aliased GraphQL query (`src/executor/pr-list-batch.js`) |
+| open issue detail | 2 | 1 | the header rides on the first timeline page (was a second `gh issue view`) |
+| issues list, notifications, actions, review queue | 1 | 1 | already one read |
+| open run log (failed run) | 2 | 2 | `--log` and `--log-failed` are different outputs |
+| branches | 2 | 2 | REST branch list and GraphQL open PR heads are different data |
+| reopen Focus, reopen review queue | 0 | 0 | served from the cache |
+| PR search | 1 | 1 | one list read for the typed query |
+
+The fake gh answers these journeys' commands from `test/support/gh-shim/perf.mjs`. Details and the
+journeys left as they are: `docs/bugs/622.md`.
