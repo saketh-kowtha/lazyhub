@@ -1,5 +1,33 @@
 # Changelog
 
+## v27.0.3
+
+# lazyhub v27.0.3
+
+Fixes from user reports and an independent QA pass, and a new website at [lazyhub.dev](https://lazyhub.dev).
+
+### Fixed
+
+- **Command palette:** every action now works on the highlighted row (open PR or issue, open diff, copy URL), Show Help and Refresh run, Cycle PR Scope changes the scope, and Go to PR / Go to Issue accept a number after Tab. Actions that cannot work in the current view are hidden (#709).
+- **Custom tabs:** `search`, `is_draft`, `has_changes_requested`, `merged_after` and `merged_before` on `[[tabs]]` panes now filter the results; filters a pane cannot use, non-table panes and unknown tab keys are reported instead of silently dropped (#749, #759).
+- **`g h` and the other go-to keys** leave the review queue (#750).
+- **`lazyhub doctor`** checks and names the host lazyhub actually uses (GH_HOST, the saved Enterprise host, or github.com) and fails with the `gh auth login --hostname` fix when that login is missing (#751).
+- **Columns** keep a gap at any width of number: 5+ digit PR and issue numbers and large CI counts no longer run into the next cell (#752).
+- **Neovim / Vim:** `:LazyHubPR`, the statusline and the editor's branch lookup only use a PR from this repository or from the fork the branch pushes to, never a stranger's fork with the same branch name (#757).
+- **Review commands:** a PR number that does not exist is reported as a missing PR, not as an inaccessible repository with an auth fix (#758).
+- **Help overlay** closes with `q` as well as Esc (#760).
+- **Themes:** an unknown `[theme].name` now warns and lists the built-in themes instead of silently falling back (#753).
+
+### Docs
+
+- New website at [lazyhub.dev](https://lazyhub.dev) with install, quickstart, views, review journey, keybindings, configuration, editors, AI and MCP, CLI, security, performance and troubleshooting pages; every claim checked against the code (#761). The npm homepage points there.
+- `lazyhub --help` no longer calls an item opened by reference read-only, and says plain `doctor` does not include coverage (`--coverage` does).
+- Theme names, the default theme (`lazyhub-dark`) and `q` from the review queue are documented as they behave (#753).
+
+**Full Changelog:** [`v27.0.2...v27.0.3`](https://github.com/saketh-kowtha/lazyhub/compare/v27.0.2...v27.0.3)
+
+---
+
 ## v27.0.2
 
 # lazyhub v27.0.2
