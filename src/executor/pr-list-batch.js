@@ -9,9 +9,10 @@
  * Each search keeps the `repository(owner, name) { id }` read the single query makes, so a repository
  * that does not resolve fails the call the same way.
  *
- * Failure keeps the old behaviour per request: a batch that throws, or leaves out an alias, hands
- * each request back to the single-request path, so every pane sees exactly the error (or the rows)
- * its own call would have produced.
+ * When gh itself fails (network, rate limit, auth, ...) every coalesced request is rejected with that
+ * same error and gh is not asked again, so error handling and call counts match the old per-pane
+ * calls. Only a batch that is structurally unusable (an alias missing from the answer, or a schema
+ * error about the batch shape, per `isShapeError`) hands each request back to its own call.
  */
 
 /** Most searches asked in one query (more are split into several). */
@@ -70,15 +71,19 @@ export function splitPRListBatch(result, count) {
  * @param {object} io
  * @param {(requests: any[]) => Promise<any>} io.runBatch gh answer of the aliased query
  * @param {(request: any) => Promise<any>} io.runSingle gh answer of one request on its own
+ * @param {(error: unknown) => boolean} [io.isShapeError] true for a failure that says the batch shape is unsupported
  * @param {(fn: () => void) => void} [io.schedule]
  * @returns {(request: any) => Promise<any>}
  */
-export function createPageBatcher({ runBatch, runSingle, schedule = queueMicrotask }) {
+export function createPageBatcher({ runBatch, runSingle, isShapeError = () => false, schedule = queueMicrotask }) {
   let queue = []
   async function flushGroup(group) {
     if (group.length === 1) { group[0].settle(runSingle(group[0].request)); return }
-    let answers = null
-    try { answers = splitPRListBatch(await runBatch(group.map(g => g.request)), group.length) } catch { answers = null }
+    let answers
+    try { answers = splitPRListBatch(await runBatch(group.map(g => g.request)), group.length) } catch (error) {
+      if (!isShapeError(error)) { group.forEach(g => g.reject(error)); return }
+      answers = null
+    }
     group.forEach((g, i) => { if (answers?.[i]) g.resolve(answers[i]); else g.settle(runSingle(g.request)) })
   }
   const flush = () => {
@@ -87,7 +92,7 @@ export function createPageBatcher({ runBatch, runSingle, schedule = queueMicrota
     for (let at = 0; at < all.length; at += MAX_BATCH) flushGroup(all.slice(at, at + MAX_BATCH))
   }
   return request => new Promise((resolve, reject) => {
-    queue.push({ request, resolve, settle: p => p.then(resolve, reject) })
+    queue.push({ request, resolve, reject, settle: p => p.then(resolve, reject) })
     if (queue.length === 1) schedule(flush)
   })
 }

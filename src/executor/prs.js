@@ -1,7 +1,7 @@
 // @ts-nocheck
 // TODO(#197): typed gh PR payload shapes should replace broad JS destructuring.
 import { getRepo, runGh } from './core.js'
-import { withSchemaFallback } from './schema-compat.js'
+import { isSchemaError, withSchemaFallback } from './schema-compat.js'
 import { createPageBatcher, prListBatchArgs } from './pr-list-batch.js'
 
 const PR_LIST_MAX_GRAPHQL_NODES = 100
@@ -167,6 +167,7 @@ const singleListArgs = ({ query, owner, name, searchQuery, limit, after }) => [
 const firstPageBatcher = createPageBatcher({
   runBatch: requests => runGh(prListBatchArgs(PR_LIST_ROW_FIELDS, requests)),
   runSingle: request => runGh(singleListArgs(request)),
+  isShapeError: isSchemaError,
 })
 
 /**

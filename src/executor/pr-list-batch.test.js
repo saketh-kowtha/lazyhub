@@ -60,24 +60,36 @@ describe('createPageBatcher', () => {
     expect(runBatch).toHaveBeenCalledTimes(1)
   })
 
-  it('hands every request back to its own call when the batch throws or drops an alias', async () => {
-    const runSingle = vi.fn(async r => ({ data: { search: conn(Number(r.searchQuery.at(-1))) } }))
-    const throwing = createPageBatcher({ runBatch: async () => { throw new GhError({ message: 'boom', stderr: '', exitCode: 1, args: [] }) }, runSingle })
-    const [a, b] = await Promise.all([throwing(req(0)), throwing(req(1))])
-    expect([a.data.search.nodes[0].number, b.data.search.nodes[0].number]).toEqual([0, 1])
-    expect(runSingle).toHaveBeenCalledTimes(2)
+  it('rejects every request with the same error, and calls gh once, when gh itself fails', async () => {
+    const boom = new GhError({ message: 'API rate limit exceeded', stderr: 'rate limit', exitCode: 1, args: [] })
+    const runBatch = vi.fn(async () => { throw boom })
+    const runSingle = vi.fn(async () => ({ data: { search: conn(1) } }))
+    const ask = createPageBatcher({ runBatch, runSingle })
+    const [a, b] = await Promise.allSettled([ask(req(0)), ask(req(1))])
+    expect(a).toMatchObject({ status: 'rejected', reason: boom })
+    expect(b).toMatchObject({ status: 'rejected', reason: boom })
+    expect(runBatch).toHaveBeenCalledTimes(1)
+    expect(runSingle).not.toHaveBeenCalled()
+  })
 
-    runSingle.mockClear()
+  it('hands requests back to their own calls when an alias is dropped or the batch shape is refused', async () => {
+    const runSingle = vi.fn(async r => ({ data: { search: conn(Number(r.searchQuery.at(-1))) } }))
     const dropping = createPageBatcher({ runBatch: async () => ({ data: { p0: conn(7) } }), runSingle })
     const [c, d] = await Promise.all([dropping(req(0)), dropping(req(1))])
     expect(c.data.search.nodes[0].number).toBe(7)
     expect(d.data.search.nodes[0].number).toBe(1)
     expect(runSingle).toHaveBeenCalledTimes(1)
+
+    runSingle.mockClear()
+    const refused = createPageBatcher({ runBatch: async () => { throw new Error('schema') }, runSingle, isShapeError: () => true })
+    const [e, f] = await Promise.all([refused(req(0)), refused(req(1))])
+    expect([e.data.search.nodes[0].number, f.data.search.nodes[0].number]).toEqual([0, 1])
+    expect(runSingle).toHaveBeenCalledTimes(2)
   })
 
-  it('gives each request the error of its own call after a failed batch', async () => {
+  it('gives each request the error of its own call after a refused batch', async () => {
     const runSingle = vi.fn(async r => { if (r.searchQuery.endsWith('1')) throw new Error('only this one'); return { data: { search: conn(0) } } })
-    const ask = createPageBatcher({ runBatch: async () => { throw new Error('batch') }, runSingle })
+    const ask = createPageBatcher({ runBatch: async () => { throw new Error('batch') }, runSingle, isShapeError: () => true })
     const [a, b] = await Promise.allSettled([ask(req(0)), ask(req(1))])
     expect(a.status).toBe('fulfilled')
     expect(b).toMatchObject({ status: 'rejected', reason: { message: 'only this one' } })
@@ -117,13 +129,19 @@ describe('listPRs', () => {
     expect(argOf(runGh.mock.calls[1][0], 'after')).toBe('c1')
   })
 
-  it('falls back to one call per list when the batched call fails', async () => {
-    runGh.mockImplementation(async args => {
-      if (argOf(args, 'q0')) throw new GhError({ message: 'boom', stderr: 'boom', exitCode: 1, args })
-      return { data: { search: conn(5) } }
-    })
+  it('rejects both lists with the same error after one gh call when gh fails', async () => {
+    const boom = new GhError({ message: 'boom', stderr: 'boom', exitCode: 1, args: [] })
+    runGh.mockRejectedValue(boom)
+    const [a, b] = await Promise.allSettled([listPRs('o/r', { author: '@me' }), listPRs('o/r', { reviewer: '@me' })])
+    expect(runGh).toHaveBeenCalledTimes(1)
+    expect(a).toMatchObject({ status: 'rejected', reason: boom })
+    expect(b).toMatchObject({ status: 'rejected', reason: boom })
+  })
+
+  it('runs each list on its own call when the batch comes back without an alias', async () => {
+    runGh.mockImplementation(async args => (argOf(args, 'q0') ? { data: { p0: conn(5) } } : { data: { search: conn(6) } }))
     const [a, b] = await Promise.all([listPRs('o/r', { author: '@me' }), listPRs('o/r', { reviewer: '@me' })])
-    expect(runGh).toHaveBeenCalledTimes(3)
-    expect([a[0].number, b[0].number]).toEqual([5, 5])
+    expect(runGh).toHaveBeenCalledTimes(2)
+    expect([a[0].number, b[0].number]).toEqual([5, 6])
   })
 })
