@@ -1301,6 +1301,21 @@ describe('getPRStateForBranch (#438)', () => {
     expect(bad).toEqual([]) // reviewThreads is rejected by gh: "Unknown JSON field"
   })
 
+  it('skips a fork PR that shares the branch name and returns the own-repository PR (#757)', async () => {
+    mockSuccess([
+      { number: 15453, state: 'OPEN', statusCheckRollup: [], isCrossRepository: true },
+      { number: 42, state: 'OPEN', statusCheckRollup: [{ conclusion: 'SUCCESS' }], isCrossRepository: false },
+    ])
+    await expect(getPRStateForBranch('trunk', 'cli/cli')).resolves.toEqual({ prNumber: 42, prState: 'OPEN', ciStatus: 'pass' })
+    const [, args] = execa.mock.calls[0]
+    expect(args[args.indexOf('--json') + 1]).toContain('isCrossRepository')
+  })
+
+  it('reports no PR when the only match is a fork PR (#757)', async () => {
+    mockSuccess([{ number: 15453, state: 'OPEN', statusCheckRollup: [], isCrossRepository: true }])
+    await expect(getPRStateForBranch('trunk', 'cli/cli')).resolves.toEqual({ prNumber: null })
+  })
+
   it('resolves { prNumber: null } when runGh rejects', async () => {
     mockFailure('no remote')
     await expect(getPRStateForBranch('feat/x', 'a/b')).resolves.toEqual({ prNumber: null })

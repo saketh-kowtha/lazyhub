@@ -731,6 +731,8 @@ function validateKeymapReferences(/** @type {any} */ config, /** @type {any} */ 
   }
 }
 
+const TAB_KEYS = ['id', 'label', 'key', 'panes', 'order']
+
 function validateTabs(/** @type {any} */ val, /** @type {any} */ warnings) {
   if (!Array.isArray(val)) {
     warnings.push('[[tabs]] must be an array of tables — ignored')
@@ -752,15 +754,24 @@ function validateTabs(/** @type {any} */ val, /** @type {any} */ warnings) {
     }
     if ('panes' in tab) {
       if (Array.isArray(tab.panes)) {
-        cleaned.panes = tab.panes.filter(isPlainObject).map((/** @type {Record<string, any>} */ pane, /** @type {number} */ j) => {
-          if (!('filter' in pane)) return pane
+        // Index j is the position in the file, so a dropped pane never shifts the numbering of the rest (#759).
+        cleaned.panes = []
+        tab.panes.forEach((/** @type {any} */ pane, /** @type {number} */ j) => {
+          if (!isPlainObject(pane)) {
+            warnings.push(`[[tabs]] entry #${i} pane #${j} must be a table — ignored`)
+            return
+          }
+          if (!('filter' in pane)) { cleaned.panes.push(pane); return }
           // A filter key that cannot reach the GitHub query is dropped here, never silently ignored (#749).
           const { filter, warnings: bad } = checkPaneFilter(pane.filter, pane.kind === 'issues' ? 'issues' : 'prs')
           for (const w of bad) warnings.push(`[[tabs]] entry #${i} pane #${j} ${w}`)
-          return { ...pane, filter }
+          cleaned.panes.push({ ...pane, filter })
         })
       }
       else warnings.push(`[[tabs]] entry #${i} .panes expected array — ignored`)
+    }
+    for (const k of Object.keys(tab)) {
+      if (!TAB_KEYS.includes(k)) warnings.push(`[[tabs]] entry #${i} unknown key "${k}" — ignored`)
     }
     if ('order' in tab) {
       if (Number.isInteger(tab.order)) cleaned.order = tab.order

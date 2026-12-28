@@ -77,7 +77,7 @@ function! s:on_close(st, ch) abort
   if a:st.left == 0 | call a:st.cb(a:st.code, a:st.out) | endif
 endfunction
 
-" The PR for the current branch (the lookup the Lua :LazyHubPR falls back to). cb(pr), 0 if none.
+" The PR for the current branch (the lookup the Lua :LazyHubPR falls back to; own-repository PRs only). cb(pr), 0 if none.
 function! s:current_pr(cb) abort
   call s:run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], '', function('s:on_branch', [a:cb]))
 endfunction
@@ -85,13 +85,21 @@ endfunction
 function! s:on_branch(cb, code, out) abort
   let l:branch = trim(join(a:out, "\n"))
   if a:code != 0 || l:branch ==# '' || l:branch ==# 'HEAD' || l:branch[:0] ==# '-' | call a:cb(0) | return | endif
-  call s:run(['gh', 'pr', 'list', '--head', l:branch, '--json', 'number', '--limit', '1'], '',
+  call s:run(['gh', 'pr', 'list', '--head', l:branch, '--json', 'number,isCrossRepository', '--limit', '30'], '',
         \ function('s:on_pr_list', [a:cb]))
 endfunction
 
 function! s:on_pr_list(cb, code, out) abort
   let l:list = s:decode(a:out)
-  let l:pr = type(l:list) == v:t_list && !empty(l:list) ? get(l:list[0], 'number', 0) : 0
+  " Only a PR whose head is this repository: a same-named branch in a fork is not ours (#757).
+  let l:pr = 0
+  if type(l:list) == v:t_list
+    for l:item in l:list
+      if type(l:item) == v:t_dict && get(l:item, 'isCrossRepository', 1) is v:false
+        let l:pr = get(l:item, 'number', 0) | break
+      endif
+    endfor
+  endif
   call a:cb(s:pos_int(l:pr) ? l:pr : 0)
 endfunction
 

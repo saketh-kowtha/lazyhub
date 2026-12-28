@@ -26,6 +26,7 @@
 local M = {}
 
 local state = require('lazyhub.state')
+local branch_pr = require('lazyhub.core.branch_pr')
 
 local POLL_INTERVAL_MS = 30 * 1000 -- 30 s
 local BUFENTER_DEBOUNCE = 5 * 1000 -- 5 s
@@ -105,17 +106,7 @@ local function fetch_via_gh(branch)
   if not branch then
     return
   end
-  vim.fn.jobstart({
-    'gh',
-    'pr',
-    'list',
-    '--head',
-    branch,
-    '--json',
-    'number,state,statusCheckRollup',
-    '--limit',
-    '1',
-  }, {
+  vim.fn.jobstart(branch_pr.argv('gh', branch, 'number,state,statusCheckRollup'), {
     stdout_buffered = true,
     on_stdout = function(_, data)
       local json = table.concat(data, '')
@@ -126,11 +117,11 @@ local function fetch_via_gh(branch)
       if not ok or type(parsed) ~= 'table' then
         return
       end
-      if #parsed == 0 then
+      local pr = branch_pr.pick(parsed)
+      if not pr then
         update_cache({ prNumber = nil })
         return
       end
-      local pr = parsed[1]
       update_cache({
         prNumber = pr.number,
         prState = pr.state,

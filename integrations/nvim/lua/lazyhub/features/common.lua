@@ -10,6 +10,7 @@ local ipc = require('lazyhub.ipc')
 local cli = require('lazyhub.cli')
 local state = require('lazyhub.state')
 local config = require('lazyhub.core.config')
+local branch_pr = require('lazyhub.core.branch_pr')
 local items = require('lazyhub.core.items')
 local sanitize = require('lazyhub.core.sanitize')
 local protocol = require('lazyhub.core.protocol')
@@ -308,9 +309,10 @@ function M.resolve_pr(arg, cb)
         M.say('no PR found for this branch', WARN)
         return cb(nil)
       end
-      cli.exec({ gh, 'pr', 'list', '--head', branch, '--json', 'number', '--limit', '1' }, nil, function(r)
+      cli.exec(branch_pr.argv(gh, branch, 'number'), nil, function(r)
         local ok, parsed = pcall(vim.json.decode, r and r.code == 0 and r.stdout or '')
-        local num = ok and type(parsed) == 'table' and parsed[1] and parsed[1].number
+        local pick = ok and branch_pr.pick(parsed)
+        local num = pick and pick.number
         if pos_int(num) then
           return cb(num)
         end

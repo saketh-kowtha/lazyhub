@@ -139,7 +139,7 @@ export async function deleteBranch(/** @type {any} */ repo, /** @type {any} */ b
 /**
  * Get PR state for a given branch head ref.
  *
- * Runs `gh pr list --head <branch>` and maps the first result to the IPC
+ * Runs `gh pr list --head <branch>` and maps the first own-repository result to the IPC
  * response shape expected by the nvim statusline.
  *
  * CI status mapping:
@@ -158,8 +158,8 @@ export async function getPRStateForBranch(branch, repo) {
   const args = [
     'pr', 'list',
     '--head', branch,
-    '--json', 'number,state,statusCheckRollup',
-    '--limit', '1',
+    '--json', 'number,state,statusCheckRollup,isCrossRepository',
+    '--limit', '30', // forks can share the branch name; the own-repository PR may not be first
   ]
 
   if (repo || process.env.GHUI_REPO) {
@@ -175,11 +175,9 @@ export async function getPRStateForBranch(branch, repo) {
     return { prNumber: null }
   }
 
-  if (!Array.isArray(results) || results.length === 0) {
-    return { prNumber: null }
-  }
-
-  const pr = results[0]
+  // Only a PR whose head is this repository: a same-named branch in a fork is not ours (#757).
+  const pr = Array.isArray(results) ? results.find(r => r && r.isCrossRepository === false) : null
+  if (!pr) return { prNumber: null }
 
   // Map statusCheckRollup to ciStatus
   let ciStatus = null

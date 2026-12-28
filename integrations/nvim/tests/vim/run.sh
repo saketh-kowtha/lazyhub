@@ -45,11 +45,11 @@ case "$*" in
 esac
 EOF
 
-# Stub gh: answers only the PR-for-branch lookup.
+# Stub gh: answers only the PR-for-branch lookup. A fork PR with the same branch name comes first (#757).
 cat > "$tmp/bin/gh" <<'EOF'
 #!/bin/sh
 case "$*" in
-  "pr list --head "*) echo '[{"number":7}]' ;;
+  "pr list --head "*) echo '[{"number":99,"isCrossRepository":true},{"number":7,"isCrossRepository":false}]' ;;
   *) exit 1 ;;
 esac
 EOF

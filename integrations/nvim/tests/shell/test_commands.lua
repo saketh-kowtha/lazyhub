@@ -144,6 +144,32 @@ T[':LazyHub with a missing path or a bad line warns and runs nothing'] = functio
   eq(logged(), {})
 end
 
+T[':LazyHubPR skips a fork PR that shares the branch name and opens the own-repository one (#757)'] = function()
+  stub(
+    'gh',
+    ([[echo "gh $* @ $PWD" >> %s
+echo '[{"number":15453,"isCrossRepository":true},{"number":42,"isCrossRepository":false}]']]):format(log)
+  )
+  vim.cmd.edit(vim.fn.fnameescape(repo .. '/src/app.js'))
+  vim.cmd('LazyHubPR')
+  local gh = wait_log('^gh pr list')
+  eq(gh:find('--head feature', 1, true) ~= nil and gh:find('isCrossRepository', 1, true) ~= nil, true)
+  eq(wait_log('^lazyhub '), 'lazyhub GHUI_PR=42 @ ' .. repo)
+end
+
+T[':LazyHubPR with only a fork PR for that branch name opens without a PR (#757)'] = function()
+  stub(
+    'gh',
+    ([[echo "gh $* @ $PWD" >> %s
+echo '[{"number":15453,"isCrossRepository":true}]']]):format(log)
+  )
+  vim.cmd.edit(vim.fn.fnameescape(repo .. '/src/app.js'))
+  vim.cmd('LazyHubPR')
+  wait_log('^gh pr list')
+  eq(wait_log('^lazyhub '), 'lazyhub GHUI_PR= @ ' .. repo)
+  eq(noted('No open PR for branch'), true)
+end
+
 T[':LazyHubBlame from a terminal or scratch window blames the file in the previous window'] = function()
   vim.cmd.edit(vim.fn.fnameescape(repo .. '/src/app.js'))
   vim.api.nvim_win_set_cursor(0, { 2, 0 })

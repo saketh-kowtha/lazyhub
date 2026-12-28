@@ -367,6 +367,18 @@ describe('review queue in the app (#177)', () => {
     expect(rowLine(view, 'Retry in webhook sender')).toContain('▶')
   })
 
+  it('q closes the ? help and leaves the queue open; Esc too (#760)', async () => {
+    const view = await openQueue()
+    for (const close of [key('q'), ESC]) {
+      await press([key('?')])
+      await waitForExpectation(() => expect(view.lastFrame()).toContain('Keyboard Reference'))
+      await press([close])
+      await waitForExpectation(() => expect(view.lastFrame()).not.toContain('Keyboard Reference'))
+      expect(view.lastFrame()).toContain('Review queue')
+      expect(view.lastFrame()).toContain('Retry in webhook sender')
+    }
+  })
+
   it('the footer and ? help list the queue keys, g q, and no write verb', async () => {
     const view = await openQueue()
     const footer = view.lastFrame()
