@@ -65,3 +65,27 @@ export function fitCell(text, width) {
   const out = displayWidth(safe) > width ? truncateEllipsis(safe, width) : safe
   return out + ' '.repeat(Math.max(0, width - displayWidth(out)))
 }
+
+/**
+ * Width of a column sized from its content: the widest cell plus a one-column gap to the next
+ * cell, kept between `min` and `max`. A column never has a fixed width for "small numbers"; at
+ * `max` the cells are cut by fitGap, so the gap survives at any width.
+ * @param {string[]} texts the visible cells' text
+ * @param {{min: number, max: number, gap?: number}} bounds columns
+ * @returns {number} columns, gap included
+ */
+export function columnWidth(texts, { min, max, gap = 1 }) {
+  const widest = texts.reduce((most, text) => Math.max(most, cellWidth(text)), 0)
+  return Math.min(max, Math.max(min, widest + gap))
+}
+
+/**
+ * Fit text to a column of `width` columns that includes its trailing one-column gap, so the
+ * next cell never touches it, however long the text.
+ * @param {string} text cell text
+ * @param {number} width columns, gap included
+ * @returns {string} text that takes exactly `width` columns and ends in a space
+ */
+export function fitGap(text, width) {
+  return width <= 1 ? ' '.repeat(Math.max(0, width)) : `${fitCell(text, width - 1)} `
+}

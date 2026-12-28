@@ -16,7 +16,8 @@ import { clearMarksHint } from '../../hooks/useRowMarks.js'
 import {
   PRDetailPopoverContentMemo,
   PRRow,
-  PR_ROW_FIXED_COLS,
+  prRowColumns,
+  prRowFixedCols,
   previewPanelLayout,
   POPOVER_WIDTH,
   POPOVER_HEIGHT,
@@ -64,7 +65,9 @@ export function PRListView({
   const popoverVisible = !!selectedPR && !dialog && !popoverDismissed && panelFits
   // The rows' width comes from the pane (planRow, the shared row contract): the fixed cells keep
   // their columns and the title takes the rest. Without a pane width the row keeps its default.
-  const titleWidth = innerWidth ? planRow(innerWidth - (popoverVisible ? panelWidth : 0), { fixed: PR_ROW_FIXED_COLS }).titleWidth : undefined
+  // The number and CI columns are sized from the rows on screen, so a 5-digit number keeps its gap.
+  const columns = prRowColumns(visiblePRs)
+  const titleWidth = innerWidth ? planRow(innerWidth - (popoverVisible ? panelWidth : 0), { fixed: prRowFixedCols(columns) }).titleWidth : undefined
   const popoverAnchor = { x: listWidth - panelWidth, y: 1, width: 0, height: 1 }
 
   return (
@@ -157,6 +160,8 @@ export function PRListView({
               marked={marked.has(pr.number)}
               t={t}
               titleWidth={titleWidth}
+              numCol={columns.numCol}
+              ciCol={columns.ciCol}
               expanded={expansionEnabled && idx === cursor}
             />
           )

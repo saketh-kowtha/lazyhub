@@ -220,22 +220,25 @@ export async function checkAuth() {
  * checkAuth() plus the reason it failed, so callers can tell "not logged in"
  * from "gh is too old for `auth token`" or "gh did not answer".
  *
+ * @param {string} [explicitHost] host to check; default is GH_HOST, else github.com
  * @returns {Promise<{ok: boolean, timedOut?: boolean, failure?: ReturnType<typeof classifyGhFailure>}>}
  */
-export async function checkAuthDetailed() {
-  const args = process.env.GH_HOST
-    ? ['auth', 'token', '--hostname', process.env.GH_HOST]
+export async function checkAuthDetailed(explicitHost) {
+  const host = explicitHost ?? process.env.GH_HOST
+  const args = host
+    ? ['auth', 'token', '--hostname', host]
     : ['auth', 'token']
   try {
     // runGh throws on non-zero exit and returns null on empty output.
     const token = await runGh(args, { json: false, timeout: BOOT_PROBE_TIMEOUT_MS })
     // Scope shared caches to this account (#520) without another lookup: only a
-    // one-way fingerprint is kept, never the credential itself.
-    setCacheIdentity({ account: accountFingerprint(typeof token === 'string' ? token.trim() : '') })
+    // one-way fingerprint is kept, never the credential itself. A probe of a named
+    // host (doctor, #751) is not the session's account and leaves the scope alone.
+    if (explicitHost === undefined) setCacheIdentity({ account: accountFingerprint(typeof token === 'string' ? token.trim() : '') })
     return { ok: !!token }
   } catch (err) {
     if (isTimeout(err)) return { ok: false, timedOut: true }
-    return { ok: false, failure: classifyGhFailure(err) }
+    return { ok: false, failure: classifyGhFailure(err, host ? { host } : {}) }
   }
 }
 

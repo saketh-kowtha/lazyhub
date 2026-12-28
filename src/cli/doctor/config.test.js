@@ -91,3 +91,13 @@ describe('formatConfigReport text', () => {
     expect(text).not.toContain('Warnings:')
   })
 })
+
+describe('checkConfig saved host (#751)', () => {
+  it('reports the saved repo_host so doctor can check the host lazyhub uses', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lazyhub-doctor-'))
+    const configPath = join(dir, 'lazyhub.toml')
+    writeFileSync(configPath, '[defaults]\nrepo = "acme/app"\nrepo_host = "galaxy"\n', 'utf8')
+    expect(checkConfig({ configPath }).summary.repoHost).toBe('galaxy')
+    expect(checkConfig({ configPath: join(dir, 'missing.toml') }).summary.repoHost).toBe('')
+  })
+})

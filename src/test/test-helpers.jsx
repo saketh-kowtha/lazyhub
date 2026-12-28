@@ -17,8 +17,9 @@ export function renderWithProviders(ui, {
   appContext = {},
   config = undefined,
   theme = 'github-dark',
+  columns = undefined,
 } = {}) {
-  return render(
+  const tree = (
     <ConfigProvider initialConfig={config}>
       <ThemeProvider initialTheme={theme}>
         <KeyScopeProvider>
@@ -29,6 +30,13 @@ export function renderWithProviders(ui, {
       </ThemeProvider>
     </ConfigProvider>
   )
+  const view = render(tree)
+  // ink-testing-library's terminal is 100 columns; a wider one needs a second render at the new width.
+  if (columns && columns !== view.stdout.columns) {
+    Object.defineProperty(view.stdout, 'columns', { get: () => columns })
+    view.rerender(tree)
+  }
+  return view
 }
 
 export async function flush(ms = 0) {
