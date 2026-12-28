@@ -90,6 +90,14 @@ low load, 20 runs per mode, alternating modes, with the cache warmed first:
 FMF-cold does not move: by the time the key is pressed every chunk is already compiled, and the
 number is the 300 ms fake `gh` round trip. The saving shows at process start.
 
+## Worker offload for highlighting (#625), no-go
+
+Spike result: no worker pool. highlight.js runs per visible row, lazily, in render with a 5,000-entry
+cache, so the longest main-thread block on a 40,000-line file or a large diff is one screenful
+(about 2 ms median, 7 ms worst of 9 runs, for 60 rows), far below the 50 ms nav budget. Nothing in
+the app highlights a whole file in one call. Numbers and the rejected-risk notes are in
+`docs/bugs/625.md`. No budget changes; nothing to gate.
+
 ## Per-action and per-minute vitals (#624), reported only
 
 `npm run vitals` prints these next to IDLE-CPU and IDLE-WAKEUPS. They never fail the run, and they stay
