@@ -194,3 +194,34 @@ Per run the FRAME-BYTES values did not vary (the fixture is deterministic): 7 of
 The KTF cost of the writer is about 0.7 ms at p95 on a quiet machine, inside the spread of the
 loaded one. Details, the Ink assumptions that were checked, and where the code is kept are in
 `docs/bugs/619.md`. No budget changes; FRAME-BYTES stays reported only.
+
+## V8 startup snapshot and Node SEA (#623), no-go
+
+Spike result: no snapshot and no SEA. Reported only; no budget changes, nothing to gate, no production code.
+macOS arm64, Node 22.20.0, other lanes running, median of 9 runs per mode, all modes round-robin in one
+session. FMF-cold is the `npm run vitals` definition (`g p` to the first PR rows); FOCUS is spawn to the Focus
+screen (where startup work shows). Details, breakage list and Node 20 results: `docs/bugs/623.md`.
+
+| Mode (ms, median) | FOCUS | FMF-cold |
+|---|---|---|
+| Main, compile cache off | 568 | 415 |
+| Main, compile cache on (#668, shipped) | 536 | 412 |
+| `perf/621` re-exec (default) / `LAZYHUB_HEAP_CAP=0` | 602 / 529 | 401 / 416 |
+| `node --snapshot-blob` (Ink + React + yoga bundle) | 474 | 427 |
+| SEA plain / + code cache / + snapshot | 554 / 496 / 480 | 396 / 409 / 407 |
+| SEA + snapshot + baked `--max-old-space-size=256` | 477 | 427 |
+
+- `npm run vitals` on this tree, same session: FMF-cold 403 ms (one run, `[good]`), in line with the 412 ms median above.
+- FMF-cold is flat everywhere (396-428 ms, noise about 20 ms): it starts after the modules are loaded. Go
+  needed a measurable FMF-cold gain on Node 22, so this is a no-go.
+- The snapshot saves about 60 ms (12%) of spawn-to-first-frame, but a snapshot started from the npm bin needs a
+  re-exec (66-73 ms in the `perf/621` re-exec) and blobs are tied to one exact Node build. SEA with a baked
+  `execArgv` heap flag removes the #621 re-exec (limit 304 MB, same as the re-exec) but ships 108-121 MB
+  executables per platform instead of a 3.7 MB npm package.
+- Node 20: `--build-snapshot` and `useSnapshot` SEA are fatal on 20.9 (engines is `>=20.0.0`).
+- Blockers patched in the prototype: top-level await (Ink devtools, yoga-wasm), `WebAssembly` undefined while
+  building, `new Intl.Segmenter()` in string-width, `console.Console` undefined after deserialization.
+- The lazy-load test (`src/cli/lazy-load.test.js`) cannot observe a snapshot; it would need a new form.
+
+Reproduce: the commands at the end of `docs/bugs/623.md` (`scripts/spike-startup-bench.mjs`,
+`scripts/spike-snapshot-build.mjs`, `scripts/spike-sea-build.mjs`).
