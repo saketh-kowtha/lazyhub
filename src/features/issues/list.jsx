@@ -13,6 +13,7 @@ import { useGhPages } from '../../hooks/useGhPages.js'
 import { useListController } from '../../hooks/useListController.js'
 import { useMutation } from '../../hooks/useMutation.js'
 import { usePaneDialog, usePaneReport } from '../../hooks/usePaneReport.js'
+import { usePaletteBridge } from '../../hooks/usePaletteBridge.js'
 import { listIssuesPage, getIssueRow } from '../../executor.js'
 import { ghQueryKey } from '../../data/ghKeys.js'
 import { closeIssueMutation, createIssueMutation } from '../../data/mutations/issues.js'
@@ -162,13 +163,23 @@ export function IssueList({ repo, listHeight = 10, innerWidth, onSelectIssue, on
     return false
   }
 
+  // `r` retries a failed later page (the loaded pages stay); otherwise it starts over from page 1.
+  const refresh = () => { if (pageError) fetchNextPage(); else refetch() }
+
+  // The palette acts on the highlighted row and reaches the same functions the keys do (#709).
+  const highlighted = !loading && items.length > 0 ? list.selected : null
+  usePaletteBridge(onPaneState, 'issues', {
+    item: highlighted,
+    refresh,
+    open: () => { if (highlighted) onSelectIssue(highlighted) },
+  })
+
   // yieldToModal: while a dialog (search, new issue, close, pickers) owns the keys this handler stays silent.
   useKeymapInput((input, key) => {
     if (statusMsg?.persist) { closeM.dismiss(); createM.dismiss(); setNotice(null) }
     if (list.handleKey(input, key)) return
 
-    // `r` retries a failed later page (the loaded pages stay); otherwise it starts over from page 1.
-    if (matchesAction('list.refresh', input, key, _actions)) { if (pageError) fetchNextPage(); else refetch(); return }
+    if (matchesAction('list.refresh', input, key, _actions)) { refresh(); return }
     if (matchesAction('list.search', input, key, _actions)) { setDialog('fuzzy'); return }
     if (matchesAction('issue.new', input, key, _actions)) { setDialog('new'); return }
 

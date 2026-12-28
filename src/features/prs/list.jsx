@@ -22,6 +22,7 @@ import { useGh } from '../../hooks/useGh.js'
 import { useGhPages } from '../../hooks/useGhPages.js'
 import { useListController } from '../../hooks/useListController.js'
 import { usePaneDialog, usePaneReport } from '../../hooks/usePaneReport.js'
+import { usePaletteBridge } from '../../hooks/usePaletteBridge.js'
 import { seedGh } from '../../data/ghKeys.js'
 import { usePrefetchPRDiff } from './diff/prefetch.js'
 import { listPRsPage, getPR, getPRRow, getPRPreview, getRepoInfo, searchOwnsState } from '../../executor.js'
@@ -298,12 +299,45 @@ export function PRList({ repo, listHeight = 10, innerWidth, onSelectPR, onOpenDi
     return false
   }
 
+  // s, and the palette's Cycle PR Scope: scope all -> own -> reviewing, then the age sort.
+  const cycleScope = () => {
+    const CYCLE = ['all', 'own', 'reviewing', 'oldest']
+    const current = sortMode === 'oldest' ? 'oldest' : scope
+    const next = CYCLE[(CYCLE.indexOf(current) + 1) % CYCLE.length]
+    if (next === 'oldest') {
+      setScope('all')
+      setSortMode('oldest')
+      showStatus('sort: oldest first')
+    } else {
+      setSortMode('default')
+      setScope(next)
+      showStatus(`scope: ${next}`)
+    }
+    goTop()
+  }
+  const refresh = () => { if (pageError) fetchNextPage(); else refetch() }
+
+  // The palette acts on the highlighted row and reaches the same functions the keys do (#709).
+  const highlighted = !placeholder && items.length > 0 ? items[cursor] : null
+  usePaletteBridge(onPaneState, 'prs', {
+    item: highlighted,
+    scope,
+    refresh,
+    cycleScope,
+    open: (view) => {
+      if (!highlighted) return
+      if (view === 'diff') { onOpenDiff(highlighted); return }
+      seedPRDetail(repo, highlighted)
+      onSelectPR(highlighted)
+    },
+  })
+
   // yieldToModal: while a dialog (search, pickers, merge, new PR...) owns the keys this handler stays silent.
   useKeymapInput((input, key) => {
     if (statusMsg?.persist) { setStatusMsg(null) }
 
     if (list.handleKey(input, key)) return
-    if (matchesAction('list.refresh', input, key, _actions)) { if (pageError) fetchNextPage(); else refetch(); return }
+    if (matchesAction('list.refresh', input, key, _actions)) { refresh(); return }
     if (matchesAction('list.search', input, key, _actions)) { openDialog('search'); return }
     if (matchesAction('pr.preview', input, key, _actions)) { setPopoverDismissed(d => !d); return }
 
@@ -337,22 +371,7 @@ export function PRList({ repo, listHeight = 10, innerWidth, onSelectPR, onOpenDi
     }
 
     // s — cycle scope then age sort
-    if (matchesAction('pr.scope-cycle', input, key, _actions)) {
-      const CYCLE = ['all', 'own', 'reviewing', 'oldest']
-      const current = sortMode === 'oldest' ? 'oldest' : scope
-      const next = CYCLE[(CYCLE.indexOf(current) + 1) % CYCLE.length]
-      if (next === 'oldest') {
-        setScope('all')
-        setSortMode('oldest')
-        showStatus('sort: oldest first')
-      } else {
-        setSortMode('default')
-        setScope(next)
-        showStatus(`scope: ${next}`)
-      }
-      goTop()
-      return
-    }
+    if (matchesAction('pr.scope-cycle', input, key, _actions)) { cycleScope(); return }
 
     // @ — search PRs by author username
     if (matchesAction('pr.author-filter', input, key, _actions)) { openDialog('author-search'); return }
