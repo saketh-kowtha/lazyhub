@@ -46,8 +46,10 @@ export const BUDGETS = {
   skeletonMs: 400,
   // The conversation view paints its first comments after one call.
   conversationFirstMs: DELAY_MS + 900,
-  // Hard 512 MB container limit from the issue; the container job (test/pty/memory.js) holds a tighter 150 MB on a smaller fixture.
-  rssMb: Number(process.env.LAZYHUB_PERF_RSS_MB || 512),
+  // 4 GB / 2-core target machine (#621, docs/PERF_BUDGETS.md): ceil(1.15 x the worst of 6 capped runs, 161.3 MB).
+  // Needs the old-space cap re-exec (Node >= 22.15 / 23.11, POSIX; src/memory/heap-cap.js): uncapped, the same run peaks at 200 to 239 MB.
+  // The container job (test/pty/memory.js) holds 150 MB on a smaller fixture.
+  rssMb: Number(process.env.LAZYHUB_PERF_RSS_MB || 186),
   // Each further page of a list: one call (G to the footer count growing).
   perPageMs: DELAY_MS + 1500,
 }
@@ -300,6 +302,9 @@ try {
   assert.ok(peakRss > 0, 'could not sample the lazyhub process RSS')
   if (peakRss > BUDGETS.rssMb) failures.push(`peak RSS ${peakRss.toFixed(1)} MB exceeds ${BUDGETS.rssMb} MB`)
   record('memory', { peakRssMb: Math.round(peakRss * 10) / 10, budgetMb: BUDGETS.rssMb })
+  // D16 (#621): the capped heap must not truncate silently. The lists above reached their full
+  // (GitHub-capped) length with the cap notice; had memory pressure stopped paging, the footer would say so.
+  if (/Stopped at \d+.*\(memory limit\)/.test(strip(output))) failures.push('paging stopped under memory pressure on the standard fixture')
   term.write('q')
   await sleep(200)
 } finally {

@@ -32,7 +32,7 @@ download) costs far more than that or fails an exact assertion.
 | Each further list page, G to the footer count growing | 1,800 ms | ~490 ms |
 | `d` on a PR to the first diff file | 1,800 ms (2 round trips + 1,200) | ~0 ms prefetched, ~380 ms cold |
 | Conversation first comments | 1,200 ms | ~415 ms |
-| Peak RSS across the whole run | 512 MB (`LAZYHUB_PERF_RSS_MB`) | 150 to 225 MB |
+| Peak RSS across the whole run | 186 MB (`LAZYHUB_PERF_RSS_MB`, #621) | 157 to 161 MB (was 200 to 239 MB uncapped) |
 
 Exact assertions (no tolerance):
 
@@ -89,3 +89,33 @@ low load, 20 runs per mode, alternating modes, with the cache warmed first:
 
 FMF-cold does not move: by the time the key is pressed every chunk is already compiled, and the
 number is the 300 ms fake `gh` round trip. The saving shows at process start.
+
+## Memory budget (#621)
+
+Target machine: **4 GB RAM, 2 cores** (a small laptop or a 2-vCPU CI runner), Node 22.15+ on POSIX for
+the capped path. Every number in this file is meant for that class of machine; a faster box passes
+easily, so a failure is real.
+
+- **Gate:** peak RSS of the TUI process across the whole `npm run test:perf` run (5,000 PRs, 2,000
+  issues, 3,000-file diff, 400-comment conversation) is at most 186 MB, which is
+  ceil(1.15 x 161.3 MB), the worst of 6 capped runs on macOS. Uncapped the same run peaked at 200 to
+  239 MB (11 runs, bimodal: 160 or 225 depending on when V8 collects), so the old gate of 512 MB hid it.
+  The 150 MB container gate in `test/pty/memory.js` is unchanged.
+- **V8 old-space cap:** `bin/lazyhub.js` re-executes itself in place with `--max-old-space-size=256`
+  (`process.execve`, `src/memory/heap-cap.js`) before anything loads. `LAZYHUB_HEAP_CAP=<MB>` changes it,
+  `LAZYHUB_HEAP_CAP=0` turns it off; `LAZYHUB_HEAP_CAPPED=1` is the loop guard. Skipped on Node without
+  `process.execve`, on Windows, for one-shot subcommands, and when the user passed `--max-old-space-size`.
+  The reported V8 limit is the cap plus about 48 MB of young generation (256 gives 304).
+  Cost: one extra runtime start at launch, about +41 ms on macOS (81 vs 40 ms to `--print-heap-limit`,
+  median of 25). It is before the first frame, not in FMF-cold (`g p` to rows), which did not move.
+- **Why 256:** the standard and huge fixtures peak at 50 to 75 MB of used heap, so 2 x peak is below the
+  256 MB floor of the design clamp. The cap is a backstop, not the budget.
+- **Degrade, never truncate (D16):** the heap is read only where work already happens (cache insert, page
+  fetch). At 70 % of V8's limit the syntax cache empties; at 85 % list paging stops and the footer says
+  `Stopped at N of M (memory limit)`. Rows already shown are kept. `test/perf/run.js` fails if that
+  message appears on the standard fixture.
+- **Re-measure after #625 lands:** highlight workers count toward RSS (design doc section 0); the gate
+  must be re-measured with the pool active at peak. The gate above does not depend on the pool.
+
+Left: the header cell `memory: caches trimmed` and a `load anyway` key for the stopped list (see
+`docs/bugs/621.md`); the Linux baseline for the gate is the first CI run on ubuntu-latest.

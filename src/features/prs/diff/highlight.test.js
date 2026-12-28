@@ -29,3 +29,21 @@ describe('entity decoding order', () => {
     expect(syntaxHighlight('a < b && c', 'javascript', null, t)).toContain('&&')
   })
 })
+
+describe('syntax cache memory bound (#621)', () => {
+  it('stays inside its byte budget with huge lines, and a trim under pressure empties it', async () => {
+    const { clearSyntaxCache, syntaxCacheStats, SYNTAX_CACHE_MAX_BYTES } = await import('./highlight.js')
+    const { setPressureProbe } = await import('../../../memory/pressure.js')
+    clearSyntaxCache()
+    for (let i = 0; i < 60; i++) syntaxHighlight(`const v${i} = "${'x'.repeat(60_000)}${i}"`, 'javascript', null, t)
+    const stats = syntaxCacheStats()
+    expect(stats.bytes).toBeLessThanOrEqual(SYNTAX_CACHE_MAX_BYTES + 60_100 * 4 * 8) // the newest entry is always kept
+    expect(stats.entries).toBeLessThan(60)
+    expect(stats.entries).toBeGreaterThan(0)
+    const release = setPressureProbe(() => ({ used: 90, limit: 100 }))
+    try {
+      syntaxHighlight('const y = 2', 'javascript', null, t)
+      expect(syntaxCacheStats().entries).toBe(0)
+    } finally { release() }
+  })
+})
