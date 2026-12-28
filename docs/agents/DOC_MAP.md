@@ -13,6 +13,7 @@
 | `docs/FILE_MAP.md` | Concept → owning file crosswalk | Before grepping; "where is X?" |
 | `docs/GLOSSARY.md` | Authoritative term definitions | Whenever an unfamiliar term appears |
 | `docs/ROADMAP.md` | Execution order / what to pick next | Picking the next item |
+| `docs/STRATEGY.md` | Product direction: position, pillars, what we will not do, gates | Before proposing a feature or epic; when deciding priority |
 | `docs/DESIGN_REVAMP.md` | Visual design system, theme tokens, screen layouts | Any UI / theme issue (Protocol B) |
 | `docs/DESIGN_REFERENCES.md` | Per-screen mockup variants + consistency rules | Any UI / theme issue (Protocol B) |
 | `docs/CI_SIMPLIFICATION.md` | CI/CD design | Touching `.github/workflows/` |
