@@ -197,28 +197,40 @@ Or take every suggested key: >
 5. COMMANDS                                                  *lazyhub-commands*
 
                                                                   *:LazyHub*
-:LazyHub
-    Open the lazyhub terminal UI in a floating window. If `lazyhub` is not
-    found, a warning names the install command.
+:LazyHub [{path}] [{line}]
+    Open the lazyhub terminal UI in a floating window.
+    - No argument: the repository of the current file (else the working
+      directory).
+    - A directory (`:LazyHub .`, `:LazyHub ~/src/api`): that directory's
+      repository.
+    - A file (`:LazyHub %`, `:LazyHub src/app.js`): the pull request that
+      last changed the file.
+    - A file and a line (`:LazyHub src/app.js 42` or `src/app.js:42`): the
+      pull request that last changed that line.
+    Paths complete like file names. Opening a different repository restarts
+    the floating app there. If `lazyhub` is not found, a warning names the
+    install command.
 
                                                                 *:LazyHubPR*
 :LazyHubPR
-    Open lazyhub on the pull request for the current git branch. If lazyhub
-    is running, the plugin asks it for the number. Otherwise it runs
-    `gh pr list --head <branch>`. If no pull request is found, lazyhub opens
-    without one.
+    Open lazyhub on the pull request for the current git branch of the
+    current file's repository. If lazyhub is running, the plugin asks it for
+    the number. Otherwise it runs `gh pr list --head <branch>`. If no pull
+    request is found, lazyhub opens without one.
 
                                                               *:LazyHubBlame*
 :LazyHubBlame
     Find the commit that last changed the line under the cursor, using
-    `git blame`. Then find its pull request with `gh pr list --search`, and
-    open it in lazyhub. The buffer must have a file on disk.
+    `git blame`. Then ask GitHub which pull request brought that commit in
+    (merged or open, squash merges included) and open it in lazyhub. From a
+    terminal, file tree or dashboard window it uses the file in the window
+    you were in before.
 
                                                                *:LazyHubDiag*
-:LazyHubDiag
-    Load the review comments of the pull request open in lazyhub as
-    diagnostics. The diagnostics use the source `lazyhub`. This command needs
-    the running lazyhub app, because it reads the pull request number from it.
+:LazyHubDiag [{pr}]
+    Load the review comments of a pull request as diagnostics, with the
+    source `lazyhub`: pull request {pr} when given, else the one open in
+    lazyhub, else the one for the current branch.
 
                                                               *:LazyHubState*
 :LazyHubState

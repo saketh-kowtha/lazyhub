@@ -36,7 +36,7 @@ vi.mock('ink', async () => {
   return { ...actual, useInput: (await import('./test/input-bus.js')).mockUseInput(React) }
 })
 vi.mock('execa', async () => ({ execa: vi.fn((await import('./test/gh-fixtures.js')).routeExeca) }))
-vi.mock('./ipc.js', () => ({ emitIPC: () => {}, startIPC: () => '/tmp/lazyhub.sock' }))
+vi.mock('./ipc.js', () => ({ emitIPC: () => {}, setIPCState: () => {}, setIPCNavigate: () => {}, startIPC: () => '/tmp/lazyhub.sock' }))
 // The terminal size is the only thing faked; useLayout/computeLayout stay real.
 vi.mock('./hooks/useTerminalSize.js', () => ({ useTerminalSize: () => ({ columns: size.columns, rows: size.rows }) }))
 

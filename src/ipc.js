@@ -90,7 +90,10 @@ const SOCKET_POINTER = join(homedir(), '.lazyhub-socket')
 let _server = null
 let _cleanup = null
 let _clients = new Set()
-let _stateGetter = () => ({})
+// The running app publishes its snapshot (repo, pane, view, open PR) through setIPCState; every repo-bound
+// method reads the repo from it, so an empty default would leave editors with no repo and no PR.
+let _appState = {}
+let _stateGetter = () => _appState
 let _navigateHandler = null
 let _prForBranchHandler = _defaultGetPRStateForBranch
 let _reviewCommentsHandler = _defaultGetPRReviewComments
@@ -441,4 +444,22 @@ export function stopIPC() {
  */
 export function emitIPC(event, data = {}) {
   broadcast(event, data)
+}
+
+/**
+ * Publish the app's current snapshot for the `state` method and the repo-bound reads and writes.
+ *
+ * @param {{repo?: string|null, pane?: string, view?: string, prNumber?: number|null, issueNumber?: number|null}} state
+ */
+export function setIPCState(state) {
+  _appState = state && typeof state === 'object' ? { ...state } : {}
+}
+
+/**
+ * Register the app's handler for editor `navigate` requests; null unregisters it.
+ *
+ * @param {((msg: {view?: string, prNumber?: number, issueNumber?: number}) => void)|null} fn
+ */
+export function setIPCNavigate(fn) {
+  _navigateHandler = typeof fn === 'function' ? fn : null
 }

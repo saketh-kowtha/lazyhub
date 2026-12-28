@@ -31,12 +31,13 @@ local function valid_repo(r)
   return type(r) == 'string' and #r < 200 and r:match('^[%w%-%._]+/[%w%-%._]+$') ~= nil
 end
 
-local function open_float(argv)
+local function open_float(argv, cwd)
   require('lazyhub.float')._config = cfg()
-  return require('lazyhub.float').open_float(argv)
+  return require('lazyhub.float').open_float(argv, cwd)
 end
 
---- Open lazyhub in a floating terminal (argv list; env through env(1)).
+--- Open lazyhub in a floating terminal (argv list; env through env(1)). opts.cwd picks the repository;
+--- opts.pr deep-links a fresh instance to that PR (a running one is moved there over IPC instead).
 function M.open(opts)
   opts = opts or {}
   local env = {}
@@ -45,7 +46,7 @@ function M.open(opts)
   end
   if pos_int(opts.pr) then
     env.GHUI_PR = tostring(opts.pr)
-    env.GHUI_VIEW = 'diff'
+    env.GHUI_VIEW = opts.view == 'diff' and 'diff' or 'detail'
   end
   local argv, reason = cli.argv({}, env)
   if not argv then
@@ -56,7 +57,7 @@ function M.open(opts)
     )
     return
   end
-  return open_float(argv)
+  return open_float(argv, opts.cwd)
 end
 
 local function git_out(args, cwd, cb)
@@ -65,57 +66,172 @@ local function git_out(args, cwd, cb)
   end)
 end
 
---- Smart open: jump to the PR for the current branch.
-function M.open_pr()
-  git_out({ 'rev-parse', '--abbrev-ref', 'HEAD' }, vim.uv.cwd(), function(branch)
-    if not branch or branch == '' or branch == 'HEAD' then
-      return say('not in a git repo or detached HEAD', WARN)
+--- The git repository root containing `dir`: cb(root | nil).
+local function repo_root(dir, cb)
+  git_out({ 'rev-parse', '--show-toplevel' }, dir, function(root)
+    cb(root ~= '' and root or nil)
+  end)
+end
+
+--- A buffer that is a real file: the current one, else the window used before it (a terminal, a file
+--- tree or a dashboard has no file). -> path, cursor line | nil.
+local function file_buffer()
+  local function file_of(buf)
+    if not vim.api.nvim_buf_is_valid(buf) or vim.bo[buf].buftype ~= '' then
+      return nil
     end
-    ipc.request({ type = 'pr-for-branch', branch = branch }, function(resp)
-      local pr = resp and resp.prNumber
-      if pos_int(pr) then
-        return ipc.request({ type = 'navigate', view = 'diff', prNumber = pr }, function()
-          M.open()
-        end)
+    local name = vim.api.nvim_buf_get_name(buf)
+    return name ~= '' and name or nil
+  end
+  local name = file_of(vim.api.nvim_get_current_buf())
+  if name then
+    return name, vim.api.nvim_win_get_cursor(0)[1]
+  end
+  local prev = vim.fn.win_getid(vim.fn.winnr('#'))
+  if prev ~= 0 and vim.api.nvim_win_is_valid(prev) then
+    name = file_of(vim.api.nvim_win_get_buf(prev))
+    if name then
+      return name, vim.api.nvim_win_get_cursor(prev)[1]
+    end
+  end
+  return nil
+end
+
+--- Where the current work lives: the directory of the current file, else the working directory.
+local function current_dir()
+  local file = file_buffer()
+  return file and vim.fs.dirname(file) or vim.uv.cwd()
+end
+
+--- Open lazyhub for `root`, on PR `pr` when given: a running app for that repository is moved to the
+--- PR over IPC; a fresh one starts on it.
+local function open_at(root, pr)
+  if not pos_int(pr) then
+    return M.open({ cwd = root })
+  end
+  ipc.request({ type = 'navigate', view = 'detail', prNumber = pr }, function()
+    M.open({ cwd = root, pr = pr })
+  end)
+end
+
+local function valid_sha(sha)
+  return type(sha) == 'string' and #sha >= 7 and #sha <= 64 and sha:match('^%x+$') ~= nil and not sha:match('^0+$')
+end
+
+--- The PR that brought commit `sha` into the repository at `root` (merged or open, squash merges
+--- included): cb(number | nil). gh fills {owner}/{repo} from the repository in `root`.
+local function pr_for_commit(sha, root, cb)
+  cli.exec({
+    'gh',
+    'api',
+    ('repos/{owner}/{repo}/commits/%s/pulls'):format(sha),
+    '--jq',
+    '.[0].number // empty',
+  }, { cwd = root, timeout = 15000 }, function(res)
+    cb(tonumber(res and res.code == 0 and res.stdout:match('%d+') or nil))
+  end)
+end
+
+--- Open the PR that last changed `file` (line `line` when given), in the file's repository.
+local function open_for_file(file, line)
+  local dir = vim.fs.dirname(file)
+  repo_root(dir, function(root)
+    if not root then
+      return say('not in a git repository: ' .. sanitize.oneline(file, 200), WARN)
+    end
+    local args = line and { 'blame', '-L', ('%d,%d'):format(line, line), '--porcelain', '--', file }
+      or { 'log', '-1', '--format=%H', '--', file }
+    git_out(args, root, function(out)
+      local sha = out and out:match('^(%x+)')
+      if not valid_sha(sha) then
+        say(
+          line and 'could not determine the commit for this line (not committed yet?)'
+            or 'no commit found for this file',
+          WARN
+        )
+        return open_at(root)
       end
-      -- No app running (or no PR through IPC): ask gh directly.
-      cli.exec({ 'gh', 'pr', 'list', '--head', branch, '--json', 'number', '--limit', '1' }, nil, function(res)
-        local ok, parsed = pcall(vim.json.decode, res and res.code == 0 and res.stdout or '')
-        local n = ok and type(parsed) == 'table' and parsed[1] and parsed[1].number
+      pr_for_commit(sha, root, function(n)
         if pos_int(n) then
-          return M.open({ pr = n })
+          return open_at(root, n)
         end
-        say('No open PR for branch `' .. branch .. '`')
-        M.open()
+        say('no PR found for commit ' .. sha:sub(1, 8))
+        open_at(root)
       end)
     end)
   end)
 end
 
---- Open the PR that introduced the line under the cursor.
-function M.blame_pr()
-  local file = vim.api.nvim_buf_get_name(0)
-  if file == '' then
-    return say('buffer has no file', WARN)
+--- :LazyHub [path] [line]: the repository of the current file, a directory's repository, or the PR
+--- that last changed a file or one of its lines.
+function M.open_target(fargs)
+  local t, err = require('lazyhub.core.target').parse(fargs)
+  if not t then
+    return say(err, WARN)
   end
-  local line = vim.api.nvim_win_get_cursor(0)[1]
-  local range = ('%d,%d'):format(line, line)
-  git_out({ 'blame', '-L', range, '--porcelain', '--', file }, vim.fs.dirname(file), function(out)
-    local sha = out and out:match('^(%x+)')
-    if not sha or #sha < 7 or #sha > 64 or sha:match('^0+$') then
-      return say('could not determine commit for this line', WARN)
-    end
-    cli.exec({ 'gh', 'pr', 'list', '--search', sha, '--json', 'number', '--jq', '.[0].number' }, nil, function(res)
-      local n = tonumber(res and res.code == 0 and res.stdout:match('%d+') or nil)
-      if pos_int(n) then
-        return ipc.request({ type = 'navigate', prNumber = n }, function()
-          M.open()
-        end)
+  if not t.path then
+    return repo_root(current_dir(), function(root)
+      M.open({ cwd = root or vim.uv.cwd() })
+    end)
+  end
+  local path = vim.fn.fnamemodify(vim.fn.expand(t.path), ':p')
+  local stat = vim.uv.fs_stat(path)
+  local action, why = require('lazyhub.core.target').action(t, stat and stat.type)
+  if not action then
+    return say(why .. ': ' .. sanitize.oneline(t.path, 200), WARN)
+  end
+  if action == 'repo' then
+    return repo_root(path, function(root)
+      if not root then
+        return say('not in a git repository: ' .. sanitize.oneline(t.path, 200), WARN)
       end
-      say('no PR found for commit ' .. sha:sub(1, 8))
-      M.open()
+      M.open({ cwd = root })
+    end)
+  end
+  open_for_file(path, t.line)
+end
+
+--- Smart open: jump to the PR for the current branch of the current file's repository.
+function M.open_pr()
+  repo_root(current_dir(), function(root)
+    if not root then
+      return say('not in a git repository', WARN)
+    end
+    git_out({ 'rev-parse', '--abbrev-ref', 'HEAD' }, root, function(branch)
+      if not branch or branch == '' or branch == 'HEAD' then
+        return say('detached HEAD: no branch to find a PR for', WARN)
+      end
+      ipc.request({ type = 'pr-for-branch', branch = branch }, function(resp)
+        local pr = resp and resp.prNumber
+        if pos_int(pr) then
+          return open_at(root, pr)
+        end
+        -- No app running (or no PR through IPC): ask gh directly.
+        cli.exec(
+          { 'gh', 'pr', 'list', '--head', branch, '--json', 'number', '--limit', '1' },
+          { cwd = root },
+          function(res)
+            local ok, parsed = pcall(vim.json.decode, res and res.code == 0 and res.stdout or '')
+            local n = ok and type(parsed) == 'table' and parsed[1] and parsed[1].number
+            if pos_int(n) then
+              return open_at(root, n)
+            end
+            say('No open PR for branch `' .. sanitize.oneline(branch, 100) .. '`')
+            open_at(root)
+          end
+        )
+      end)
     end)
   end)
+end
+
+--- Open the PR that introduced the line under the cursor (merged or open).
+function M.blame_pr()
+  local file, line = file_buffer()
+  if not file then
+    return say('no file to blame: open a file first', WARN)
+  end
+  open_for_file(file, line)
 end
 
 local function apply_diagnostics(comments)
@@ -152,43 +268,47 @@ local function apply_diagnostics(comments)
   say(('loaded %d review comment%s as diagnostics'):format(#comments, #comments == 1 and '' or 's'))
 end
 
---- Load PR review comments as diagnostics (needs the running app for the PR number).
-function M.load_diagnostics()
-  ipc.request({ type = 'state' }, function(resp)
-    local s = resp and resp.state
-    if not s or not pos_int(s.prNumber) then
-      return say('no PR open in lazyhub')
-    end
-    local function fetch(repo)
-      if not valid_repo(repo) then
-        return say('could not determine the repository', WARN)
+--- Load PR review comments as diagnostics: PR `arg`, else the PR open in the app, else the PR of
+--- the current branch.
+function M.load_diagnostics(arg)
+  local explicit = type(arg) == 'string' and arg ~= '' and tonumber(arg:match('^#?(%d+)$')) or nil
+  if type(arg) == 'string' and arg ~= '' and not pos_int(explicit) then
+    return say('usage: :LazyHubDiag [pr number]', WARN)
+  end
+  local function fetch(pr, root)
+    cli.exec({
+      'gh',
+      'api',
+      ('repos/{owner}/{repo}/pulls/%d/comments?per_page=100'):format(pr),
+      '--jq',
+      '[.[] | {path: .path, line: .line, body: .body, user: .user.login}]',
+    }, { cwd = root }, function(res)
+      if not res or res.code ~= 0 then
+        return say('could not fetch review comments for PR #' .. pr, WARN)
       end
-      local endpoint = ('repos/%s/pulls/%d/comments'):format(repo, s.prNumber)
-      cli.exec(
-        {
-          'gh',
-          'api',
-          endpoint,
-          '--jq',
-          '[.[] | {path: .path, line: .line, body: .body, user: .user.login}]',
-        },
-        nil,
-        function(res)
-          if not res or res.code ~= 0 then
-            return say('could not fetch review comments', WARN)
-          end
-          local ok, comments = pcall(vim.json.decode, res.stdout)
-          if ok and type(comments) == 'table' then
-            apply_diagnostics(comments)
-          end
+      local ok, comments = pcall(vim.json.decode, res.stdout)
+      if ok and type(comments) == 'table' then
+        apply_diagnostics(comments)
+      end
+    end)
+  end
+  repo_root(current_dir(), function(root)
+    if not root then
+      return say('not in a git repository', WARN)
+    end
+    if pos_int(explicit) then
+      return fetch(explicit, root)
+    end
+    ipc.request({ type = 'state' }, function(resp)
+      local s = resp and resp.state
+      if s and pos_int(s.prNumber) then
+        return fetch(s.prNumber, root)
+      end
+      require('lazyhub.features.common').resolve_pr(nil, function(n)
+        if pos_int(n) then
+          fetch(n, root)
         end
-      )
-    end
-    if valid_repo(s.repo) then
-      return fetch(s.repo)
-    end
-    cli.exec({ 'gh', 'repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner' }, nil, function(res)
-      fetch(res and res.code == 0 and (res.stdout:gsub('%s+$', '')) or nil)
+      end)
     end)
   end)
 end

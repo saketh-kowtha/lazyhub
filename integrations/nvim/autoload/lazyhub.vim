@@ -124,21 +124,23 @@ function! s:on_pr(pr) abort
   call s:open_term(a:pr)
 endfunction
 
-" Open lazyhub on the PR that introduced the current line (git blame, then gh search).
+" Open lazyhub on the PR that introduced the current line (git blame, then the commit's PR on GitHub).
 function! lazyhub#blame() abort
   call s:bin()
   let l:file = fnamemodify(bufname('%'), ':p')
   if l:file ==# '' | call s:say('buffer has no file') | return | endif
   let l:line = line('.')
   call s:run(['git', 'blame', '-L', printf('%d,%d', l:line, l:line), '--porcelain', '--', l:file],
-        \ fnamemodify(l:file, ':h'), function('s:on_blame'))
+        \ fnamemodify(l:file, ':h'), function('s:on_blame', [fnamemodify(l:file, ':h')]))
 endfunction
 
-function! s:on_blame(code, out) abort
+" The PR that brought the commit in, merged or open (squash merges included); gh fills
+" {owner}/{repo} from the repository the file is in.
+function! s:on_blame(dir, code, out) abort
   let l:sha = matchstr(join(a:out, "\n"), '^\x\{7,64}')
   if a:code != 0 || l:sha ==# '' || l:sha =~# '^0\+$' | call s:say('could not determine commit for this line') | return | endif
-  call s:run(['gh', 'pr', 'list', '--search', l:sha, '--json', 'number', '--jq', '.[0].number'], '',
-        \ function('s:on_blame_pr', [l:sha]))
+  call s:run(['gh', 'api', 'repos/{owner}/{repo}/commits/' . l:sha . '/pulls', '--jq', '.[0].number // empty'],
+        \ a:dir, function('s:on_blame_pr', [l:sha]))
 endfunction
 
 function! s:on_blame_pr(sha, code, out) abort

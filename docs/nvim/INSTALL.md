@@ -220,8 +220,8 @@ Every command is also listed in `:help lazyhub-commands`.
 
 | Command | What it does |
 | --- | --- |
-| `:LazyHub`, `:LazyHubPR`, `:LazyHubBlame` | open lazyhub, on the branch PR, or on the PR of the line under the cursor |
-| `:LazyHubDiag`, `:LazyHubState` | review comments as diagnostics; show the app state |
+| `:LazyHub [path] [line]`, `:LazyHubPR`, `:LazyHubBlame` | open lazyhub for the current file's repository, a directory's repository (`:LazyHub .`), or the PR that last changed a file or line (`:LazyHub src/app.js 42`); on the branch PR; or on the PR of the line under the cursor |
+| `:LazyHubDiag [pr]`, `:LazyHubState` | review comments as diagnostics (a PR, else the one open in lazyhub, else the branch PR); show the app state |
 | `:LazyHubReview`, `:LazyHubReviewRefresh`, `:LazyHubReviewDetach` | inline review overlay |
 | `:LazyHubPRs [open\|mine\|review]`, `:LazyHubQueue`, `:LazyHubIssues [assigned\|mentioned\|created]`, `:LazyHubChecks`, `:LazyHubNotifs`, `:LazyHubRuns` | pickers (snacks, telescope, fzf-lua or `vim.ui.select`) |
 | `:LazyHubReviewers` | request reviewers (a write) |

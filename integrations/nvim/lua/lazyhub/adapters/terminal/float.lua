@@ -68,6 +68,18 @@ end
 --- @return string? err
 function M.toggle(s)
   local inst = state.get(KEY) or {}
+  -- A different repository needs its own app: stop the old one instead of showing it.
+  if buf_alive(inst.buf) and s.cwd and inst.cwd and s.cwd ~= inst.cwd then
+    if win_alive(inst.win) then
+      vim.api.nvim_win_close(inst.win, true)
+    end
+    if inst.job then
+      pcall(vim.fn.jobstop, inst.job)
+    end
+    vim.api.nvim_buf_delete(inst.buf, { force = true })
+    patch({ buf = false, win = false, job = false })
+    inst = state.get(KEY) or {}
+  end
   if win_alive(inst.win) then
     hide()
     return nil
@@ -93,7 +105,7 @@ function M.toggle(s)
       patch({ buf = false, win = false, job = false })
       return nil, 'could not start ' .. s.cmd[1]
     end
-    patch({ job = job })
+    patch({ job = job, cwd = s.cwd or false })
     vim.api.nvim_buf_set_keymap(buf, 't', s.close_key or '<C-q>', '<C-\\><C-n><Cmd>close<CR>', {
       noremap = true,
       silent = true,

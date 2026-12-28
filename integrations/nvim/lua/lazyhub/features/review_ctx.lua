@@ -69,6 +69,8 @@ local function git_branch(cb)
   end)
 end
 
+local NEEDS_APP = 'this needs lazyhub running for this repository: run :LazyHub first, then try again'
+
 --- Resolve the PR to work on: an explicit number, the PR open in the app, then the PR of the
 --- current branch. cb(pr | nil, message | nil).
 function M.resolve_pr(arg, cb)
@@ -78,12 +80,19 @@ function M.resolve_pr(arg, cb)
       return cb(nil, 'PR must be a positive number')
     end
     -- Touch the app first so the connection (and with it the repo root) is established.
-    return ipc.request({ type = 'state' }, function()
+    return ipc.request({ type = 'state' }, function(resp, err)
+      if not resp then
+        return cb(nil, err and err.code == 'incompatible' and err.message or NEEDS_APP)
+      end
       cb(n)
     end)
   end
-  ipc.request({ type = 'state' }, function(resp)
-    local s = resp and resp.state
+  ipc.request({ type = 'state' }, function(resp, err)
+    if not resp then
+      -- Reviewing from the buffer goes through the running app; say so instead of blaming the PR.
+      return cb(nil, err and err.code == 'incompatible' and err.message or NEEDS_APP)
+    end
+    local s = resp.state
     if s and view.pos_int(s.prNumber) then
       return cb(s.prNumber)
     end

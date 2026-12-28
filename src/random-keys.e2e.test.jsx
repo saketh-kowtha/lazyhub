@@ -98,7 +98,7 @@ vi.mock('execa', async () => {
   const { routeExeca } = await import('./test/gh-fixtures.js')
   return { execa: vi.fn((cmd, args = [], opts) => { harness.execaCalls.push(`${cmd} ${(args || []).join(' ')}`.trim()); return routeExeca(cmd, args, opts) }) }
 })
-vi.mock('./ipc.js', () => ({ emitIPC: () => {}, startIPC: () => '/tmp/lazyhub.sock' }))
+vi.mock('./ipc.js', () => ({ emitIPC: () => {}, setIPCState: () => {}, setIPCNavigate: () => {}, startIPC: () => '/tmp/lazyhub.sock' }))
 vi.mock('./hooks/useTerminalSize.js', () => ({ useTerminalSize: () => ({ columns: harness.columns, rows: harness.rows }) }))
 vi.mock('child_process', () => harness.fakeChildProcess('child_process'))
 vi.mock('node:child_process', () => harness.fakeChildProcess('node:child_process'))
