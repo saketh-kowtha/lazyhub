@@ -76,3 +76,11 @@ describe('bg-detect picks light or dark for the hex themes', () => {
     expect(hexThemeForBackground({ COLORFGBG: '15;0' })).toBe('github-dark')
   })
 })
+
+describe('built-in theme names (#753)', () => {
+  it('the names list used by config validation matches the theme table', async () => {
+    const { BUILTIN_THEMES } = await import('./theme.js')
+    const { BUILTIN_THEME_NAMES } = await import('./themes/names.js')
+    expect([...BUILTIN_THEME_NAMES].sort()).toEqual(Object.keys(BUILTIN_THEMES).sort())
+  })
+})

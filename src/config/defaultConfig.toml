@@ -28,7 +28,7 @@ config_url     = ""      # optional HTTPS URL; remote may set only theme, layout
 
 # ── Theme ────────────────────────────────────────────────────────────────
 [theme]
-name = "lazyhub-dark"    # lazyhub-dark | lazyhub-light | lazyhub-high-contrast | <user>-<repo>
+name = "lazyhub-dark"    # lazyhub-dark | lazyhub-light | github-dark | github-light | catppuccin-mocha | catppuccin-latte | tokyo-night | terminal | ansi-16 | aurora-dark | aurora-light
 
 [theme.overrides]        # optional partial token overrides, e.g. "accent.primary" = "#ff7eb6"
 
