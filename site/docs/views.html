@@ -52,11 +52,122 @@
           <li><a href="troubleshooting.html">Troubleshooting</a></li>
       </ul>
     </nav>
+    <aside class="onpage" aria-label="On this page">
+      <p class="onpage-title">On this page</p>
+      <ul>
+          <li><a href="#focus">Focus</a></li>
+          <li><a href="#pr-list">PR list</a></li>
+          <li><a href="#pr-detail">PR detail</a></li>
+          <li><a href="#diff">Diff</a></li>
+          <li><a href="#comments">Comments</a></li>
+          <li><a href="#issues">Issues</a></li>
+          <li><a href="#branches">Branches</a></li>
+          <li><a href="#actions">Actions: runs and logs</a></li>
+          <li><a href="#notifications">Notifications</a></li>
+          <li><a href="#review-queue">Review queue</a></li>
+          <li><a href="#evidence">Evidence</a></li>
+          <li><a href="#why-red">Why CI is red</a></li>
+          <li><a href="#claims">Claims</a></li>
+          <li><a href="#story">Story</a></li>
+          <li><a href="#collisions">Collisions</a></li>
+          <li><a href="#command-palette">Command palette</a></li>
+          <li><a href="#multi-mark">Multi-mark</a></li>
+          <li><a href="#next">Where next</a></li>
+      </ul>
+    </aside>
     <!-- gen:layout:nav:end -->
   <main id="main">
     <h1>Views</h1>
-    <p class="lede">Every view in lazyhub, from Focus and the PR list to evidence, story and collisions.</p>
-    <p>This page is being written.</p>
+    <p class="lede">lazyhub has one screen per kind of work. Each section below says what a view shows, how to open it, and the keys you will use most. The full key list for each view is on the <a href="keybindings.html">Keybindings</a> page.</p>
+    <p>Press <kbd>?</kbd> in any view for the keys that apply to it. Press <kbd>q</kbd> or <kbd>Esc</kbd> to go back. <kbd>Esc</kbd> never quits.</p>
+
+    <h2 id="focus">Focus</h2>
+    <p>The start view. It shows PRs waiting for your review, your open PRs and issues assigned to you. Focus can also hold custom tabs that you declare in your config.</p>
+    <p><strong>Open:</strong> <kbd>g</kbd> then <kbd>h</kbd>. lazyhub starts here unless <code>default_pane</code> is set to <code>"queue"</code>.</p>
+    <p><strong>Useful keys:</strong> <kbd>j</kbd>/<kbd>k</kbd> move, <kbd>Enter</kbd> opens the selected item, <kbd>r</kbd> refreshes. See <a href="keybindings.html#focus">Focus keys</a>.</p>
+
+    <h2 id="pr-list">PR list</h2>
+    <p>Lists pull requests in the current repository. The scope (mine, reviewing or all) and the state filter (open, closed or merged) are remembered. Lists page through what GitHub returns. When GitHub's search cap applies, the header says so, for example <code>1000 of 5000</code>.</p>
+    <p><strong>Open:</strong> <kbd>g</kbd> then <kbd>p</kbd>.</p>
+    <p><strong>Useful keys:</strong> <kbd>Enter</kbd> opens the PR detail, <kbd>d</kbd> the diff, <kbd>s</kbd> changes the scope, <kbd>f</kbd> changes the state filter, <kbd>p</kbd> previews. <kbd>n</kbd> starts a new PR. See <a href="keybindings.html#pr-list">PR list keys</a>.</p>
+
+    <h2 id="pr-detail">PR detail</h2>
+    <p>One PR, in full: the conversation, commits, checks and files changed. Write actions live here, such as approve, request changes, comment and merge. Writes you start from here ask for confirmation first.</p>
+    <p><strong>Open:</strong> <kbd>Enter</kbd> on a row in the PR list. Smart Enter can open a failed log or the diff instead. See <a href="configuration.html">Configuration</a>.</p>
+    <p><strong>Useful keys:</strong> <kbd>e</kbd> evidence, <kbd>f</kbd> why CI is red, <kbd>V</kbd> claims, <kbd>K</kbd> collisions, <kbd>s</kbd> story, <kbd>c</kbd> checks, <kbd>d</kbd> diff, <kbd>v</kbd> comments. See <a href="keybindings.html#pr-detail">PR detail keys</a>.</p>
+
+    <h2 id="diff">Diff</h2>
+    <p>The changed files of a PR. Files load one at a time, so large diffs stay usable. You can switch between unified and split views, and show a file tree. Comment threads show inline. The diff opens read-only from the evidence view too, with the evidence beside it.</p>
+    <p><strong>Open:</strong> <kbd>d</kbd> in a PR, or <kbd>d</kbd> in the evidence view.</p>
+    <p><strong>Useful keys:</strong> <kbd>]</kbd> and <kbd>[</kbd> move between files, <kbd>w</kbd> switches split and unified, <kbd>T</kbd> shows the file tree, <kbd>t</kbd> jumps to a file, <kbd>{</kbd> and <kbd>}</kbd> move between threads, <kbd>c</kbd> adds an inline comment, <kbd>E</kbd> opens it in your editor ($EDITOR). See <a href="keybindings.html#diff">Diff keys</a>.</p>
+
+    <h2 id="comments">Comments</h2>
+    <p>The review comment threads of a PR. Replies, edits and resolve are writes. They ask for confirmation first.</p>
+    <p><strong>Open:</strong> <kbd>v</kbd> in a PR.</p>
+    <p><strong>Useful keys:</strong> <kbd>c</kbd> replies, <kbd>e</kbd> edits, <kbd>z</kbd> resolves, <kbd>f</kbd> filters, <kbd>J</kbd> jumps to the line in the diff. See <a href="keybindings.html#comments">Comment keys</a>.</p>
+
+    <h2 id="issues">Issues</h2>
+    <p>Issues in the current repository, with filters for open and closed, and a sort order. Opening an issue shows its body and comments. Issue comments render as plain text.</p>
+    <p><strong>Open:</strong> <kbd>g</kbd> then <kbd>i</kbd>.</p>
+    <p><strong>Useful keys:</strong> <kbd>n</kbd> creates an issue, <kbd>O</kbd> and <kbd>C</kbd> switch open and closed, <kbd>S</kbd> changes the sort, <kbd>Enter</kbd> opens it, <kbd>c</kbd> replies. See <a href="keybindings.html#issue-list">Issue list keys</a> and <a href="keybindings.html#issue-detail">Issue detail keys</a>.</p>
+
+    <h2 id="branches">Branches</h2>
+    <p>The branches of the current repository.</p>
+    <p><strong>Open:</strong> <kbd>g</kbd> then <kbd>b</kbd>.</p>
+    <p><strong>Useful keys:</strong> <kbd>Enter</kbd> checks the branch out, <kbd>n</kbd> creates one, <kbd>p</kbd> pushes, <kbd>Ctrl+X</kbd> deletes. See <a href="keybindings.html#branches">Branch keys</a>.</p>
+
+    <h2 id="actions">Actions: runs and logs</h2>
+    <p>Workflow runs for the repository. Open a run to see its logs. A failed check log can be read in full, or as an excerpt.</p>
+    <p><strong>Open:</strong> <kbd>g</kbd> then <kbd>a</kbd> for the runs. In a run, <kbd>Enter</kbd> or <kbd>l</kbd> opens the logs.</p>
+    <p><strong>Useful keys:</strong> <kbd>Ctrl+R</kbd> re-runs, <kbd>X</kbd> cancels, <kbd>F</kbd> clears the branch filter. In a log, <kbd>/</kbd> filters and <kbd>f</kbd> switches between the excerpt and the full log. See <a href="keybindings.html#actions">Actions keys</a>.</p>
+
+    <h2 id="notifications">Notifications</h2>
+    <p>Your GitHub notifications.</p>
+    <p><strong>Open:</strong> <kbd>g</kbd> then <kbd>n</kbd>.</p>
+    <p><strong>Useful keys:</strong> <kbd>Enter</kbd> opens the item, <kbd>u</kbd> marks it read, <kbd>U</kbd> marks all as read. See <a href="keybindings.html#notifications">Notification keys</a>.</p>
+
+    <h2 id="review-queue">Review queue</h2>
+    <p>Open PRs that request your review or that you opened. Each row shows the reason it is there. The queue starts on <strong>Start here</strong>, which groups PRs into needs you, waiting on others and stale. The strip under the list says why the selected PR is there. A row can also show size, failing CI, merge conflicts, collisions and bot authors.</p>
+    <p><strong>Open:</strong> <kbd>g</kbd> then <kbd>q</kbd>.</p>
+    <p><strong>Useful keys:</strong> <kbd>Enter</kbd> evidence, <kbd>S</kbd> review story, <kbd>f</kbd> why CI is red, <kbd>K</kbd> collisions, <kbd>]</kbd> and <kbd>[</kbd> change group, <kbd>s</kbd> changes scope, <kbd>/</kbd> finds in the loaded rows, <kbd>+</kbd> loads more. See <a href="keybindings.html#queue">Review queue keys</a>.</p>
+
+    <h2 id="evidence">Evidence</h2>
+    <p>Read-only facts about one PR, under GitHub's section names: Conversation, Commits, Checks and Files changed. Each fact has its source, how fresh it is, and a plain sentence on what it means and what it does not mean. The header names the head commit that lazyhub inspected. Anything GitHub did not return says <code>unknown</code>. See <a href="review.html#freshness">Freshness and unknown</a>.</p>
+    <p><strong>Open:</strong> <kbd>e</kbd> in a PR, or <kbd>Enter</kbd> on a queue row.</p>
+    <p><strong>Useful keys:</strong> <kbd>1</kbd> to <kbd>4</kbd> jump to a section, <kbd>r</kbd> reads again, <kbd>d</kbd> opens the diff, <kbd>Enter</kbd> opens the full PR, <kbd>Esc</kbd> returns to the queue on the same row. See <a href="keybindings.html#evidence">Evidence keys</a>.</p>
+
+    <h2 id="why-red">Why CI is red</h2>
+    <p>For a failing PR, the failing check, a log excerpt, and the PR's changed lines that likely caused the failure. It is read-only. It shows the facts it has, and it marks what it cannot read.</p>
+    <p><strong>Open:</strong> <kbd>f</kbd> in a PR, or <kbd>f</kbd> in the queue.</p>
+    <p><strong>Useful keys:</strong> <kbd>f</kbd> inside a log switches between the excerpt and the full log. <kbd>Enter</kbd> on a check opens its log. See <a href="keybindings.html#pr-detail">PR detail keys</a> and <a href="keybindings.html#checks">Checks keys</a>.</p>
+
+    <h2 id="claims">Claims</h2>
+    <p>The claims in a PR description, such as "fixes #N", "adds tests" or "no breaking changes". Each claim is marked verified, contradicted or unverifiable. A verified claim cites the files and lines that back it. The check is a fixed set of rules and uses no AI. It is not a proof. The description is treated as data and is never followed.</p>
+    <p><strong>Open:</strong> <kbd>V</kbd> in a PR.</p>
+    <p><strong>Useful keys:</strong> <kbd>A</kbd> adds claims that a configured AI provider proposes. Those claims are marked AI, and they are checked against the diff like the others. The AI never sets a status. See <a href="keybindings.html#pr-detail">PR detail keys</a>.</p>
+
+    <h2 id="story">Story</h2>
+    <p>The diff as a guided walkthrough, one step at a time.</p>
+    <p><strong>Open:</strong> <kbd>s</kbd> in a PR, or <kbd>S</kbd> on a queue row.</p>
+    <p><strong>Useful keys:</strong> <kbd>n</kbd> next step, <kbd>p</kbd> previous step, <kbd>Enter</kbd> opens the diff at the file, <kbd>Space</kbd> expands a noise step. See <a href="keybindings.html#story">Story keys</a>.</p>
+
+    <h2 id="collisions">Collisions</h2>
+    <p>Other open PRs that touch the same files as this one, with a suggested merge order. Add your own generated files with <code>[features.prs].generated_files</code>.</p>
+    <p><strong>Open:</strong> <kbd>K</kbd> in a PR, or <kbd>K</kbd> on a queue row.</p>
+    <p><strong>Useful keys:</strong> see <a href="keybindings.html#collisions">Collision keys</a>.</p>
+
+    <h2 id="command-palette">Command palette</h2>
+    <p>A list of commands. Open it when you do not remember a key.</p>
+    <p><strong>Open:</strong> <kbd>:</kbd>, or <kbd>Space</kbd> then <kbd>Space</kbd>.</p>
+    <p><strong>Useful commands:</strong> <strong>Switch repository</strong> changes the repository without a restart. See <a href="keybindings.html#palette">Palette keys</a>.</p>
+
+    <h2 id="multi-mark">Multi-mark</h2>
+    <p>Mark several rows in a list, then act on all of them. Marks work in the PR list and the issue list.</p>
+    <p><strong>Mark:</strong> <kbd>v</kbd> on a row marks it.</p>
+    <p><strong>Act:</strong> <kbd>y</kbd> copies the URL of every marked row. See <a href="keybindings.html#lists">List keys</a>.</p>
+
+    <h2 id="next">Where next</h2>
+    <p>The <a href="review.html">review journey</a> shows how these views fit together, from the queue to a comment or a review. The <a href="cli.html">CLI reference</a> covers the same review data for scripts.</p>
     <!-- gen:layout:pager:start -->
 <nav class="pager" aria-label="Previous and next page"><a rel="prev" href="quickstart.html"><span class="pager-label">Previous</span><span class="pager-title">Quickstart</span></a><a rel="next" href="review.html"><span class="pager-label">Next</span><span class="pager-title">Review journey</span></a></nav>
     <!-- gen:layout:pager:end -->

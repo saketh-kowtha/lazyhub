@@ -52,11 +52,94 @@
           <li><a href="troubleshooting.html">Troubleshooting</a></li>
       </ul>
     </nav>
+    <aside class="onpage" aria-label="On this page">
+      <p class="onpage-title">On this page</p>
+      <ul>
+          <li><a href="#first-run">First run</a></li>
+          <li><a href="#sign-in">Sign in with gh</a></li>
+          <li><a href="#launching">Start in or out of a repository</a></li>
+          <li><a href="#open-item">Open one pull request or issue</a></li>
+          <li><a href="#start-view">Choose the start view</a></li>
+          <li><a href="#first-five-minutes">Five things to try in the first five minutes</a></li>
+          <li><a href="#next">Where next</a></li>
+      </ul>
+    </aside>
     <!-- gen:layout:nav:end -->
   <main id="main">
     <h1>Quickstart</h1>
-    <p class="lede">First run, signing in with gh, launching inside or outside a repository, and how to reference a PR or issue.</p>
-    <p>This page is being written.</p>
+    <p class="lede">This page covers the first run, sign-in, how to start lazyhub in and out of a repository, how to open one pull request or issue, and five keys to try first. Install lazyhub first, see <a href="install.html">Install</a>.</p>
+
+    <h2 id="first-run">First run</h2>
+    <ol>
+      <li>Go to a clone of a GitHub repository and run <code>lazyhub</code>.</li>
+      <li>If there is no config file yet, a short picker opens. The repository of the current directory is listed first and selected. Press <kbd>Enter</kbd> to open it. You can also search your repositories, or type <code>owner/name</code>.</li>
+      <li>Picking a repository writes <code>~/.config/lazyhub/lazyhub.toml</code> with that repository. Cancelling writes nothing. The picker only reads through <code>gh</code>. It changes nothing on GitHub.</li>
+      <li>You land on <strong>Focus</strong>: PRs waiting for your review, your open PRs and issues assigned to you.</li>
+    </ol>
+    <p>Later launches skip the picker. Run <code>lazyhub --onboarding</code> to see it again. This cannot be combined with <code>--repo</code>.</p>
+
+    <h2 id="sign-in">Sign in with gh</h2>
+    <p>lazyhub has no login of its own. It uses the account that <code>gh</code> is signed in to.</p>
+    <pre><code>gh auth login
+gh auth status</code></pre>
+    <ul>
+      <li>If there is no session, an interactive launch asks before it runs <code>gh auth login</code> for you. Only <kbd>y</kbd> or <code>yes</code> accepts. Anything else prints the command and exits.</li>
+      <li>If <code>GITHUB_TOKEN</code> is set, lazyhub first tries to sign <code>gh</code> in with that token. The token is passed on stdin.</li>
+      <li>On the very first run, the picker shows that you are not signed in and the command to run. It changes nothing.</li>
+      <li>With several accounts, switch with <code>gh auth switch</code>. lazyhub follows the active account.</li>
+      <li>In scripts and CI, set <code>GH_TOKEN</code> instead.</li>
+      <li>If an organization has not authorized your token for SAML SSO, lazyhub says so and prints <code>gh auth refresh -h github.com</code>.</li>
+    </ul>
+
+    <h2 id="launching">Start in or out of a repository</h2>
+    <table>
+      <caption class="sr-only">Ways to start lazyhub</caption>
+      <thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>lazyhub</code></th><td>Opens the repository of the current directory, from its git remote. Outside a repository, it uses the repository saved by first-run setup. If there is none, it shows the picker.</td></tr>
+        <tr><th scope="row"><code>lazyhub --repo owner/name</code></th><td>Opens that repository for this launch only. It is not saved, and it wins over the directory's remote.</td></tr>
+        <tr><th scope="row"><code>lazyhub owner/repo#123</code></th><td>Opens one pull request or issue directly. See below.</td></tr>
+        <tr><th scope="row"><code>lazyhub --onboarding</code></th><td>Runs the first-run setup again.</td></tr>
+        <tr><th scope="row"><code>lazyhub --mouse</code></th><td>Turns on mouse scrolling.</td></tr>
+      </tbody>
+    </table>
+    <p>To switch repositories without restarting, press <kbd>:</kbd> and run <strong>Switch repository</strong>.</p>
+    <p>At startup, lazyhub picks the repository in this order: <code>--repo</code>, the repository picked in a first-run flow, the repository of the current directory, the saved <code>[defaults].repo</code>, and then the picker. A saved repository is only a fallback. Remotes on GitLab, Bitbucket and other non-GitHub hosts are ignored. If a clone has only a non-origin remote, such as <code>upstream</code>, lazyhub uses it.</p>
+
+    <h2 id="open-item">Open one pull request or issue</h2>
+    <pre><code>lazyhub owner/repo#123
+lazyhub '#123'
+lazyhub 123
+lazyhub https://github.com/owner/repo/pull/123</code></pre>
+    <p>The forms <code>'#123'</code> and <code>123</code> mean an item in the repository of the current directory. A full URL works too, including URLs on your configured GitHub Enterprise host. An item opened this way is read-only.</p>
+
+    <h2 id="start-view">Choose the start view</h2>
+    <p>By default, lazyhub starts on Focus. To start on the review queue instead, set <code>default_pane</code> under <code>[app]</code> in <code>~/.config/lazyhub/lazyhub.toml</code>:</p>
+    <pre><code>[app]
+default_pane = "queue"</code></pre>
+    <p>With <code>"queue"</code>, a plain <code>lazyhub</code> opens the review queue. Pressing <kbd>q</kbd> or <kbd>Esc</kbd> returns to it. A reference such as <code>owner/repo#123</code>, or <code>--repo</code>, still opens that item or repository. You can always reach Focus with <kbd>g</kbd> then <kbd>h</kbd>, and the queue with <kbd>g</kbd> then <kbd>q</kbd>.</p>
+
+    <h2 id="first-five-minutes">Five things to try in the first five minutes</h2>
+    <table>
+      <caption class="sr-only">Five keys to try first</caption>
+      <thead><tr><th scope="col">Key</th><th scope="col">Where</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><kbd>g</kbd> then <kbd>q</kbd></th><td>Anywhere</td><td>Opens the review queue. Each row says why that PR needs you. Start with <strong>Start here</strong>.</td></tr>
+        <tr><th scope="row"><kbd>Enter</kbd></th><td>On a queue row</td><td>Opens the review evidence for that PR: facts, their sources, how fresh they are, and what is unknown. See <a href="review.html">Review journey</a>.</td></tr>
+        <tr><th scope="row"><kbd>f</kbd></th><td>In a PR</td><td>Shows why CI is red: the failing check, a log excerpt, and the changed lines that likely caused it.</td></tr>
+        <tr><th scope="row"><kbd>V</kbd></th><td>In a PR</td><td>Checks the claims in the PR description, such as "adds tests", against the diff.</td></tr>
+        <tr><th scope="row"><kbd>?</kbd></th><td>Any view</td><td>Shows the keys for the current view. Press <kbd>q</kbd> or <kbd>Esc</kbd> to go back.</td></tr>
+      </tbody>
+    </table>
+    <p>The full list of keys is on the <a href="keybindings.html">Keybindings</a> page. The views are described on the <a href="views.html">Views</a> page.</p>
+
+    <h2 id="next">Where next</h2>
+    <ul>
+      <li><a href="views.html">Views</a>: what each screen shows and how to open it.</li>
+      <li><a href="review.html">Review journey</a>: from the queue to a comment or a review.</li>
+      <li><a href="keybindings.html">Keybindings</a>: every key, by view.</li>
+      <li><a href="cli.html">CLI reference</a>: every command and flag, including the read-only commands for scripts.</li>
+    </ul>
     <!-- gen:layout:pager:start -->
 <nav class="pager" aria-label="Previous and next page"><a rel="prev" href="install.html"><span class="pager-label">Previous</span><span class="pager-title">Install</span></a><a rel="next" href="views.html"><span class="pager-label">Next</span><span class="pager-title">Views</span></a></nav>
     <!-- gen:layout:pager:end -->

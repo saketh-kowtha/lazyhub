@@ -52,11 +52,91 @@
           <li><a href="troubleshooting.html">Troubleshooting</a></li>
       </ul>
     </nav>
+    <aside class="onpage" aria-label="On this page">
+      <p class="onpage-title">On this page</p>
+      <ul>
+          <li><a href="#queue">1. Find the PR in the review queue</a></li>
+          <li><a href="#evidence">2. Read the evidence</a></li>
+          <li><a href="#why-red">3. Check why CI is red</a></li>
+          <li><a href="#claims">4. Check the claims in the description</a></li>
+          <li><a href="#diff">5. Read the diff</a></li>
+          <li><a href="#comment-review">6. Comment or review on GitHub</a></li>
+          <li><a href="#never">What lazyhub never does</a></li>
+          <li><a href="#freshness">Freshness and unknown</a></li>
+          <li><a href="#next">Where next</a></li>
+      </ul>
+    </aside>
     <!-- gen:layout:nav:end -->
   <main id="main">
     <h1>Review journey</h1>
-    <p class="lede">The review journey from the queue to the diff, step by step.</p>
-    <p>This page is being written.</p>
+    <p class="lede">The review journey takes you from the queue of PRs that need you to a comment or a review on GitHub. Each step shows facts and their sources. lazyhub does not tell you whether a change is safe. You decide.</p>
+    <p>The steps are: <a href="#queue">queue</a>, <a href="#evidence">evidence</a>, <a href="#why-red">why CI is red</a>, <a href="#claims">claims</a>, <a href="#diff">diff</a>, then <a href="#comment-review">comment or review</a>. The <a href="views.html#story">story</a> and <a href="views.html#collisions">collisions</a> views can help at any step.</p>
+
+    <h2 id="queue">1. Find the PR in the review queue</h2>
+    <p>Press <kbd>g</kbd> then <kbd>q</kbd>. The queue lists open PRs that request your review or that you opened. It starts on <strong>Start here</strong>. That view ranks the PRs into needs you, waiting on others and stale. Each row says why it is there.</p>
+    <p>Use <kbd>]</kbd> and <kbd>[</kbd> to change the group, and <kbd>/</kbd> to find a PR among the rows loaded. <kbd>+</kbd> loads more rows. <kbd>s</kbd> changes the scope: the repository you started in, your account, an organization or a repository set from your config.</p>
+    <p>Press <kbd>Enter</kbd> on a row to open its evidence.</p>
+
+    <h2 id="evidence">2. Read the evidence</h2>
+    <p>The evidence view shows facts about the PR, under GitHub's own section names. For each fact you see:</p>
+    <ul>
+      <li>the source the fact came from,</li>
+      <li>when it was read, and how fresh that reading is,</li>
+      <li>a plain sentence on what the fact means, and what it does not mean.</li>
+    </ul>
+    <p>The header names the head commit that lazyhub inspected. Press <kbd>1</kbd> to <kbd>4</kbd> to jump to Conversation, Commits, Checks or Files changed. Press <kbd>r</kbd> to read again.</p>
+
+    <h2 id="why-red">3. Check why CI is red</h2>
+    <p>If a check failed, press <kbd>f</kbd> to see why. The view shows the failing check, a log excerpt, and the PR lines that likely caused it. Press <kbd>f</kbd> inside a log to switch between the excerpt and the full log.</p>
+
+    <h2 id="claims">4. Check the claims in the description</h2>
+    <p>Press <kbd>V</kbd> to check the claims in the PR description. Examples are "fixes #N", "adds tests" and "no breaking changes". Each claim is marked:</p>
+    <table>
+      <caption class="sr-only">Claim statuses</caption>
+      <thead><tr><th scope="col">Status</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">verified</th><td>The diff supports the claim. The view cites the files and lines.</td></tr>
+        <tr><th scope="row">contradicted</th><td>The diff does not support the claim.</td></tr>
+        <tr><th scope="row">unverifiable</th><td>lazyhub cannot check the claim against the diff.</td></tr>
+      </tbody>
+    </table>
+    <p>The check uses a fixed set of rules and no AI. It is not a proof. Press <kbd>A</kbd> only if you want a configured AI provider to propose more claims. Those are marked AI. The AI never sets a status.</p>
+
+    <h2 id="diff">5. Read the diff</h2>
+    <p>Press <kbd>d</kbd> to open the diff. From the evidence view, the diff opens read-only with the evidence beside it. Move between files with <kbd>]</kbd> and <kbd>[</kbd>, and between comment threads with <kbd>}</kbd> and <kbd>{</kbd>. Press <kbd>w</kbd> to switch between split and unified views.</p>
+    <p>For a guided order through the same change, press <kbd>s</kbd> in the PR to open the <a href="views.html#story">story</a>. Press <kbd>K</kbd> to see the <a href="views.html#collisions">collisions</a> with other open PRs that touch the same files.</p>
+
+    <h2 id="comment-review">6. Comment or review on GitHub</h2>
+    <p>Open the full PR with <kbd>Enter</kbd> from the evidence view. This is where write actions live. Press <kbd>c</kbd> to comment. Press <kbd>a</kbd> to approve, <kbd>x</kbd> to request changes, or <kbd>m</kbd> to merge.</p>
+    <p>Every write you start asks for confirmation first. Nothing is posted or merged until you confirm it. Writes to GitHub only happen when you press a write key yourself. The AI assistant and the MCP server cannot write.</p>
+
+    <h2 id="never">What lazyhub never does</h2>
+    <ul>
+      <li><strong>It never approves or merges for you.</strong> Approve, request changes and merge run only when you press the key and confirm.</li>
+      <li><strong>It never says a change is safe.</strong> It shows facts, their sources and what is unknown. A green check or a verified claim is a fact about that check or claim, not a verdict on the change.</li>
+      <li><strong>It does not enforce anything.</strong> No GitHub App or required check uses lazyhub. The <code>doctor</code> coverage report is advisory.</li>
+      <li><strong>It does not write through its agent tools.</strong> The MCP server and the review commands are read-only.</li>
+      <li><strong>It does not see local work that was never pushed.</strong> It only reports what GitHub shows.</li>
+    </ul>
+    <p>The <a href="https://github.com/saketh-kowtha/lazyhub/blob/main/docs/CONTRACT.md">coverage contract</a> lists the facts lazyhub reports and their limits.</p>
+
+    <h2 id="freshness">Freshness and unknown</h2>
+    <p>Every fact in the evidence view has a read time and a source. Some facts can become old before you act on them. The evidence view warns you in these cases:</p>
+    <ul>
+      <li>the reading is stale,</li>
+      <li>the head commit of the PR has moved since lazyhub read it,</li>
+      <li>the base branch has changed.</li>
+    </ul>
+    <p>If GitHub did not return a fact, the view shows <code>unknown</code> and gives a reason where it can. Unknown is not a pass. Treat it as something you still need to check yourself.</p>
+    <p>Press <kbd>r</kbd> in the evidence view to read again.</p>
+
+    <h2 id="next">Where next</h2>
+    <ul>
+      <li><a href="views.html">Views</a>: what each screen shows and how to open it.</li>
+      <li><a href="keybindings.html">Keybindings</a>: every key, by view.</li>
+      <li><a href="cli.html">CLI reference</a>: the same review data as JSON for scripts, with <code>lazyhub queue --json</code> and the other review commands.</li>
+      <li><a href="ai.html">AI and MCP</a>: the read-only tools for coding agents.</li>
+    </ul>
     <!-- gen:layout:pager:start -->
 <nav class="pager" aria-label="Previous and next page"><a rel="prev" href="views.html"><span class="pager-label">Previous</span><span class="pager-title">Views</span></a><a rel="next" href="keybindings.html"><span class="pager-label">Next</span><span class="pager-title">Keybindings</span></a></nav>
     <!-- gen:layout:pager:end -->
