@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keybindings: every lazyhub key</title>
+  <meta name="description" content="Every default lazyhub key by view, generated from the shipped action registry: review queue, PR detail, evidence, claims, collisions, story, why red, diff, comments and more.">
+  <link rel="canonical" href="https://saketh-kowtha.github.io/lazyhub/docs/keybindings.html">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1117'/%3E%3Cpath d='M9 8v14h9' fill='none' stroke='%237ee787' stroke-width='3'/%3E%3C/svg%3E">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Keybindings: every lazyhub key">
+  <meta property="og:description" content="Every default key by view, generated from the shipped config.">
+  <meta property="og:url" content="https://saketh-kowtha.github.io/lazyhub/docs/keybindings.html">
+  <meta name="twitter:card" content="summary">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<!-- gen:layout:header:start -->
+<header class="site-header">
+    <div class="bar">
+      <a class="brand" href="../index.html">lazyhub</a>
+      <nav class="top-nav" aria-label="Main">
+        <a href="index.html" aria-current="page">Docs</a>
+        <a href="keybindings.html" aria-current="page">Keys</a>
+        <a href="editors.html">Neovim</a>
+        <a href="https://github.com/saketh-kowtha/lazyhub">GitHub</a>
+      </nav>
+      <div class="bar-tools">
+        <div class="search js-only" data-root="../" role="search">
+          <label class="sr-only" for="site-search">Search the site</label>
+          <input id="site-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search" aria-controls="site-results" data-search-input>
+          <ul id="site-results" class="results" data-search-results hidden></ul>
+        </div>
+        <button type="button" class="theme-toggle js-only" data-theme-toggle>Theme</button>
+      </div>
+    </div>
+  </header>
+    <!-- gen:layout:header:end -->
+<div class="shell">
+  <!-- gen:layout:nav:start -->
+<nav class="side" aria-label="Documentation">
+      <ul class="side-list">
+          <li><a href="index.html">Docs home</a></li>
+          <li><a href="install.html">Install</a></li>
+          <li><a href="quickstart.html">Quickstart</a></li>
+          <li><a href="views.html">Views</a></li>
+          <li><a href="review.html">Review journey</a></li>
+          <li><a href="keybindings.html" aria-current="page">Keybindings</a></li>
+          <li><a href="configuration.html">Configuration</a></li>
+          <li><a href="editors.html">Editors</a></li>
+          <li><a href="ai.html">AI and MCP</a></li>
+          <li><a href="cli.html">CLI</a></li>
+          <li><a href="security.html">Security and privacy</a></li>
+          <li><a href="performance.html">Performance</a></li>
+          <li><a href="troubleshooting.html">Troubleshooting</a></li>
+      </ul>
+    </nav>
+    <aside class="onpage" aria-label="On this page">
+      <p class="onpage-title">On this page</p>
+      <ul>
+          <li><a href="#h-global">Everywhere</a></li>
+          <li><a href="#h-queue">Review queue</a></li>
+          <li><a href="#h-focus">Focus and custom tabs</a></li>
+          <li><a href="#h-lists">Lists</a></li>
+          <li><a href="#h-pr-list">Pull request list</a></li>
+          <li><a href="#h-pr-detail">Pull request detail</a></li>
+          <li><a href="#h-evidence">Review evidence</a></li>
+          <li><a href="#h-story">Review story</a></li>
+          <li><a href="#h-checks">CI checks</a></li>
+          <li><a href="#h-diff">Diff</a></li>
+          <li><a href="#h-comments">PR comments</a></li>
+          <li><a href="#h-issue-list">Issue list</a></li>
+          <li><a href="#h-issue-detail">Issue detail</a></li>
+          <li><a href="#h-branches">Branches</a></li>
+          <li><a href="#h-actions">Actions (workflow runs)</a></li>
+          <li><a href="#h-notifications">Notifications</a></li>
+          <li><a href="#h-leader">Leader (Space)</a></li>
+          <li><a href="#h-dialogs">Dialogs and pickers</a></li>
+          <li><a href="#h-palette">Command palette</a></li>
+          <li><a href="#h-settings">Settings</a></li>
+          <li><a href="#h-conflict">Resolve conflicts</a></li>
+          <li><a href="#h-new-pr">New pull request</a></li>
+          <li><a href="#h-collisions">Collisions radar</a></li>
+          <li><a href="#h-logs">Debug logs</a></li>
+          <li><a href="#h-ai">AI review and assistant</a></li>
+          <li><a href="#h-custom-pane">Custom panes</a></li>
+          <li><a href="#h-onboarding">First-run setup</a></li>
+      </ul>
+    </aside>
+    <!-- gen:layout:nav:end -->
+  <main id="main">
+<h1>Keybindings</h1>
+    <p class="lede">The default keys for every view. Press <kbd>?</kbd> inside lazyhub for the keys of the view you are in.</p>
+    <p class="muted">This page is generated from the <code>[actions.*]</code> registry in <code>src/config/defaultConfig.toml</code> by <code>scripts/gen-site.mjs</code>, and a test fails if it drifts. Your own <code>[keymaps.*]</code> and <code>[actions.*]</code> overrides are not reflected. Keys are case-sensitive: <kbd>G</kbd> is Shift+g. A key shown as <kbd>g</kbd> <kbd>h</kbd> is two presses in a row. The <code>Space</code> leader and a few typing fields are not listed here.</p>
+
+    <!-- gen:keys:start -->
+    <nav class="toc" aria-label="Sections">
+      <a href="#global">Everywhere</a>
+      <a href="#queue">Review queue</a>
+      <a href="#focus">Focus and custom tabs</a>
+      <a href="#lists">Lists</a>
+      <a href="#pr-list">Pull request list</a>
+      <a href="#pr-detail">Pull request detail</a>
+      <a href="#evidence">Review evidence</a>
+      <a href="#story">Review story</a>
+      <a href="#checks">CI checks</a>
+      <a href="#diff">Diff</a>
+      <a href="#comments">PR comments</a>
+      <a href="#issue-list">Issue list</a>
+      <a href="#issue-detail">Issue detail</a>
+      <a href="#branches">Branches</a>
+      <a href="#actions">Actions (workflow runs)</a>
+      <a href="#notifications">Notifications</a>
+      <a href="#leader">Leader (Space)</a>
+      <a href="#dialogs">Dialogs and pickers</a>
+      <a href="#palette">Command palette</a>
+      <a href="#settings">Settings</a>
+      <a href="#conflict">Resolve conflicts</a>
+      <a href="#new-pr">New pull request</a>
+      <a href="#collisions">Collisions radar</a>
+      <a href="#logs">Debug logs</a>
+      <a href="#ai">AI review and assistant</a>
+      <a href="#custom-pane">Custom panes</a>
+      <a href="#onboarding">First-run setup</a>
+    </nav>
+    <div class="cards">
+    <section class="card" id="global" aria-labelledby="h-global">
+      <h2 id="h-global">Everywhere</h2>
+      <p class="muted">Work in every view that is not typing into a field.</p>
+      <table>
+        <caption class="sr-only">Everywhere keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>Ctrl+A</kbd></th><td>Open the AI assistant overlay (in a focused text field Ctrl+A is start of line)</td></tr>
+          <tr><th scope="row"><kbd>Tab</kbd></th><td>Cycle panes forward</td></tr>
+          <tr><th scope="row"><kbd>1</kbd> to <kbd>9</kbd></th><td>Jump to the Nth active pane (list views only)</td></tr>
+          <tr><th scope="row"><kbd>Shift+Tab</kbd></th><td>Cycle panes backward</td></tr>
+          <tr><th scope="row"><kbd>?</kbd></th><td>Toggle contextual help</td></tr>
+          <tr><th scope="row"><kbd>,</kbd></th><td>Open settings</td></tr>
+          <tr><th scope="row"><span class="muted">no default key (command palette)</span></th><td>Open lazyhub.toml in the editor (command palette)</td></tr>
+          <tr><th scope="row"><kbd>q</kbd> or <kbd>Esc</kbd></th><td>Back one level; q quits at the root, Esc never does</td></tr>
+          <tr><th scope="row"><kbd>:</kbd> or <kbd>Space</kbd> <kbd>Space</kbd></th><td>Open the command palette</td></tr>
+          <tr><th scope="row"><kbd>L</kbd></th><td>Open debug logs when LAZYHUB_DEBUG=1</td></tr>
+          <tr><th scope="row"><kbd>Ctrl+D</kbd></th><td>Write a local debug-state dump</td></tr>
+          <tr><th scope="row"><kbd>Space</kbd></th><td>Start a leader-key chord</td></tr>
+          <tr><th scope="row"><kbd>g</kbd> <kbd>h</kbd></th><td>Go to the Home (Focus) pane</td></tr>
+          <tr><th scope="row"><kbd>g</kbd> <kbd>p</kbd></th><td>Go to Pull Requests</td></tr>
+          <tr><th scope="row"><kbd>g</kbd> <kbd>i</kbd></th><td>Go to Issues</td></tr>
+          <tr><th scope="row"><kbd>g</kbd> <kbd>b</kbd></th><td>Go to Branches</td></tr>
+          <tr><th scope="row"><kbd>g</kbd> <kbd>a</kbd></th><td>Go to Actions</td></tr>
+          <tr><th scope="row"><kbd>g</kbd> <kbd>n</kbd></th><td>Go to Notifications</td></tr>
+          <tr><th scope="row"><kbd>g</kbd> <kbd>q</kbd></th><td>Open the review queue: PRs that need your attention, each with why</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="queue" aria-labelledby="h-queue">
+      <h2 id="h-queue">Review queue</h2>
+      <p class="muted">Open it with g q. Each row says why the PR is there.</p>
+      <table>
+        <caption class="sr-only">Review queue keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>Enter</kbd></th><td>Open the selected pull request</td></tr>
+          <tr><th scope="row"><kbd>o</kbd></th><td>Open the selected pull request in the browser</td></tr>
+          <tr><th scope="row"><kbd>S</kbd></th><td>Review story of the selected pull request: a guided walkthrough of the diff</td></tr>
+          <tr><th scope="row"><kbd>]</kbd></th><td>Next status group</td></tr>
+          <tr><th scope="row"><kbd>[</kbd></th><td>Previous status group</td></tr>
+          <tr><th scope="row"><kbd>s</kbd></th><td>Cycle the queue scope: this repo, account, an org, a repository set</td></tr>
+          <tr><th scope="row"><kbd>+</kbd></th><td>Load the next page of review requests and your PRs</td></tr>
+          <tr><th scope="row"><kbd>f</kbd></th><td>Why is CI red? Failing check, log excerpt and the PR lines that likely caused it</td></tr>
+          <tr><th scope="row"><kbd>K</kbd></th><td>Show open PRs that overlap this one and a suggested merge order</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="focus" aria-labelledby="h-focus">
+      <h2 id="h-focus">Focus and custom tabs</h2>
+      <p class="muted">The Focus dashboard and any tab declared in your config.</p>
+      <table>
+        <caption class="sr-only">Focus and custom tabs keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>Enter</kbd></th><td>Open the selected item</td></tr>
+          <tr><th scope="row"><kbd>o</kbd></th><td>Open the selected item in the browser</td></tr>
+          <tr><th scope="row"><kbd>]</kbd></th><td>Next section</td></tr>
+          <tr><th scope="row"><kbd>[</kbd></th><td>Previous section</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="lists" aria-labelledby="h-lists">
+      <h2 id="h-lists">Lists</h2>
+      <p class="muted">Movement and search in every list.</p>
+      <table>
+        <caption class="sr-only">Lists keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>j</kbd> or <kbd>Down</kbd></th><td>Move the cursor down</td></tr>
+          <tr><th scope="row"><kbd>k</kbd> or <kbd>Up</kbd></th><td>Move the cursor up</td></tr>
+          <tr><th scope="row"><kbd>g</kbd> <kbd>g</kbd></th><td>Jump to the top</td></tr>
+          <tr><th scope="row"><kbd>G</kbd></th><td>Jump to the bottom</td></tr>
+          <tr><th scope="row"><kbd>r</kbd></th><td>Refresh the active list</td></tr>
+          <tr><th scope="row"><kbd>/</kbd></th><td>Search the active list</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="pr-list" aria-labelledby="h-pr-list">
+      <h2 id="h-pr-list">Pull request list</h2>
+      <table>
+        <caption class="sr-only">Pull request list keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>Enter</kbd></th><td>Open PR detail</td></tr>
+          <tr><th scope="row"><kbd>d</kbd></th><td>Open PR diff</td></tr>
+          <tr><th scope="row"><kbd>m</kbd></th><td>Merge selected PR</td></tr>
+          <tr><th scope="row"><span class="muted">no default key (command palette)</span></th><td>Toggle auto-merge for selected PR (merge picker m, or command palette)</td></tr>
+          <tr><th scope="row"><kbd>a</kbd></th><td>Approve selected PR</td></tr>
+          <tr><th scope="row"><kbd>x</kbd></th><td>Request changes on selected PR</td></tr>
+          <tr><th scope="row"><kbd>c</kbd></th><td>Comment on the selected PR without opening it</td></tr>
+          <tr><th scope="row"><kbd>X</kbd></th><td>Close selected PR</td></tr>
+          <tr><th scope="row"><kbd>l</kbd></th><td>Edit PR labels</td></tr>
+          <tr><th scope="row"><kbd>A</kbd></th><td>Edit PR assignees</td></tr>
+          <tr><th scope="row"><kbd>R</kbd></th><td>Request PR reviewers</td></tr>
+          <tr><th scope="row"><kbd>b</kbd></th><td>Checkout PR branch locally</td></tr>
+          <tr><th scope="row"><kbd>y</kbd></th><td>Copy PR URL to clipboard</td></tr>
+          <tr><th scope="row"><kbd>v</kbd></th><td>Mark or unmark the selected PR; y then copies the links of every marked PR</td></tr>
+          <tr><th scope="row"><kbd>o</kbd></th><td>Open PR in browser</td></tr>
+          <tr><th scope="row"><kbd>f</kbd></th><td>Cycle PR filter state</td></tr>
+          <tr><th scope="row"><kbd>O</kbd></th><td>Toggle open PRs</td></tr>
+          <tr><th scope="row"><kbd>C</kbd></th><td>Toggle closed PRs</td></tr>
+          <tr><th scope="row"><kbd>M</kbd></th><td>Toggle merged PRs</td></tr>
+          <tr><th scope="row"><kbd>s</kbd></th><td>Cycle PR list scope</td></tr>
+          <tr><th scope="row"><kbd>@</kbd></th><td>Filter PRs by author</td></tr>
+          <tr><th scope="row"><kbd>p</kbd></th><td>Show or hide the PR preview panel</td></tr>
+          <tr><th scope="row"><kbd>n</kbd></th><td>Create a new PR</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="pr-detail" aria-labelledby="h-pr-detail">
+      <h2 id="h-pr-detail">Pull request detail</h2>
+      <p class="muted">Includes the read-only evidence, claims, collisions, story and why-red views.</p>
+      <table>
+        <caption class="sr-only">Pull request detail keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>d</kbd></th><td>Open PR diff</td></tr>
+          <tr><th scope="row"><kbd>m</kbd></th><td>Merge selected PR</td></tr>
+          <tr><th scope="row"><span class="muted">no default key (command palette)</span></th><td>Toggle auto-merge for selected PR (merge picker m, or command palette)</td></tr>
+          <tr><th scope="row"><kbd>a</kbd></th><td>Approve selected PR</td></tr>
+          <tr><th scope="row"><kbd>x</kbd></th><td>Request changes on selected PR</td></tr>
+          <tr><th scope="row"><kbd>X</kbd></th><td>Close selected PR</td></tr>
+          <tr><th scope="row"><kbd>l</kbd></th><td>Edit PR labels</td></tr>
+          <tr><th scope="row"><kbd>A</kbd></th><td>Edit PR assignees</td></tr>
+          <tr><th scope="row"><kbd>R</kbd></th><td>Request PR reviewers</td></tr>
+          <tr><th scope="row"><kbd>o</kbd></th><td>Open PR in browser</td></tr>
+          <tr><th scope="row"><kbd>c</kbd></th><td>Enter checks navigation mode</td></tr>
+          <tr><th scope="row"><kbd>f</kbd></th><td>Why is CI red? Failing check, log excerpt and the PR lines that likely caused it</td></tr>
+          <tr><th scope="row"><kbd>C</kbd></th><td>Resolve conflicts, or open Actions for this branch</td></tr>
+          <tr><th scope="row"><kbd>D</kbd></th><td>Toggle draft / ready for review</td></tr>
+          <tr><th scope="row"><kbd>B</kbd></th><td>Change the base branch</td></tr>
+          <tr><th scope="row"><kbd>K</kbd></th><td>Show open PRs that overlap this one and a suggested merge order</td></tr>
+          <tr><th scope="row"><kbd>v</kbd></th><td>Open the comments view</td></tr>
+          <tr><th scope="row"><kbd>V</kbd></th><td>Check the claims in the PR description against the diff</td></tr>
+          <tr><th scope="row"><kbd>e</kbd></th><td>Read-only review evidence: facts, sources, freshness and the inspected head</td></tr>
+          <tr><th scope="row"><kbd>E</kbd></th><td>Open the first changed file, or the cursor line in the diff, in $EDITOR</td></tr>
+          <tr><th scope="row"><kbd>s</kbd></th><td>Review story: a guided step-by-step walkthrough of the diff</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="evidence" aria-labelledby="h-evidence">
+      <h2 id="h-evidence">Review evidence</h2>
+      <p class="muted">Opened with e from a pull request or Enter in the review queue. Read-only: d opens the read-only diff, Esc goes back.</p>
+      <table>
+        <caption class="sr-only">Review evidence keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>1</kbd> to <kbd>4</kbd></th><td>Jump to an evidence section: 1 Conversation, 2 Commits, 3 Checks, 4 Files changed</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="story" aria-labelledby="h-story">
+      <h2 id="h-story">Review story</h2>
+      <p class="muted">Opened with s from a pull request.</p>
+      <table>
+        <caption class="sr-only">Review story keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>n</kbd></th><td>Next step of the review story</td></tr>
+          <tr><th scope="row"><kbd>p</kbd></th><td>Previous step of the review story</td></tr>
+          <tr><th scope="row"><kbd>Enter</kbd></th><td>Open the diff at the selected file</td></tr>
+          <tr><th scope="row"><kbd>Space</kbd></th><td>Expand or collapse the noise step</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="checks" aria-labelledby="h-checks">
+      <h2 id="h-checks">CI checks</h2>
+      <table>
+        <caption class="sr-only">CI checks keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>f</kbd></th><td>Why is CI red? Failing check, log excerpt and the PR lines that likely caused it</td></tr>
+          <tr><th scope="row"><kbd>Enter</kbd></th><td>Show the selected check log</td></tr>
+          <tr><th scope="row"><kbd>o</kbd></th><td>Open the selected check in the browser</td></tr>
+          <tr><th scope="row"><kbd>Ctrl+R</kbd></th><td>Re-run the selected check</td></tr>
+          <tr><th scope="row"><kbd>Esc</kbd></th><td>Leave checks mode</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="diff" aria-labelledby="h-diff">
+      <h2 id="h-diff">Diff</h2>
+      <table>
+        <caption class="sr-only">Diff keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>m</kbd></th><td>Merge selected PR</td></tr>
+          <tr><th scope="row"><kbd>a</kbd></th><td>Approve selected PR</td></tr>
+          <tr><th scope="row"><kbd>x</kbd></th><td>Request changes on selected PR</td></tr>
+          <tr><th scope="row"><kbd>o</kbd></th><td>Open PR in browser</td></tr>
+          <tr><th scope="row"><kbd>v</kbd></th><td>Open the comments view</td></tr>
+          <tr><th scope="row"><kbd>E</kbd></th><td>Open the first changed file, or the cursor line in the diff, in $EDITOR</td></tr>
+          <tr><th scope="row"><kbd>t</kbd></th><td>Jump to a file in the diff</td></tr>
+          <tr><th scope="row"><kbd>T</kbd></th><td>Toggle the file tree</td></tr>
+          <tr><th scope="row"><kbd>]</kbd></th><td>Jump to the next file</td></tr>
+          <tr><th scope="row"><kbd>[</kbd></th><td>Jump to the previous file</td></tr>
+          <tr><th scope="row"><kbd>}</kbd></th><td>Jump to the next comment thread</td></tr>
+          <tr><th scope="row"><kbd>{</kbd></th><td>Jump to the previous comment thread</td></tr>
+          <tr><th scope="row"><kbd>n</kbd></th><td>Next search match</td></tr>
+          <tr><th scope="row"><kbd>N</kbd></th><td>Previous search match</td></tr>
+          <tr><th scope="row"><kbd>w</kbd></th><td>Toggle split / unified view</td></tr>
+          <tr><th scope="row"><kbd>g</kbd> <kbd>l</kbd></th><td>Jump to a line number</td></tr>
+          <tr><th scope="row"><kbd>c</kbd></th><td>Comment on the cursor line, or reply when the line has a thread</td></tr>
+          <tr><th scope="row"><kbd>e</kbd></th><td>Edit your comment on the cursor line</td></tr>
+          <tr><th scope="row"><kbd>Ctrl+X</kbd></th><td>Delete your comment on the cursor line (confirms)</td></tr>
+          <tr><th scope="row"><kbd>A</kbd></th><td>Run an AI code review of the diff</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="comments" aria-labelledby="h-comments">
+      <h2 id="h-comments">PR comments</h2>
+      <table>
+        <caption class="sr-only">PR comments keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>c</kbd></th><td>Reply to the selected comment</td></tr>
+          <tr><th scope="row"><kbd>e</kbd></th><td>Edit the selected comment</td></tr>
+          <tr><th scope="row"><kbd>Ctrl+X</kbd></th><td>Delete the selected comment (confirms)</td></tr>
+          <tr><th scope="row"><kbd>z</kbd></th><td>Resolve the selected thread</td></tr>
+          <tr><th scope="row"><kbd>f</kbd></th><td>Cycle all / open / resolved</td></tr>
+          <tr><th scope="row"><kbd>J</kbd></th><td>Jump to this line in the diff</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="issue-list" aria-labelledby="h-issue-list">
+      <h2 id="h-issue-list">Issue list</h2>
+      <table>
+        <caption class="sr-only">Issue list keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>Enter</kbd></th><td>Open issue detail</td></tr>
+          <tr><th scope="row"><kbd>n</kbd></th><td>Create an issue</td></tr>
+          <tr><th scope="row"><kbd>X</kbd></th><td>Close selected issue</td></tr>
+          <tr><th scope="row"><kbd>l</kbd></th><td>Edit issue labels</td></tr>
+          <tr><th scope="row"><kbd>A</kbd></th><td>Edit issue assignees</td></tr>
+          <tr><th scope="row"><kbd>y</kbd></th><td>Copy issue URL</td></tr>
+          <tr><th scope="row"><kbd>v</kbd></th><td>Mark or unmark the selected issue; y then copies the links of every marked issue</td></tr>
+          <tr><th scope="row"><kbd>o</kbd></th><td>Open issue in browser</td></tr>
+          <tr><th scope="row"><kbd>f</kbd></th><td>Cycle issue filter state</td></tr>
+          <tr><th scope="row"><kbd>O</kbd></th><td>Toggle open issues</td></tr>
+          <tr><th scope="row"><kbd>C</kbd></th><td>Toggle closed issues</td></tr>
+          <tr><th scope="row"><kbd>S</kbd></th><td>Cycle issue sort order</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="issue-detail" aria-labelledby="h-issue-detail">
+      <h2 id="h-issue-detail">Issue detail</h2>
+      <table>
+        <caption class="sr-only">Issue detail keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>l</kbd></th><td>Edit issue labels</td></tr>
+          <tr><th scope="row"><kbd>A</kbd></th><td>Edit issue assignees</td></tr>
+          <tr><th scope="row"><kbd>o</kbd></th><td>Open issue in browser</td></tr>
+          <tr><th scope="row"><kbd>c</kbd></th><td>Comment on the issue</td></tr>
+          <tr><th scope="row"><kbd>Q</kbd></th><td>Quote-reply to the selected comment</td></tr>
+          <tr><th scope="row"><kbd>e</kbd></th><td>Edit your selected comment</td></tr>
+          <tr><th scope="row"><kbd>Ctrl+X</kbd></th><td>Delete your selected comment (confirms)</td></tr>
+          <tr><th scope="row"><kbd>n</kbd></th><td>Load comments that arrived while you were reading</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="branches" aria-labelledby="h-branches">
+      <h2 id="h-branches">Branches</h2>
+      <table>
+        <caption class="sr-only">Branches keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>Enter</kbd></th><td>Checkout selected branch</td></tr>
+          <tr><th scope="row"><kbd>n</kbd></th><td>Create a new branch</td></tr>
+          <tr><th scope="row"><kbd>Ctrl+X</kbd></th><td>Delete selected branch</td></tr>
+          <tr><th scope="row"><kbd>p</kbd></th><td>Push current branch</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="actions" aria-labelledby="h-actions">
+      <h2 id="h-actions">Actions (workflow runs)</h2>
+      <table>
+        <caption class="sr-only">Actions (workflow runs) keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>Enter</kbd> or <kbd>l</kbd></th><td>Open workflow run logs</td></tr>
+          <tr><th scope="row"><kbd>Ctrl+R</kbd></th><td>Re-run selected workflow run</td></tr>
+          <tr><th scope="row"><kbd>X</kbd></th><td>Cancel selected workflow run</td></tr>
+          <tr><th scope="row"><kbd>F</kbd></th><td>Clear workflow branch filter</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="notifications" aria-labelledby="h-notifications">
+      <h2 id="h-notifications">Notifications</h2>
+      <table>
+        <caption class="sr-only">Notifications keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>Enter</kbd></th><td>Open selected notification target</td></tr>
+          <tr><th scope="row"><kbd>u</kbd></th><td>Mark selected notification as read</td></tr>
+          <tr><th scope="row"><kbd>U</kbd></th><td>Mark all notifications as read</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="leader" aria-labelledby="h-leader">
+      <h2 id="h-leader">Leader (Space)</h2>
+      <p class="muted">Press Space, then one of these.</p>
+      <table>
+        <caption class="sr-only">Leader (Space) keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>t</kbd></th><td>Open theme controls from leader mode</td></tr>
+          <tr><th scope="row"><kbd>a</kbd></th><td>Open AI assistant from leader mode</td></tr>
+          <tr><th scope="row"><kbd>?</kbd></th><td>Open help from leader mode</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="dialogs" aria-labelledby="h-dialogs">
+      <h2 id="h-dialogs">Dialogs and pickers</h2>
+      <table>
+        <caption class="sr-only">Dialogs and pickers keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>/</kbd></th><td>Filter log output</td></tr>
+          <tr><th scope="row"><kbd>f</kbd></th><td>Switch between the failure excerpt and the full log</td></tr>
+          <tr><th scope="row"><kbd>Esc</kbd></th><td>Cancel or close the active dialog</td></tr>
+          <tr><th scope="row"><kbd>Enter</kbd></th><td>Confirm the current dialog action</td></tr>
+          <tr><th scope="row"><kbd>j</kbd> or <kbd>Down</kbd></th><td>Move down in a dialog list</td></tr>
+          <tr><th scope="row"><kbd>k</kbd> or <kbd>Up</kbd></th><td>Move up in a dialog list</td></tr>
+          <tr><th scope="row"><kbd>g</kbd></th><td>Jump to the top of a dialog list</td></tr>
+          <tr><th scope="row"><kbd>G</kbd></th><td>Jump to the bottom of a dialog list</td></tr>
+          <tr><th scope="row"><kbd>Space</kbd></th><td>Toggle current selection</td></tr>
+          <tr><th scope="row"><kbd>Ctrl+G</kbd></th><td>Submit composed form content</td></tr>
+          <tr><th scope="row"><kbd>Ctrl+E</kbd></th><td>Open the current field in $EDITOR</td></tr>
+          <tr><th scope="row"><em>type</em></th><td>Type to filter in real time</td></tr>
+          <tr><th scope="row"><kbd>Tab</kbd></th><td>Move to the next form field</td></tr>
+          <tr><th scope="row"><kbd>Shift+Tab</kbd></th><td>Move to the previous form field</td></tr>
+          <tr><th scope="row"><kbd>y</kbd></th><td>Confirm a prompt</td></tr>
+          <tr><th scope="row"><kbd>n</kbd> or <kbd>Esc</kbd></th><td>Cancel a prompt</td></tr>
+          <tr><th scope="row"><kbd>Up</kbd> or <kbd>Ctrl+K</kbd></th><td>Move up while typing in a filter dialog</td></tr>
+          <tr><th scope="row"><kbd>Down</kbd> or <kbd>Ctrl+J</kbd></th><td>Move down while typing in a filter dialog</td></tr>
+          <tr><th scope="row"><kbd>Ctrl+T</kbd></th><td>Jump to top while typing in a filter dialog</td></tr>
+          <tr><th scope="row"><kbd>Ctrl+B</kbd></th><td>Jump to bottom while typing in a filter dialog</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="palette" aria-labelledby="h-palette">
+      <h2 id="h-palette">Command palette</h2>
+      <p class="muted">Opened with : or Space Space. Enter runs the highlighted action, Esc closes.</p>
+      <table>
+        <caption class="sr-only">Command palette keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>Up</kbd> or <kbd>Ctrl+P</kbd></th><td>Move up in the command palette</td></tr>
+          <tr><th scope="row"><kbd>Down</kbd> or <kbd>Ctrl+N</kbd></th><td>Move down in the command palette</td></tr>
+          <tr><th scope="row"><kbd>Tab</kbd></th><td>Fill the query with the highlighted action</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="settings" aria-labelledby="h-settings">
+      <h2 id="h-settings">Settings</h2>
+      <p class="muted">Opened with a comma. Movement and Esc use the shared list and back keys.</p>
+      <table>
+        <caption class="sr-only">Settings keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>s</kbd></th><td>Configure the OpenAI-compatible endpoint</td></tr>
+          <tr><th scope="row"><span class="muted">no own key; uses</span> <kbd>Ctrl+G</kbd></th><td>Save the form (Ctrl+G, the shared submit key, saves it; s no longer does)</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="conflict" aria-labelledby="h-conflict">
+      <h2 id="h-conflict">Resolve conflicts</h2>
+      <p class="muted">Opened with C from a conflicting pull request.</p>
+      <table>
+        <caption class="sr-only">Resolve conflicts keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>s</kbd></th><td>Prepare the local merge so conflicts can be resolved</td></tr>
+          <tr><th scope="row"><kbd>e</kbd></th><td>Open the selected conflicted file in the editor</td></tr>
+          <tr><th scope="row"><kbd>Space</kbd></th><td>Stage or unstage the selected file</td></tr>
+          <tr><th scope="row"><kbd>c</kbd></th><td>Commit and push once every file is staged</td></tr>
+          <tr><th scope="row"><kbd>X</kbd></th><td>Abort the merge (confirms)</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="new-pr" aria-labelledby="h-new-pr">
+      <h2 id="h-new-pr">New pull request</h2>
+      <p class="muted">Push prompts shown before the form.</p>
+      <table>
+        <caption class="sr-only">New pull request keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>p</kbd></th><td>Push the head branch to origin</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="collisions" aria-labelledby="h-collisions">
+      <h2 id="h-collisions">Collisions radar</h2>
+      <p class="muted">Opened with K from a pull request.</p>
+      <table>
+        <caption class="sr-only">Collisions radar keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>Tab</kbd> or <kbd>Shift+Tab</kbd> or <kbd>K</kbd></th><td>Switch between this PR and the whole repo</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="logs" aria-labelledby="h-logs">
+      <h2 id="h-logs">Debug logs</h2>
+      <p class="muted">Available with LAZYHUB_DEBUG=1.</p>
+      <table>
+        <caption class="sr-only">Debug logs keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>y</kbd></th><td>Copy the selected log entry</td></tr>
+          <tr><th scope="row"><kbd>f</kbd></th><td>Cycle the log level filter</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="ai" aria-labelledby="h-ai">
+      <h2 id="h-ai">AI review and assistant</h2>
+      <table>
+        <caption class="sr-only">AI review and assistant keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>s</kbd></th><td>Post this AI review comment</td></tr>
+          <tr><th scope="row"><kbd>n</kbd> or <kbd>Space</kbd></th><td>Skip this AI review comment</td></tr>
+          <tr><th scope="row"><kbd>i</kbd></th><td>Edit the comment inline</td></tr>
+          <tr><th scope="row"><kbd>e</kbd></th><td>Edit the comment in $EDITOR</td></tr>
+          <tr><th scope="row"><kbd>PageUp</kbd></th><td>Scroll the assistant transcript to the top</td></tr>
+          <tr><th scope="row"><kbd>PageDown</kbd> or <kbd>Ctrl+Shift+G</kbd></th><td>Scroll the assistant transcript to the end</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="custom-pane" aria-labelledby="h-custom-pane">
+      <h2 id="h-custom-pane">Custom panes</h2>
+      <p class="muted">Panes declared with [panes.&lt;name&gt;] in your config.</p>
+      <table>
+        <caption class="sr-only">Custom panes keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>y</kbd></th><td>Copy the selected item URL in a custom pane</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="card" id="onboarding" aria-labelledby="h-onboarding">
+      <h2 id="h-onboarding">First-run setup</h2>
+      <table>
+        <caption class="sr-only">First-run setup keys</caption>
+        <tbody>
+          <tr><th scope="row"><kbd>q</kbd></th><td>Leave first-run setup without writing anything</td></tr>
+          <tr><th scope="row"><kbd>r</kbd></th><td>Retry loading your repositories</td></tr>
+        </tbody>
+      </table>
+    </section>
+    </div>
+    <!-- gen:keys:end -->
+    <!-- gen:layout:pager:start -->
+<nav class="pager" aria-label="Previous and next page"><a rel="prev" href="review.html"><span class="pager-label">Previous</span><span class="pager-title">Review journey</span></a><a rel="next" href="configuration.html"><span class="pager-label">Next</span><span class="pager-title">Configuration</span></a></nav>
+    <!-- gen:layout:pager:end -->
+  </main>
+</div>
+<!-- gen:layout:footer:start -->
+<footer class="site-footer">
+    <div class="foot">
+      <p>lazyhub is MIT licensed, by <a href="https://github.com/saketh-kowtha">Saketh Kowtha</a>. lazyhub is an independent open-source project, not affiliated with GitHub, Inc.</p>
+      <nav class="foot-links" aria-label="Project links">
+        <a href="https://github.com/saketh-kowtha/lazyhub">GitHub</a>
+        <a href="https://www.npmjs.com/package/lazyhub">npm</a>
+        <a href="https://github.com/saketh-kowtha/lazyhub/releases">Changelog</a>
+        <a href="https://github.com/saketh-kowtha/lazyhub/edit/main/site/docs/keybindings.html">Edit this page</a>
+      </nav>
+      <p class="muted">This site loads no third-party scripts, fonts or trackers.</p>
+    </div>
+  </footer>
+    <!-- gen:layout:footer:end -->
+</body>
+</html>

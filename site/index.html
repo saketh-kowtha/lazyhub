@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>lazyhub: GitHub pull request review in the terminal</title>
+  <meta name="description" content="lazyhub is a keyboard-driven GitHub workspace for reviewing pull requests in the terminal and Neovim. It uses the gh session you already have.">
+  <link rel="canonical" href="https://saketh-kowtha.github.io/lazyhub/">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1117'/%3E%3Cpath d='M9 8v14h9' fill='none' stroke='%237ee787' stroke-width='3'/%3E%3C/svg%3E">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="lazyhub: GitHub pull request review in the terminal">
+  <meta property="og:description" content="Find the pull requests that need you, read their evidence, and see why CI is red. Keyboard-driven, in the terminal and Neovim.">
+  <meta property="og:url" content="https://saketh-kowtha.github.io/lazyhub/">
+  <meta name="twitter:card" content="summary">
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<!-- gen:layout:header:start -->
+<header class="site-header">
+    <div class="bar">
+      <a class="brand" href="index.html">lazyhub</a>
+      <nav class="top-nav" aria-label="Main">
+        <a href="docs/index.html">Docs</a>
+        <a href="docs/keybindings.html">Keys</a>
+        <a href="docs/editors.html">Neovim</a>
+        <a href="https://github.com/saketh-kowtha/lazyhub">GitHub</a>
+      </nav>
+      <div class="bar-tools">
+        <div class="search js-only" data-root="" role="search">
+          <label class="sr-only" for="site-search">Search the site</label>
+          <input id="site-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search" aria-controls="site-results" data-search-input>
+          <ul id="site-results" class="results" data-search-results hidden></ul>
+        </div>
+        <button type="button" class="theme-toggle js-only" data-theme-toggle>Theme</button>
+      </div>
+    </div>
+  </header>
+    <!-- gen:layout:header:end -->
+<div class="shell">
+  <!-- gen:layout:nav:start -->
+
+    <!-- gen:layout:nav:end -->
+  <main id="main">
+
+    <section class="hero" aria-labelledby="hero-title">
+      <p class="status">Review Alpha. The read-only review journey. Keys, views and config may still change.</p>
+      <h1 id="hero-title">Your GitHub pull request review queue in the terminal and Neovim</h1>
+      <p class="lede">A keyboard-driven GitHub workspace for maintainers who review more agent-written PRs than they can read line by line. It uses the <code>gh</code> session you already have.</p>
+      <div class="install">
+        <pre><code>npm install -g lazyhub</code></pre>
+      </div>
+      <p class="actions">
+        <a class="btn" href="docs/install.html">Get started</a>
+        <a class="btn btn-secondary" href="https://github.com/saketh-kowtha/lazyhub">View on GitHub</a>
+      </p>
+      <figure class="demo">
+        <img src="assets/img/tour.gif" alt="lazyhub demo: the review queue lists PRs that need a review, the evidence view shows what is fresh and what is unknown, the why-CI-is-red view traces a failing check, and Esc returns to the queue on the same row." loading="lazy">
+        <figcaption>Fixture recording against a fictional repository. It shows facts and sources. It does not claim a change is safe.</figcaption>
+      </figure>
+    </section>
+
+    <section aria-labelledby="what-title">
+      <h2 id="what-title">What it does</h2>
+      <ul class="cards">
+        <li class="card"><h3><a href="docs/review.html">Review queue</a></h3><p>Lists the PRs that wait on you, with the reason on each row.</p></li>
+        <li class="card"><h3><a href="docs/views.html">Review evidence</a></h3><p>Read-only facts, their sources and how fresh they are, for the head commit inspected.</p></li>
+        <li class="card"><h3><a href="docs/views.html">Why CI is red</a></h3><p>The failing check, a log excerpt and the PR lines that likely caused it.</p></li>
+        <li class="card"><h3><a href="docs/review.html">Claims check</a></h3><p>Marks the claims in a PR description as verified, contradicted or unverifiable against the diff.</p></li>
+        <li class="card"><h3><a href="docs/views.html">Collision radar</a></h3><p>Other open PRs that touch the same files, with a suggested merge order.</p></li>
+        <li class="card"><h3><a href="docs/ai.html">AI and MCP</a></h3><p>Optional AI review, and a read-only MCP server and <code>--json</code> commands for agents.</p></li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="how-title">
+      <h2 id="how-title">How a review goes</h2>
+      <ol class="steps">
+        <li class="card"><h3>Find what needs you</h3><p>The review queue (<kbd>g</kbd> <kbd>q</kbd>) sorts open PRs into needs you, waiting on others and stale. Each row says why.</p></li>
+        <li class="card"><h3>Read the evidence</h3><p><kbd>e</kbd> opens the facts, their sources and their freshness. Anything GitHub did not return says <em>unknown</em>.</p></li>
+        <li class="card"><h3>Check CI and the claims, then the diff</h3><p><kbd>f</kbd> shows why CI is red, <kbd>V</kbd> checks the description's claims, and <kbd>d</kbd> opens the diff read-only.</p></li>
+      </ol>
+      <p><a href="docs/review.html">Read the full review journey</a></p>
+    </section>
+
+    <section aria-labelledby="where-title">
+      <h2 id="where-title">Works where you work</h2>
+      <ul class="cards">
+        <li class="card"><h3>Terminal</h3><p>Run <code>lazyhub</code> inside a clone, or open one item with <code>lazyhub owner/repo#123</code>.</p></li>
+        <li class="card"><h3>Neovim</h3><p>A plugin picks PRs, issues, checks and runs, loads review comments as diagnostics, and drafts reviews from a buffer. Needs Neovim 0.10 or newer.</p></li>
+        <li class="card"><h3>Vim</h3><p>A shim adds <code>:LazyHub</code> and related commands for Vim 8.2 and Vim 9.</p></li>
+        <li class="card"><h3>VS Code</h3><p>An extension opens lazyhub and the PR for your branch, shows review comments as diagnostics, and finds the PR behind a line.</p></li>
+        <li class="card"><h3>AI agents</h3><p><code>lazyhub --mcp</code> serves read-only tools over MCP. The review commands print the same results as JSON.</p></li>
+      </ul>
+      <p><a href="docs/editors.html">Editor setup</a> · <a href="docs/ai.html">AI and MCP</a></p>
+    </section>
+
+    <section aria-labelledby="privacy-title" class="strip">
+      <h2 id="privacy-title">Privacy and security</h2>
+      <ul class="cards">
+        <li class="card"><h3>No telemetry</h3><p>No analytics and no crash reporting. Data goes to GitHub through <code>gh</code>, and to an AI provider only if you use an AI feature.</p></li>
+        <li class="card"><h3>Sign-in stays in gh</h3><p>lazyhub has no login of its own and never asks you for a token.</p></li>
+        <li class="card"><h3>Read-only by default</h3><p>GitHub is written to only when you press a write key yourself. Destructive actions still ask first.</p></li>
+        <li class="card"><h3>GitHub text is untrusted</h3><p>Titles, bodies and comments are cleaned of terminal control characters before they are shown.</p></li>
+      </ul>
+      <p><a href="docs/security.html">Security and privacy details</a></p>
+    </section>
+
+    <section aria-labelledby="install-title">
+      <h2 id="install-title">Install</h2>
+      <p>Requires Node.js 20 or later and the <code>gh</code> CLI, signed in with <code>gh auth login</code>.</p>
+      <div class="tabs js-tabs">
+        <div class="tablist" role="tablist" aria-label="Install method">
+          <button type="button" role="tab" id="tab-npm" aria-controls="panel-npm" aria-selected="true">npm</button>
+          <button type="button" role="tab" id="tab-brew" aria-controls="panel-brew" aria-selected="false" tabindex="-1">Homebrew</button>
+        </div>
+        <div role="tabpanel" id="panel-npm" aria-labelledby="tab-npm">
+          <pre><code>npm install -g lazyhub</code></pre>
+        </div>
+        <div role="tabpanel" id="panel-brew" aria-labelledby="tab-brew" hidden>
+          <pre><code>brew install saketh-kowtha/tap/lazyhub</code></pre>
+        </div>
+      </div>
+      <p>To try it without installing: <code>npx lazyhub</code>. If your shell cannot find <code>lazyhub</code> after an install, open a new terminal or run <code>hash -r</code>.</p>
+      <p><a href="docs/install.html">Install details and upgrading</a></p>
+    </section>
+
+    <section aria-labelledby="faq-title">
+      <h2 id="faq-title">Questions</h2>
+      <details>
+        <summary>Do I need a lazyhub account or a server?</summary>
+        <p>No. lazyhub has no login of its own. It uses the <code>gh</code> session you already have. If <code>gh</code> has no session, an interactive start offers to run <code>gh auth login</code>.</p>
+      </details>
+      <details>
+        <summary>Does lazyhub send my data anywhere?</summary>
+        <p>No telemetry is sent. Data goes to GitHub through <code>gh</code>, and to an AI provider only if you use an AI feature.</p>
+      </details>
+      <details>
+        <summary>Does it approve or merge pull requests for me?</summary>
+        <p>No. It shows facts, their sources and what is unknown, and it never says a change is safe. It writes to GitHub only when you press a write key yourself. It is not an approval or enforcement system.</p>
+      </details>
+      <details>
+        <summary>Do I need an AI provider?</summary>
+        <p>No. The core review journey needs no AI provider, GitHub App or agent.</p>
+      </details>
+      <details>
+        <summary>Does it work with GitHub Enterprise Server?</summary>
+        <p>Yes, for a host you have signed in to with <code>gh auth login --hostname</code>. Set <code>GH_HOST</code> to choose it.</p>
+      </details>
+      <details>
+        <summary>Is it stable?</summary>
+        <p>It is in Review Alpha. Keys, views and config may still change between releases, so check the changelog for what a version changed.</p>
+      </details>
+      <details>
+        <summary>Where is the configuration?</summary>
+        <p>In <code>~/.config/lazyhub/lazyhub.toml</code>, written in TOML. First-run setup creates it, and every key is optional.</p>
+      </details>
+      <details>
+        <summary>Can coding agents use it?</summary>
+        <p>Yes. <code>lazyhub --mcp</code> serves read-only tools over stdio, and the review commands print JSON with <code>--json</code>. Write tools over MCP are not shipped.</p>
+      </details>
+    </section>
+
+    <!-- gen:layout:pager:start -->
+
+    <!-- gen:layout:pager:end -->
+  </main>
+</div>
+<!-- gen:layout:footer:start -->
+<footer class="site-footer">
+    <div class="foot">
+      <p>lazyhub is MIT licensed, by <a href="https://github.com/saketh-kowtha">Saketh Kowtha</a>. lazyhub is an independent open-source project, not affiliated with GitHub, Inc.</p>
+      <nav class="foot-links" aria-label="Project links">
+        <a href="https://github.com/saketh-kowtha/lazyhub">GitHub</a>
+        <a href="https://www.npmjs.com/package/lazyhub">npm</a>
+        <a href="https://github.com/saketh-kowtha/lazyhub/releases">Changelog</a>
+        <a href="https://github.com/saketh-kowtha/lazyhub/edit/main/site/index.html">Edit this page</a>
+      </nav>
+      <p class="muted">This site loads no third-party scripts, fonts or trackers.</p>
+    </div>
+  </footer>
+    <!-- gen:layout:footer:end -->
+</body>
+</html>

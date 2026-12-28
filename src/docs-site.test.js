@@ -9,13 +9,13 @@ import { describe, expect, it } from 'vitest'
 import { build, keyModel, readDefaults, renderKeys } from '../scripts/gen-site.mjs'
 
 describe('docs site is in sync with the shipped config', () => {
-  it('keybindings.html and config.html are up to date', () => {
+  it('the generated site pages and search index are up to date', () => {
     for (const { file, current, next } of build()) expect(current === next, `${file} is stale: run node scripts/gen-site.mjs`).toBe(true)
   })
 
   it('every action appears on the keybindings page with its keys', () => {
     const defaults = readDefaults()
-    const page = readFileSync(new URL('../docs/keybindings.html', import.meta.url), 'utf8')
+    const page = readFileSync(new URL('../site/docs/keybindings.html', import.meta.url), 'utf8')
     const listed = new Set(keyModel(defaults).flatMap(({ rows }) => rows.map(r => r.id)))
     for (const [id, action] of Object.entries(defaults.actions)) {
       expect(listed.has(id), `${id} missing from the key model`).toBe(true)
