@@ -13,7 +13,7 @@ vi.mock('ink', async () => {
   return { ...actual, useInput: (await import('./test/input-bus.js')).mockUseInput(React) }
 })
 vi.mock('execa', async () => ({ execa: vi.fn((await import('./test/gh-fixtures.js')).routeExeca) }))
-vi.mock('./ipc.js', () => ({ emitIPC: () => {}, startIPC: () => '/tmp/lazyhub.sock' }))
+vi.mock('./ipc.js', () => ({ emitIPC: () => {}, setIPCState: () => {}, setIPCNavigate: () => {}, startIPC: () => '/tmp/lazyhub.sock' }))
 
 import { App } from './app.jsx'
 import { sendInput } from './test/input-bus.js'

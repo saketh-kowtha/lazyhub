@@ -26,7 +26,7 @@ vi.mock('../config.js', async () => {
 vi.mock('../hooks/useLayout.js', () => ({
   useLayout: () => ({ cols: 120, rows: 30, termRows: 31, sidebarWidth: 18, previewWidth: 40, borderStyle: 'round', compactFooter: false, showSidebar: false, showPreview: false, listHeight: 12 }),
 }))
-vi.mock('../ipc.js', () => ({ emitIPC: () => {}, startIPC: () => '/tmp/lazyhub.sock' }))
+vi.mock('../ipc.js', () => ({ emitIPC: () => {}, setIPCState: () => {}, setIPCNavigate: () => {}, startIPC: () => '/tmp/lazyhub.sock' }))
 vi.mock('../components/AIAssistant.jsx', () => ({ AIAssistant: () => <Text>AI OVERLAY</Text> }))
 vi.mock('../components/CommandPalette.jsx', () => ({ CommandPalette: (props) => { probe.palette = props; return <Text>PALETTE OVERLAY</Text> } }))
 vi.mock('../features/onboarding/Onboarding.jsx', () => ({ RepoSwitcher: (props) => { probe.picker = props; return <Text>REPO PICKER OVERLAY</Text> } }))

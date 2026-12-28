@@ -9,10 +9,11 @@ local M = {}
 -- Reference to the parent config; set by init.lua after setup().
 M._config = nil
 
---- Show or hide the lazyhub terminal running `argv` (a list). Returns the window or nil.
+--- Show or hide the lazyhub terminal running `argv` (a list) in `cwd`. Returns the window or nil.
 --- @param argv string[]
+--- @param cwd string|nil the repository to run in (nil: Neovim's working directory)
 --- @return integer|nil win
-function M.open_float(argv)
+function M.open_float(argv, cwd)
   local cfg = M._config or {
     width = 0.9,
     height = 0.9,
@@ -24,6 +25,7 @@ function M.open_float(argv)
 
   local win, err = require('lazyhub.adapters.terminal').toggle({
     cmd = argv,
+    cwd = cwd,
     size = { width = cfg.width, height = cfg.height },
     border = cfg.border,
     close_key = cfg.close_key,

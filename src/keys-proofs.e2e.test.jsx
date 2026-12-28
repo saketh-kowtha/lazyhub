@@ -22,7 +22,7 @@ vi.mock('ink', async () => {
 vi.mock('./hooks/useLayout.js', () => ({
   useLayout: () => ({ cols: 120, rows: 40, sidebarWidth: 18, previewWidth: 40, borderStyle: 'round', compactFooter: false, showSidebar: false, showPreview: false, listHeight: 20, tooSmall: false, minCols: 50, minRows: 15 }),
 }))
-vi.mock('./ipc.js', () => ({ emitIPC: () => {}, startIPC: () => '/tmp/x.sock' }))
+vi.mock('./ipc.js', () => ({ emitIPC: () => {}, setIPCState: () => {}, setIPCNavigate: () => {}, startIPC: () => '/tmp/x.sock' }))
 vi.mock('./editor.js', () => ({ openInEditor: vi.fn(async () => {}), editorLabel: 'Editor' }))
 // Nothing here may reach the real `gh`, `open`, `xdg-open` or `pbcopy`: every spawn lands in this fake.
 vi.mock('execa', () => ({

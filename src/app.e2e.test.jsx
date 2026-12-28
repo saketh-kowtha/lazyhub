@@ -50,6 +50,8 @@ vi.mock('./hooks/useLayout.js', () => ({
 }))
 
 vi.mock('./ipc.js', () => ({
+  setIPCState: () => {},
+  setIPCNavigate: () => {},
   emitIPC: () => {},
   startIPC: () => '/tmp/lazyhub.sock',
 }))

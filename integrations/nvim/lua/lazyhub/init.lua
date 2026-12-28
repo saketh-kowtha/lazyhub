@@ -44,10 +44,11 @@ end
 local COMMANDS = {
   {
     'LazyHub',
-    function()
-      cmds().open()
+    function(o)
+      cmds().open_target(o.fargs)
     end,
-    'Open lazyhub TUI',
+    'Open lazyhub: [dir] its repository, [file] the PR that last changed it, [file line] that line',
+    { nargs = '*', complete = 'file' },
   },
   {
     'LazyHubPR',
@@ -65,10 +66,11 @@ local COMMANDS = {
   },
   {
     'LazyHubDiag',
-    function()
-      cmds().load_diagnostics()
+    function(o)
+      cmds().load_diagnostics(o.args)
     end,
-    'Load PR review comments as diagnostics',
+    'Load PR review comments as diagnostics: [pr], else the open or current-branch PR',
+    { nargs = '?' },
   },
   {
     'LazyHubState',
@@ -118,10 +120,10 @@ function M.register_commands()
     return true
   end)
   for _, c in ipairs(COMMANDS) do
-    vim.api.nvim_create_user_command(c[1], function()
+    vim.api.nvim_create_user_command(c[1], function(o)
       M.ensure_setup()
-      c[2]()
-    end, { desc = c[3] })
+      c[2](o)
+    end, vim.tbl_extend('force', { desc = c[3] }, c[4] or {}))
   end
 end
 

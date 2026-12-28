@@ -34,7 +34,7 @@ import { migrateStateJsonToToml } from './config/migrate.js'
 import { useLayout } from './hooks/useLayout.js'
 import { AppContext } from './context.js'
 import { logger } from './utils.js'
-import { emitIPC, startIPC } from './ipc.js'
+import { useIPCBridge } from './ipc-bridge.js'
 import { openInEditor } from './editor.js'
 import { THEME_NAMES } from './theme.js'
 import { matchesAction } from './config/actions.js'
@@ -193,17 +193,12 @@ export function App({ repo, onSwitchRepo }) {
     }
   }, [addToast, appMode, pane, paneState, recentStatus, selectedItem, view])
 
-  // ─── IPC state broadcast ──────────────────────────────────────────────────
-  useEffect(() => {
-    const ipcState = {
-      repo:        process.env.GHUI_REPO || null,
-      pane,
-      view,
-      prNumber:    (pane === 'prs' && selectedItem) ? selectedItem.number : null,
-      issueNumber: (pane === 'issues' && selectedItem) ? selectedItem.number : null,
-    }
-    emitIPC('view-changed', ipcState)
-  }, [pane, view, selectedItem])
+  // ─── IPC: editors see the repo and the open PR, and can ask the app to open one ─────────────────
+  const handleIPCNavigate = useCallback(({ pane: p, view: v, item }) => {
+    setShowHelp(false); setShowPalette(false)
+    setPane(p); setSelectedItem(item); setView(v)
+  }, [])
+  useIPCBridge({ repo: repo || process.env.GHUI_REPO || null, pane, view, selectedItem, onNavigate: handleIPCNavigate })
 
   // ─── Layout (via useLayout hook) ─────────────────────────────────────────
   const showDetailPanel  = false

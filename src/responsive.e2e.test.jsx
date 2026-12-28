@@ -34,7 +34,7 @@ vi.mock('./config.js', async () => {
     loadConfig: () => ({ ...base, panes: ['prs', 'issues', 'branches', 'actions', 'notifications'], defaultPane: 'prs', default_pane: 'prs' }),
   }
 })
-vi.mock('./ipc.js', () => ({ emitIPC: () => {}, startIPC: () => '/tmp/lazyhub.sock' }))
+vi.mock('./ipc.js', () => ({ emitIPC: () => {}, setIPCState: () => {}, setIPCNavigate: () => {}, startIPC: () => '/tmp/lazyhub.sock' }))
 vi.mock('./components/Toaster.jsx', () => ({ Toaster: () => null }))
 vi.mock('./components/ErrorBoundary.jsx', () => ({ ErrorBoundary: ({ children }) => children }))
 vi.mock('./features/prs/list.jsx', () => ({ PRList: () => <Text>PR LIST BODY</Text> }))

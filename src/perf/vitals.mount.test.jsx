@@ -32,7 +32,7 @@ vi.mock('../config.js', async () => {
 vi.mock('../hooks/useLayout.js', () => ({
   useLayout: () => ({ cols: 120, rows: 30, sidebarWidth: 18, previewWidth: 40, borderStyle: 'round', compactFooter: false, showSidebar: false, showPreview: false, listHeight: 12 }),
 }))
-vi.mock('../ipc.js', () => ({ emitIPC: () => {}, startIPC: () => '/tmp/lazyhub.sock' }))
+vi.mock('../ipc.js', () => ({ emitIPC: () => {}, setIPCState: () => {}, setIPCNavigate: () => {}, startIPC: () => '/tmp/lazyhub.sock' }))
 vi.mock('../components/Sidebar.jsx', () => ({ Sidebar: () => <Text>SIDEBAR</Text> }))
 vi.mock('../components/TabStrip.jsx', () => ({ TabStrip: () => <Text>TABS</Text> }))
 vi.mock('../components/Toaster.jsx', () => ({ Toaster: () => null }))

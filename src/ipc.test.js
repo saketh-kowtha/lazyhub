@@ -432,3 +432,38 @@ describe.skipIf(!posix)('IPC session token (#491)', () => {
     expect(await request(path, { id: 3, v: 1, auth, type: 'state', extra: 1 })).toMatchObject({ ok: false, error: { code: 'bad_params' } })
   })
 })
+
+// The real app starts the server like bin/lazyhub.js does (no getState / onNavigate) and publishes its
+// state through setIPCState. Before this, `state` was always {} and every repo-bound method had no repo,
+// so the Neovim plugin reported "no PR open" / "pass a PR number" for everything.
+describe.skipIf(!posix)('app state reaches editors (bin wiring)', () => {
+  const ask = (path, msg) => new Promise((resolve, reject) => {
+    const sock = connect(path)
+    let buf = ''
+    const auth = readFileSync(`${path}.token`, 'utf8').trim()
+    sock.on('connect', () => sock.write(JSON.stringify({ v: 1, auth, ...msg }) + '\n'))
+    sock.on('data', (d) => {
+      buf += d.toString()
+      if (buf.includes('\n')) { sock.end(); resolve(JSON.parse(buf.split('\n')[0])) }
+    })
+    sock.on('error', reject)
+  })
+
+  it('state and ping report what the app published, and navigate reaches the app', async () => {
+    const path = ipc.startIPC({})
+    expect((await ask(path, { id: 1, type: 'state' })).state).toEqual({})
+
+    ipc.setIPCState({ repo: 'octo/demo', pane: 'prs', view: 'detail', prNumber: 7, issueNumber: null })
+    expect((await ask(path, { id: 2, type: 'state' })).state).toMatchObject({ repo: 'octo/demo', prNumber: 7 })
+    expect((await ask(path, { id: 3, type: 'ping' })).repo).toMatchObject({ owner: 'octo', name: 'demo' })
+
+    const onNavigate = vi.fn()
+    ipc.setIPCNavigate(onNavigate)
+    await ask(path, { id: 4, type: 'navigate', view: 'diff', prNumber: 9 })
+    expect(onNavigate).toHaveBeenCalledWith(expect.objectContaining({ view: 'diff', prNumber: 9 }))
+
+    ipc.setIPCNavigate(null)
+    await ask(path, { id: 5, type: 'navigate', prNumber: 10 })
+    expect(onNavigate).toHaveBeenCalledTimes(1)
+  })
+})
