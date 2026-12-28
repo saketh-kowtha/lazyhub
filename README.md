@@ -1,6 +1,15 @@
 # lazyhub
 
+> This is `saketh-kowtha/lazyhub`, installed with `npm i -g lazyhub`. It is not the unrelated Go project `ryo-ma/lazyhub`.
+
 **Your GitHub pull request review queue, in the terminal and Neovim.**
+
+[![CI](https://github.com/saketh-kowtha/lazyhub/actions/workflows/ci.yml/badge.svg)](https://github.com/saketh-kowtha/lazyhub/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/lazyhub?color=3fb950&label=npm)](https://www.npmjs.com/package/lazyhub)
+[![Node.js ≥20](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+lazyhub is in its **Review Alpha** stage: the read-only review journey is the focus, and keys, views and config may still change between releases. See the [changelog](CHANGELOG.md).
 
 lazyhub is a keyboard-driven view of the pull requests that need you. It reads through the [`gh` CLI](https://github.com/cli/cli) you already use, and it writes to GitHub only when you press a write key yourself.
 

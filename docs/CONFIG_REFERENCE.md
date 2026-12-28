@@ -13,8 +13,8 @@ The single source of truth is `~/.config/lazyhub/lazyhub.toml`.
   jobs and mark notifications read over the IDE socket. Reads and navigation
   always work. Local-only: a remote `config_url` cannot set it.
   `[ipc].write_methods` (optional list of method names, default all) narrows
-  the allowed writes further; writes are also limited to 30 per minute per
-  connection.
+  the allowed writes further; writes are also limited to 30 per minute for
+  the running app, across all editor connections (reconnecting does not reset it).
 - `[actions.*]` stores key bindings plus label/description metadata for help, docs, and AI guidance.
 - `lazyhub.toml` is sparse: it holds only what you chose. First run writes a comment header, never a copy of the defaults, so upgrades can change the default actions and keys. Copies written by older releases are recognised on load: an `[actions.*]` field or `[keymaps.*]` binding identical to a value lazyhub once shipped is ignored, and a binding to an unknown action id is ignored with a one-time notice. Your real customisations are kept, including actions you define yourself under `[actions.*]`. Re-setting a value to an old shipped default has no effect: it is indistinguishable from a frozen copy, so the current default applies.
 - `[defaults].repo` (`"owner/name"`, default empty) is written once, when first-run
