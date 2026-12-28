@@ -23,6 +23,7 @@
 
 import { homedir } from 'os'
 import { join } from 'path'
+import { checkPaneFilter } from './tab-filter.js'
 
 export const SCHEMA_VERSION = '1.0'
 
@@ -744,7 +745,15 @@ function validateTabs(/** @type {any} */ val, /** @type {any} */ warnings) {
       }
     }
     if ('panes' in tab) {
-      if (Array.isArray(tab.panes)) cleaned.panes = tab.panes.filter(isPlainObject)
+      if (Array.isArray(tab.panes)) {
+        cleaned.panes = tab.panes.filter(isPlainObject).map((/** @type {Record<string, any>} */ pane, /** @type {number} */ j) => {
+          if (!('filter' in pane)) return pane
+          // A filter key that cannot reach the GitHub query is dropped here, never silently ignored (#749).
+          const { filter, warnings: bad } = checkPaneFilter(pane.filter, pane.kind === 'issues' ? 'issues' : 'prs')
+          for (const w of bad) warnings.push(`[[tabs]] entry #${i} pane #${j} ${w}`)
+          return { ...pane, filter }
+        })
+      }
       else warnings.push(`[[tabs]] entry #${i} .panes expected array — ignored`)
     }
     if ('order' in tab) {

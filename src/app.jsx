@@ -232,11 +232,13 @@ export function App({ repo, onSwitchRepo }) {
   // go.* actions (g p, g i, ...) and the digit keys (app.jump-pane) jump to a pane.
   const goToPane = useCallback((target) => {
     const resolved = target === 'home' ? (PANES.includes('focus') ? 'focus' : PANES[0]) : target
-    if (!PANES.includes(resolved) || resolved === pane) return
+    if (!PANES.includes(resolved)) return
+    // Already on that pane: still leave a full-screen view over it (the queue opened from Focus, #750).
+    if (resolved === pane && view === 'list') return
     setPane(resolved)
     setSelectedItem(null); setView('list')
     setActionsTarget({ repo: null, branch: null })
-  }, [pane]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pane, view])// eslint-disable-line react-hooks/exhaustive-deps
 
   // g q: the review queue (#177) is a view over the current pane; q/Esc returns to the pane.
   const openQueue = useCallback(() => {

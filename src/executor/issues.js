@@ -1,6 +1,7 @@
 // @ts-nocheck
 // TODO(#197): typed gh issue payload shapes should replace broad JS destructuring.
 import { getRepo, repoPath, runGh } from './core.js'
+import { checkPaneFilter } from '../config/tab-filter.js'
 /**
  * List issues with optional filters.
  * @param repo
@@ -17,6 +18,12 @@ export async function listIssues(repo, filter = {}) {
   if (filter.label)     base.push('--label',     filter.label)
   if (filter.assignee)  base.push('--assignee',  filter.assignee)
   if (filter.milestone) base.push('--milestone', filter.milestone)
+  if (filter.search != null && String(filter.search).trim() !== '') {
+    // Free text for GitHub search, one argv entry (never a shell string); same checks as the config.
+    const { filter: ok, warnings } = checkPaneFilter({ search: filter.search }, 'issues')
+    if (warnings.length) throw new Error(`Invalid issue search: ${warnings[0]}`)
+    base.push('--search', ok.search)
+  }
 
   // No `comments`: the full array grows with every issue; the list never needs it (#506).
   return runGh([...base, '--json', 'number,title,state,author,labels,assignees,updatedAt,body,milestone,url'])
