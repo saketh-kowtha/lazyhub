@@ -26,8 +26,30 @@ export function isGlobalGhFailure(error) {
 const state = {
   lastError: null,
   failing: new Set(),
+  // One gh call can fail several queries at once (a batch of PR list panes). It is one failing call:
+  // its key (set on the error by the batcher) is counted once, for as long as any query still holds it.
+  sharedHolders: new Map(),
+  sharedKeyOf: new Map(),
 }
+const SHARED_CALL = Symbol.for('lazyhub.sharedGhCall')
+const sharedKey = error => (error && typeof error === 'object' ? error[SHARED_CALL] : undefined)
 const listeners = new Set()
+
+/**
+ * Drop what a call site holds; true when something was removed.
+ * @param {string} callSite
+ */
+function release(callSite) {
+  let changed = state.failing.delete(callSite)
+  const key = state.sharedKeyOf.get(callSite)
+  if (key !== undefined) {
+    state.sharedKeyOf.delete(callSite)
+    const holders = state.sharedHolders.get(key)
+    holders?.delete(callSite)
+    if (!holders?.size) { state.sharedHolders.delete(key); changed = state.failing.delete(key) || changed }
+  }
+  return changed
+}
 
 function snapshot() {
   return {
@@ -54,6 +76,8 @@ export function getGhHealthSnapshot() {
 export function resetGhHealthForTest() {
   state.lastError = null
   state.failing.clear()
+  state.sharedHolders.clear()
+  state.sharedKeyOf.clear()
   emit()
 }
 
@@ -76,7 +100,14 @@ export function recordGhFailure(callSite, error) {
     clearGhFailure(callSite)
     return
   }
-  state.failing.add(callSite)
+  release(callSite)
+  const shared = sharedKey(error)
+  if (shared !== undefined) {
+    state.sharedKeyOf.set(callSite, shared)
+    if (!state.sharedHolders.has(shared)) state.sharedHolders.set(shared, new Set())
+    state.sharedHolders.get(shared).add(callSite)
+    state.failing.add(shared)
+  } else state.failing.add(callSite)
   state.lastError = error
   emit()
 }
@@ -86,7 +117,7 @@ export function recordGhFailure(callSite, error) {
  * @param {string} callSite
  */
 export function recordGhSuccess(callSite) {
-  state.failing.delete(callSite)
+  release(callSite)
   if (state.failing.size === 0) state.lastError = null
   emit()
 }
@@ -96,7 +127,7 @@ export function recordGhSuccess(callSite) {
  * @param {string} callSite
  */
 export function clearGhFailure(callSite) {
-  if (!state.failing.delete(callSite)) return
+  if (!release(callSite)) return
   if (state.failing.size === 0) state.lastError = null
   emit()
 }

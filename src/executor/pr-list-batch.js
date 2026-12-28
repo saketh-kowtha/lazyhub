@@ -15,6 +15,13 @@
  * error about the batch shape, per `isShapeError`) hands each request back to its own call.
  */
 
+/**
+ * Marks the error of one failed batch call, so gh health (src/hooks/useGhHealth.js) counts the one gh
+ * call that failed once, however many panes' queries it fed. Read there through the same registered symbol.
+ */
+const SHARED_CALL = Symbol.for('lazyhub.sharedGhCall')
+let batchSeq = 0
+
 /** Most searches asked in one query (more are split into several). */
 export const MAX_BATCH = 8
 
@@ -81,7 +88,11 @@ export function createPageBatcher({ runBatch, runSingle, isShapeError = () => fa
     if (group.length === 1) { group[0].settle(runSingle(group[0].request)); return }
     let answers
     try { answers = splitPRListBatch(await runBatch(group.map(g => g.request)), group.length) } catch (error) {
-      if (!isShapeError(error)) { group.forEach(g => g.reject(error)); return }
+      if (!isShapeError(error)) {
+        if (error && typeof error === 'object') { try { error[SHARED_CALL] = `pr-list-batch#${++batchSeq}` } catch { /* frozen: counted per pane */ } }
+        group.forEach(g => g.reject(error))
+        return
+      }
       answers = null
     }
     group.forEach((g, i) => { if (answers?.[i]) g.resolve(answers[i]); else g.settle(runSingle(g.request)) })

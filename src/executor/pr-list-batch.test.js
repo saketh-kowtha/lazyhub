@@ -70,6 +70,8 @@ describe('createPageBatcher', () => {
     expect(b).toMatchObject({ status: 'rejected', reason: boom })
     expect(runBatch).toHaveBeenCalledTimes(1)
     expect(runSingle).not.toHaveBeenCalled()
+    // gh health counts this one failed call once (src/hooks/useGhHealth.js).
+    expect(boom[Symbol.for('lazyhub.sharedGhCall')]).toMatch(/^pr-list-batch#\d+$/)
   })
 
   it('hands requests back to their own calls when an alias is dropped or the batch shape is refused', async () => {
