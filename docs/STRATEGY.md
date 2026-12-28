@@ -4,16 +4,16 @@ Locked 2026-12-28 by the maintainer. This is the product direction. `docs/ARCHIT
 
 ## The shift
 
-Agents write a large and growing share of pull requests. Writing code is no longer the bottleneck. Human review and trust are. Existing tools solve older problems:
+Agents write a large and growing share of pull requests. Writing code is no longer the bottleneck. Human review and trust are. The tools in this space are good at what they do:
 
-| Tool | What it is | Blind spot |
-|---|---|---|
-| `gh` / `gh api` | Raw access | Gives an agent every power of the token, and no judgment |
-| gh-dash | A list of PRs | Does not rank or explain what matters |
-| tuicr, hunk, lumen | A person reading one diff | No GitHub context: CI, other PRs, review history |
-| Hosted AI reviewers | An AI writing comments | More text to read; decides for you |
+| Tool | Best at |
+|---|---|
+| `gh` / `gh api` | Raw, scriptable access to everything |
+| gh-dash | A configurable dashboard of PRs and issues |
+| tuicr, hunk, lumen | Reading and commenting on one diff, including local and agent-authored changes |
+| Hosted AI reviewers | Writing review comments for you |
 
-Nobody owns the layer between agents and GitHub where the human stays in charge.
+What is missing is the layer between agents and GitHub where the human stays in charge: what to review and why, the evidence, a safe path for agents, and a record of decisions.
 
 ## Position
 
@@ -27,7 +27,7 @@ Each pillar must be provable. Claims on the site quote measurements (the #777 be
 
 1. **Know what to review, and how much to trust it.** The queue ranks by verifiability (claims vs diff, tests touched, risky paths, collisions, CI) as well as by age. Ask (#786) answers evidence questions in plain words, with every fact cited.
 2. **Close the review loop with your agent.** You review with viewed marks and drafts (#766, #774, #775). Drafts go to your agent as structured fix requests. lazyhub then shows only what changed since your review, and whether each comment was addressed.
-3. **Agents act on GitHub safely, with you approving.** Agents propose writes (comment, approve, merge, re-run) through the gateway. Proposals land in an approval inbox in the TUI or Neovim, with evidence, and are executed and audited only on the human's yes. Reads stay free, and the default stays read-only.
+3. **Agents act on GitHub safely, with you approving.** Agents propose actions through the gateway, and proposals land in an approval inbox in the TUI or Neovim, with evidence and an audit record. Reads stay free, and the default stays read-only. What an approval may execute is bounded by ARCHITECT_DECISIONS D1–D11 (lazyhub does not execute merges); #846 reconciles this pillar with them before any work starts.
 4. **One warm shared engine for every agent.** The local daemon serves the TUI, Neovim, CLI and MCP from one paged, deduplicated cache, so N parallel agents cost about one agent's API budget.
 5. **Review receipts.** An approval can carry a local record: files viewed, evidence green, claims verified, and changes since the last review. This is for teams that must show informed approval.
 
@@ -41,24 +41,9 @@ Each pillar must be provable. Claims on the site quote measurements (the #777 be
 ## Order
 
 1. **Now:** the review loop (#766, #774, #775) and the agent benchmark (#777). This makes pillars 1 and 4 real and measurable.
-2. **Next:** the agent loop epic (pillar 2), Ask (#786), CI on diff lines (#776) and the comparison page (#778).
-3. **Then:** the approval inbox (pillar 3), built on the existing gateway, after checking what the gateway already ships.
+2. **Next:** Ask tools first (#834–#837), CI on diff lines (#776) and the comparison page (#778).
+3. **Then:** the agent loop (#842), and the approval inbox (pillar 3) once #846 has reconciled it with the locked decisions.
 4. **Later, on demand:** review receipts (pillar 5), personalization (#780), and review context (#770 C2–C4).
-
-## Gates before investing in pillars 3 and 5
-
-- The #777 benchmark shows a clear win over raw `gh` for agents.
-- 5–10 real users outside the maintainer's circle use the review loop each week, judged by issues and feedback (there is no telemetry).
-- At least one user asks for the approval inbox or receipts unprompted.
-
-If these do not happen, the review loop still stands on its own as a product.
-
-## Risks
-
-- **GitHub builds it in.** Stay cross-agent (Claude, Codex, Cursor and others), keyboard- and Neovim-native, local and private, and GitHub Enterprise Server friendly. Ship faster.
-- **Too broad for one maintainer.** Build in order, and hold pillars 3 and 5 behind the gates above.
-- **The terminal audience is a niche.** The agent surface (MCP and CLI) is not, so the TUI does not carry the project alone.
-- **The claims do not hold.** The benchmark tests them early. Publish losses as well as wins.
 
 ## North star
 
@@ -66,4 +51,4 @@ Time and tool calls from "PR opened" to "informed decision", for a human with la
 
 ## Epics
 
-#769 review mode · #770 review context · #773 lazyhub for agents · #780 personalize · #786 Ask.
+#769 review mode · #770 review context · #773 lazyhub for agents · #842 agent loop · #786 Ask · #780 personalize.
