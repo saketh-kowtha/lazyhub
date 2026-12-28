@@ -89,3 +89,30 @@ low load, 20 runs per mode, alternating modes, with the cache warmed first:
 
 FMF-cold does not move: by the time the key is pressed every chunk is already compiled, and the
 number is the 300 ms fake `gh` round trip. The saving shows at process start.
+
+## Per-action and per-minute vitals (#624), reported only
+
+`npm run vitals` prints these next to IDLE-CPU and IDLE-WAKEUPS. They never fail the run, and they stay
+reported until a baseline is recorded. The pure calculators are in `src/perf/vitals-metrics.js`.
+
+| Metric | Unit | How measured | Functional unit (SCI, ISO/IEC 21031) |
+|---|---|---|---|
+| CPU-MS/action | CPU ms per key press | Process CPU (user + system, the same sampler as IDLE-CPU) over the 30 `j` presses of KTF-nav, divided by 30 | per action |
+| BYTES/action | bytes written to the terminal per key press | PTY output bytes over the same 30 presses (the FRAME-BYTES counter), divided by 30 | per action |
+| WAKEUPS/min:covered, WAKEUPS/min:idle | timer wakeups per minute | Recorder `wake` clusters in each 60 s idle window (shared clock included), scaled to one minute | per idle minute |
+
+The per-key CPU includes the 60 ms settle after each key, so it is the cost of one key press cycle, not
+only the time the app spends rendering. Counters are cumulative; a value that drops is read as a restart.
+No energy, carbon or grid-intensity figures are computed or recorded: these are the functional-unit
+counters only.
+
+Noise between two runs on the same machine (macOS, one session each, other lanes idle):
+
+| Metric | Run 1 | Run 2 | Difference |
+|---|---|---|---|
+| CPU-MS/action | 10.7 ms | 10.3 ms | 0.4 ms (about 4 %) |
+| BYTES/action | 2959 | 2959 | 0 |
+| WAKEUPS/min (covered, idle) | 0, 0 | 0, 0 | 0 |
+
+Treat a change under about 0.5 ms per action, or a few percent, as noise. Two runs are too few to set a
+budget; a later lane that wants to gate one of these must record more runs first.

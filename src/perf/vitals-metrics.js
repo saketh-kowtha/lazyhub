@@ -129,3 +129,61 @@ export function idleWakeups(events, from, to, gapMs = 100) {
   }
   return { total: clusters.length, clock, other: clusters.length - clock, tags }
 }
+
+/**
+ * Total increase of a cumulative counter across ordered samples. A value that drops is a restart
+ * (the counter began again at 0), so the new value is the increase since the restart. Non-finite
+ * values are dropped from the series (an unreadable counter).
+ * @param {Record<string, number>[]} samples
+ * @param {string} key
+ * @returns {number}
+ */
+function counterIncrease(samples, key) {
+  const values = samples.map(s => s[key]).filter(Number.isFinite)
+  let total = 0
+  for (let i = 1; i < values.length; i += 1) {
+    const step = values[i] - values[i - 1]
+    total += step >= 0 ? step : values[i]
+  }
+  return total
+}
+
+/**
+ * Per-action cost of a cumulative counter (#624): its increase over the increase in actions.
+ * @param {Record<string, number>[]} samples ordered; each has `actions` and the counter under `key`
+ * @param {string} key
+ * @returns {number} NaN with no samples, no actions, or no finite counter
+ */
+function perAction(samples, key) {
+  const usable = samples.filter(s => Number.isFinite(s.actions) && Number.isFinite(s[key]))
+  const actions = counterIncrease(usable, 'actions')
+  return actions > 0 ? counterIncrease(usable, key) / actions : NaN
+}
+
+/**
+ * CPU-MS/action (#624, reported only): CPU milliseconds the app used per action.
+ * @param {{cpuMs: number, actions: number}[]} samples cumulative CPU ms and actions, in order
+ * @returns {number}
+ */
+export function cpuMsPerAction(samples) {
+  return perAction(samples, 'cpuMs')
+}
+
+/**
+ * BYTES/action (#624, reported only): bytes the app wrote to the terminal per action.
+ * @param {{bytes: number, actions: number}[]} samples cumulative bytes and actions, in order
+ * @returns {number}
+ */
+export function bytesPerAction(samples) {
+  return perAction(samples, 'bytes')
+}
+
+/**
+ * WAKEUPS/min (#624, reported only): timer wakeups per minute of elapsed time.
+ * @param {{wakeups: number, t: number}[]} samples cumulative wakeups and elapsed ms, in order
+ * @returns {number} NaN with fewer than two samples or no elapsed time
+ */
+export function wakeupsPerMinute(samples) {
+  const elapsed = samples.length < 2 ? 0 : samples[samples.length - 1].t - samples[0].t
+  return elapsed > 0 ? (counterIncrease(samples, 'wakeups') * 60_000) / elapsed : NaN
+}
