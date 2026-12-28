@@ -68,8 +68,10 @@ describe('site/ makes no third-party requests', () => {
   })
 })
 
+const isRedirect = page => /<meta http-equiv="refresh"/i.test(readFileSync(page, 'utf8'))
+
 describe('site/ pages', () => {
-  it.each(pages.map(p => [rel(p), p]))('%s has exactly one h1', (_name, page) => {
+  it.each(pages.filter(p => !isRedirect(p)).map(p => [rel(p), p]))('%s has exactly one h1', (_name, page) => {
     expect((readFileSync(page, 'utf8').match(/<h1[\s>]/g) || []).length).toBe(1)
   })
 })

@@ -415,7 +415,9 @@ export function build() {
   const defaults = readDefaults()
   const tomlText = readFileSync(TOML_PATH, 'utf8')
   const inner = { keys: renderKeysHtml(defaults), config: renderConfigHtml(defaults, tomlText) }
-  const pages = htmlFiles(SITE_DIR).map(rel => {
+  // Redirect stubs for old URLs (guide.html and friends) carry no layout and stay out of search.
+  const isRedirect = rel => /<meta http-equiv="refresh"/i.test(readFileSync(join(SITE_DIR, rel), 'utf8'))
+  const pages = htmlFiles(SITE_DIR).filter(rel => !isRedirect(rel)).map(rel => {
     const file = join(SITE_DIR, rel)
     const current = readFileSync(file, 'utf8')
     const gen = GENERATED[rel]
