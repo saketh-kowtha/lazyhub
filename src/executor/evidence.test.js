@@ -105,6 +105,18 @@ describe('fetchReviewQueueEvidence', () => {
 
   const search = (nodes, extra = {}) => ({ issueCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null }, nodes: nodes.map(n => ({ __typename: 'PullRequest', ...n })), ...extra })
 
+  it('requests cursor file counts in the TUI only, without changing evidence exports', async () => {
+    const files = { nodes: [{ path: 'a', additions: 1, deletions: 2 }], pageInfo: { hasNextPage: true, endCursor: 'next' } }
+    runGh.mockResolvedValue({ data: { reviewRequested: search([node({ files })]), authored: search([]) } })
+    const queue = await fetchReviewQueueEvidence({ includeFiles: true })
+    expect(runGh).toHaveBeenCalledTimes(1)
+    expect(runGh.mock.calls[0][0].join(' ')).toContain('files(first: 100)')
+    expect(queue.items[0].filePage).toEqual(files)
+    const exported = await fetchReviewQueueEvidence()
+    expect(runGh.mock.calls[1][0].join(' ')).not.toContain('files(first:')
+    expect(exported.items[0]).not.toHaveProperty('filePage')
+  })
+
   it('reads the account-wide queue in one bounded gh call, dedupes, and reports truncation', async () => {
     runGh.mockResolvedValue({ data: {
       viewer: { login: 'octocat' },

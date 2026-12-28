@@ -13,6 +13,8 @@ lazyhub is in its **Review Alpha** stage: the read-only review journey is the fo
 
 lazyhub is a keyboard-driven view of the pull requests that need you. It reads through the [`gh` CLI](https://github.com/cli/cli) you already use, and it writes to GitHub only when you press a write key yourself.
 
+The review queue and PR header [estimate review time](https://lazyhub.dev/docs/review.html#estimate) locally from changed lines and files. Generated output and lockfiles are counted separately.
+
 ![lazyhub demo: review queue, evidence, why CI is red, and back to the queue](docs/demo/out/tour.gif)
 
 ## Install

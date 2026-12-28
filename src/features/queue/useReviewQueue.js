@@ -16,6 +16,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchReviewQueueEvidence } from '../../executor.js'
 import { logSwallowed } from '../../contain.js'
+import { loadConfig } from '../../config.js'
+import { estimateReview } from '../prs/estimate.js'
 import { mergeItems } from './model.js'
 
 export const QUEUE_TTL_MS = 60_000
@@ -53,8 +55,16 @@ function fold(prev, result, { reset, advance }) {
       cursors[cursorKey] = result.truncation[search].next_cursor
     }
   }
+  // Fold file pages once per fetch. Do not retain paths across scopes or reclassify on keypress.
+  const extra = loadConfig().pr?.generatedFiles
+  const items = result.items.map(({ filePage, ...item }) => {
+    if (filePage === undefined) return item
+    const files = filePage?.nodes
+    const stats = Array.isArray(files) ? estimateReview(files, extra) : null
+    return { ...item, estimate: { stats, pageInfo: filePage?.pageInfo } }
+  })
   return {
-    items: reset ? mergeItems([], result.items) : mergeItems(base.items, result.items),
+    items: mergeItems(base.items, items),
     cursors,
     truncation,
     // What GitHub could not answer in this read (where, why); a page adds to the pages before it.
@@ -94,7 +104,7 @@ export function useReviewQueue({ fetcher = fetchReviewQueueEvidence, ttlMs = QUE
     const advance = reset ? {} : { reviewRequested: before.cursors.reviewRequested, authored: before.cursors.authored }
     if (mounted.current) setPhase(p => ({ ...p, error: null, loading: reset && before.items.length === 0, loadingMore: !reset }))
     try {
-      const result = await fetcher({ limit: QUEUE_PAGE, after: reset ? {} : Object.fromEntries(Object.entries(advance).filter(([, v]) => v)), now, ...(scope.fetch ? { scope: scope.fetch } : {}) })
+      const result = await fetcher({ includeFiles: true, limit: QUEUE_PAGE, after: reset ? {} : Object.fromEntries(Object.entries(advance).filter(([, v]) => v)), now, ...(scope.fetch ? { scope: scope.fetch } : {}) })
       const next = fold(latest.current, result, { reset, advance })
       memory.set(memoryKey(scope.id), next)
       latest.current = next // a queued `+` runs before React renders again

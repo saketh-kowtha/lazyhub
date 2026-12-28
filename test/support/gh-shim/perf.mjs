@@ -101,6 +101,17 @@ const repoNode = args => ({
 
 function graphql(args, out) {
   const query = arg(args, 'query') || ''
+  // The queue query also contains file and review thread connections.
+  if (/reviewRequested: search/.test(query)) {
+    const empty = { issueCount: 0, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] }
+    const nodes = Array.from({ length: 30 }, (_, i) => ({
+      ...prNode(i), repository: { nameWithOwner: 'o/r' }, changedFiles: 2, additions: 3, deletions: 1,
+      files: { pageInfo: { hasNextPage: false }, nodes: [
+        { path: 'src/a.js', additions: 2, deletions: 1 }, { path: 'yarn.lock', additions: 1, deletions: 0 },
+      ] },
+    }))
+    out({ data: { viewer: { login: 'octocat' }, rateLimit: { cost: 1, remaining: 4999, resetAt: iso(0) }, reviewRequested: { ...empty, issueCount: nodes.length, nodes }, authored: empty } })
+  }
   if (/files\(first/.test(query)) {
     out({ data: { repository: { pullRequest: { files: connection(SIZES.files, arg(args, 'after'), Number(arg(args, 'limit') || 100), i => ({
       path: filePath(i), additions: addsOf(i), deletions: delsOf(i), changeType: 'MODIFIED',
@@ -136,10 +147,6 @@ function graphql(args, out) {
     const issue = { timelineItems: { totalCount: 0, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } }
     if (/\bbody\b/.test(query.split('timelineItems')[0])) Object.assign(issue, issueHeaderNode(n))
     out({ data: { viewer: { login: 'octocat' }, repository: { issue } } })
-  }
-  if (/reviewRequested: search/.test(query)) {
-    const empty = { issueCount: 0, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] }
-    out({ data: { viewer: { login: 'octocat' }, rateLimit: { cost: 1, remaining: 4999, resetAt: iso(0) }, reviewRequested: empty, authored: empty } })
   }
   // Two panes of the Focus tab asked in one query (#622): one aliased search per pane.
   if (/\bp0: search\(/.test(query)) {

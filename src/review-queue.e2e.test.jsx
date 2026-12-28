@@ -13,6 +13,7 @@ import { Text } from 'ink'
 import { sendInput } from './test/input-bus.js'
 import { App } from './app.jsx'
 import { APP_CONFIG } from './app-keys.js'
+import { listPRDiffFiles } from './features/prs/diff/keys.js'
 import { useGh } from './hooks/useGh.js'
 import * as executor from './executor.js'
 import { disarmPrefix } from './config/keymap.js'
@@ -184,6 +185,93 @@ describe('review queue in the app (#177)', () => {
     expect(executor.fetchReviewQueueEvidence).toHaveBeenCalledTimes(1)
   })
 
+  it('g q estimates visible rows, finishing large PRs only on focus and reusing the result', async () => {
+    const items = sampleItems().slice(0, 2)
+    const source = { path: 'src/a.js', additions: 60, deletions: 20 }
+    const lock = { path: 'yarn.lock', additions: 1000, deletions: 0 }
+    items[0].filePage = { nodes: [source, lock], pageInfo: { hasNextPage: false } }
+    items[1].filePage = { nodes: [source], pageInfo: { hasNextPage: true, endCursor: 'C1' } }
+    executor.fetchReviewQueueEvidence.mockResolvedValueOnce(queueResult(items))
+    executor.listPRFilesPage.mockResolvedValue({ headRefOid: items[1].context.head.value, files: [{ ...source, path: 'b' }], hasNextPage: false })
+    const view = await openQueue()
+    expect(view.lastFrame()).toContain('estimate 80 lines · 1 file · ~4 min · 1 lockfile')
+    expect(view.lastFrame()).toContain('focus to load more files')
+    expect(executor.listPRFilesPage).not.toHaveBeenCalled()
+    await press([key('j')])
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('estimate 160 lines · 2 files · ~9 min'))
+    expect(executor.listPRFilesPage).toHaveBeenCalledWith('acme/ledger', 88, expect.objectContaining({ after: 'C1' }))
+    await press([key('k'), key('j')])
+    expect(executor.listPRFilesPage).toHaveBeenCalledTimes(1)
+  })
+
+  it('budgets one read per remaining 100-file page and none again in detail for 3,000 files', async () => {
+    const item = sampleItems()[0]
+    const headRefOid = item.context.head.value
+    const files = start => Array.from({ length: 100 }, (_, i) => ({
+      path: (i === 0 ? 'dist/' : 'src/') + (start + i) + '.js', additions: 1, deletions: 1,
+    }))
+    const first = { files: files(0), headRefOid, hasNextPage: true, endCursor: '100' }
+    item.facts.diff.value.changed_files = 3000
+    item.filePage = { nodes: first.files, pageInfo: { hasNextPage: true, endCursor: '100' } }
+    executor.fetchReviewQueueEvidence.mockResolvedValueOnce(queueResult([item]))
+    const cursors = []
+    executor.listPRFilesPage.mockImplementation(async (_repo, _number, options) => {
+      if (!options?.after) return first
+      const start = Number(options.after)
+      cursors.push(start)
+      return { files: files(start), headRefOid, hasNextPage: start < 2900, endCursor: String(start + 100) }
+    })
+    const view = await openQueue()
+    const expected = 'estimate 5940 lines · 2970 files · ~1040 min · 30 generated'
+    await waitForExpectation(() => expect(view.lastFrame()).toContain(expected))
+    expect(cursors).toEqual(Array.from({ length: 29 }, (_, i) => (i + 1) * 100))
+    await press([ENTER])
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('2 Commits'))
+    const normal = useGh.getMockImplementation()
+    const pr = { ...detailPR(412), headRefOid, files: first.files, changedFiles: 3000 }
+    useGh.mockImplementation((fn, deps) => {
+      if (fn === executor.getPR) return ghResult(pr)
+      if (fn === listPRDiffFiles) return ghResult(first)
+      return normal(fn, deps)
+    })
+    await press([ENTER])
+    await waitForExpectation(() => expect(view.lastFrame()).toContain(expected))
+    expect(cursors).toHaveLength(29)
+  })
+
+  it('reuses cursor pages after leaving a large PR during a read', async () => {
+    const items = sampleItems().slice(0, 2)
+    const headRefOid = items[0].context.head.value
+    const file = path => ({ path, additions: 5, deletions: 0 })
+    items[0].filePage = { nodes: [file('a')], pageInfo: { hasNextPage: true, endCursor: 'interrupted' } }
+    items[1].filePage = { nodes: [file('b'), file('c')], pageInfo: { hasNextPage: false } }
+    executor.fetchReviewQueueEvidence.mockResolvedValueOnce(queueResult(items))
+    let finish
+    executor.listPRFilesPage.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const view = await openQueue()
+    await waitForExpectation(() => expect(executor.listPRFilesPage).toHaveBeenCalledTimes(1))
+    await press([key('j')])
+    finish({ headRefOid, files: [file('d')], hasNextPage: false })
+    await flush(20)
+    await press([key('k')])
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('estimate 10 lines · 2 files · ~1 min'))
+    await waitForExpectation(() => expect(view.lastFrame()).not.toContain('loading more files'))
+    expect(executor.listPRFilesPage).toHaveBeenCalledTimes(1)
+    expect(view.lastFrame().match(/estimate 10 lines/g)).toHaveLength(2)
+  })
+
+  it('refuses to combine pages across a push', async () => {
+    const items = sampleItems().slice(0, 1)
+    const file = { path: 'a', additions: 2, deletions: 0 }
+    items[0].filePage = { nodes: [file], pageInfo: { hasNextPage: true, endCursor: 'moved' } }
+    executor.fetchReviewQueueEvidence.mockResolvedValueOnce(queueResult(items))
+    executor.listPRFilesPage.mockResolvedValueOnce({ headRefOid: 'd'.repeat(40), files: [{ ...file, path: 'b' }], hasNextPage: false })
+    const view = await openQueue()
+    await waitForExpectation(() => expect(executor.listPRFilesPage).toHaveBeenCalledTimes(1))
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('estimate incomplete'))
+    expect(view.lastFrame()).not.toContain('~1 min')
+  })
+
   it('digits jump from the queue to that pane, as from the other lists (#767)', async () => {
     const view = await openQueue()
     await press([key('2')])
@@ -301,6 +389,30 @@ describe('review queue in the app (#177)', () => {
     await press([ESC])
     await waitForExpectation(() => expect(view.lastFrame()).toContain('Review queue'))
     expect(rowLine(view, 'Shard the worker queue')).toContain('▶')
+  })
+
+  it('r in detail retries a failed cursor even when the PR head and metadata are unchanged', async () => {
+    const view = await openQueue()
+    await press([ENTER])
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('2 Commits'))
+    const pr = { ...detailPR(412), files: [{ path: 'a', additions: 1, deletions: 0 }], changedFiles: 2 }
+    const page = { files: pr.files, headRefOid: pr.headRefOid, hasNextPage: true, endCursor: 'retry' }
+    const normal = useGh.getMockImplementation()
+    useGh.mockImplementation((fn, deps) => {
+      if (fn === executor.getPR) return ghResult(pr)
+      if (fn === listPRDiffFiles) return ghResult(page)
+      return normal(fn, deps)
+    })
+    let attempts = 0
+    executor.listPRFilesPage.mockImplementation(async (_repo, _number, options) => {
+      if (options?.after !== 'retry') return page
+      if (++attempts === 1) throw new Error('offline')
+      return { headRefOid: pr.headRefOid, hasNextPage: false, files: [{ path: 'b', additions: 2, deletions: 1 }] }
+    })
+    await press([ENTER])
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('estimate incomplete'))
+    await press([key('r')])
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('estimate 4 lines · 2 files · ~1 min'))
   })
 
   it('q returns to the pane the queue was opened from', async () => {

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The review queue and PR header now estimate review time locally, excluding generated files and lockfiles and showing their counts separately (#770).
+
 ## v27.0.3
 
 # lazyhub v27.0.3

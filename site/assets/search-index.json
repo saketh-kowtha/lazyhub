@@ -352,7 +352,7 @@
    {
     "heading": "Review queue",
     "anchor": "h-queue",
-    "text": "Open it with g q. Each row says why the PR is there. Review queue keys Enter Open the selected pull request o Open the selected pull request in the browser S Review story of the selected pull request: a guided walkthrough of the diff ] Next"
+    "text": "Open it with g q. Each row shows why the PR is there and a local review time estimate. Pause on a large PR to finish loading its files. Review queue keys Enter Open the selected pull request o Open the selected pull request in the browser S"
    },
    {
     "heading": "Focus and custom tabs",
