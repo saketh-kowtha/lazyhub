@@ -17,7 +17,7 @@
 --
 -- Data sources (in priority order):
 --   1. IPC `pr-for-branch` request (when lazyhub is running)
---   2. Fallback: `gh pr list --head <branch> --json ...` via vim.fn.jobstart
+--   2. Fallback: `gh pr list --head <branch> --json ...` via lazyhub.pr_lookup (own-repo or push-target PRs only)
 --
 -- Polling:
 --   - Every 30 seconds unconditionally
@@ -105,39 +105,20 @@ local function fetch_via_gh(branch)
   if not branch then
     return
   end
-  vim.fn.jobstart({
-    'gh',
-    'pr',
-    'list',
-    '--head',
-    branch,
-    '--json',
-    'number,state,statusCheckRollup',
-    '--limit',
-    '1',
-  }, {
-    stdout_buffered = true,
-    on_stdout = function(_, data)
-      local json = table.concat(data, '')
-      if json == '' then
-        return
-      end
-      local ok, parsed = pcall(vim.json.decode, json)
-      if not ok or type(parsed) ~= 'table' then
-        return
-      end
-      if #parsed == 0 then
-        update_cache({ prNumber = nil })
-        return
-      end
-      local pr = parsed[1]
-      update_cache({
-        prNumber = pr.number,
-        prState = pr.state,
-        ciStatus = ci_from_rollup(pr.statusCheckRollup),
-      })
-    end,
-  })
+  require('lazyhub.pr_lookup').for_branch('gh', branch, 'number,state,statusCheckRollup', nil, function(pr, answered)
+    if not answered then
+      return
+    end
+    if not pr then
+      update_cache({ prNumber = nil })
+      return
+    end
+    update_cache({
+      prNumber = pr.number,
+      prState = pr.state,
+      ciStatus = ci_from_rollup(pr.statusCheckRollup),
+    })
+  end)
 end
 
 -- ─── Primary fetch via IPC ────────────────────────────────────────────────────

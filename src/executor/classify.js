@@ -262,6 +262,15 @@ export function classifyGhFailure(err, ctx = {}) {
     })
   }
 
+  // GraphQL names the missing object, so a missing PR or issue is not a missing repository (#758).
+  const missingNumber = text.match(/Could not resolve to an? (PullRequest|Issue) with the number of (\d{1,12})/)
+  if (missingNumber) {
+    const what = missingNumber[1] === 'Issue' ? 'Issue' : 'Pull request'
+    return failure('not_found', 'blocked', `${what} #${missingNumber[2]} was not found${repo ? ` in ${repo}` : ''}.`, {
+      notes: ['Check the number. Your login and the repository are fine.'],
+    })
+  }
+
   const notFoundRepo = text.match(/Could not resolve to a Repository with the name '([^']+)'/)?.[1]
   if (notFoundRepo || /HTTP\s*404|\bnot found\b/i.test(text)) {
     const name = safeRepo(notFoundRepo) || repo

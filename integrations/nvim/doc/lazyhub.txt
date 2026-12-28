@@ -215,8 +215,10 @@ Or take every suggested key: >
 :LazyHubPR
     Open lazyhub on the pull request for the current git branch of the
     current file's repository. If lazyhub is running, the plugin asks it for
-    the number. Otherwise it runs `gh pr list --head <branch>`. If no pull
-    request is found, lazyhub opens without one.
+    the number. Otherwise it runs `gh pr list --head <branch>` and uses the
+    first pull request whose head is this repository or the fork the branch
+    pushes to (a same-named branch in someone else's fork does not count).
+    If no pull request is found, lazyhub opens without one.
 
                                                               *:LazyHubBlame*
 :LazyHubBlame

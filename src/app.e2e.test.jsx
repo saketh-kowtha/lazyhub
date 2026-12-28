@@ -142,6 +142,23 @@ describe('App shell user flows', () => {
     expect(view.lastFrame()).toContain('Keyboard Reference')
   })
 
+  it.each([1, 2, 3, 4, 5])('q closes the help overlay opened from pane %i, Esc still does, and neither quits (#760)', async (n) => {
+    exitSpy.mockClear()
+    const view = renderWithProviders(<App repo="owner/repo" />)
+    await flush(20)
+    await sendInput(String(n))
+    await flush(20)
+    const status = view.lastFrame().split('\n').find(l => l.startsWith('STATUS'))
+    for (const close of [['q', {}], ['', { escape: true }]]) {
+      await sendInput('?')
+      await waitForExpectation(() => expect(view.lastFrame()).toContain('Keyboard Reference'))
+      await sendInput(close[0], close[1])
+      await waitForExpectation(() => expect(view.lastFrame()).not.toContain('Keyboard Reference'))
+      expect(view.lastFrame().split('\n').find(l => l.startsWith('STATUS'))).toBe(status)
+    }
+    expect(exitSpy).not.toHaveBeenCalled()
+  })
+
   it('help overlay rows have unique React keys even when two actions share a key (B-88)', async () => {
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {

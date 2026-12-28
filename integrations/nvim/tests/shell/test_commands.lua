@@ -76,6 +76,8 @@ local T = MiniTest.new_set({
 case "$*" in
   "rev-parse --show-toplevel") echo %s ;;
   "rev-parse --abbrev-ref HEAD") echo feature ;;
+  "rev-parse --abbrev-ref feature@{push}") echo fork/feature ;;
+  "remote -v") printf 'origin\thttps://github.com/cli/cli.git (push)\nfork\tgit@github.com:alice/cli.git (push)\n' ;;
   blame*) echo "abcdef1234567890abcdef1234567890abcdef12 2 2 1" ;;
   log*) echo "1234567890abcdef1234567890abcdef12345678" ;;
 esac]]):format(log, repo)
@@ -142,6 +144,45 @@ T[':LazyHub with a missing path or a bad line warns and runs nothing'] = functio
   eq(noted('line must be a positive number'), true)
   vim.wait(200)
   eq(logged(), {})
+end
+
+T[':LazyHubPR skips a fork PR that shares the branch name and opens the own-repository one (#757)'] = function()
+  stub(
+    'gh',
+    ([[echo "gh $* @ $PWD" >> %s
+echo '[{"number":15453,"isCrossRepository":true},{"number":42,"isCrossRepository":false}]']]):format(log)
+  )
+  vim.cmd.edit(vim.fn.fnameescape(repo .. '/src/app.js'))
+  vim.cmd('LazyHubPR')
+  local gh = wait_log('^gh pr list')
+  eq(gh:find('--head feature', 1, true) ~= nil and gh:find('isCrossRepository', 1, true) ~= nil, true)
+  eq(wait_log('^lazyhub '), 'lazyhub GHUI_PR=42 @ ' .. repo)
+end
+
+T[':LazyHubPR opens the contributor s own fork PR when the branch pushes to that fork (#757)'] = function()
+  stub(
+    'gh',
+    ([[echo "gh $* @ $PWD" >> %s
+echo '[{"number":15453,"isCrossRepository":true,"headRepositoryOwner":{"login":"lingyicute"}},{"number":77,"isCrossRepository":true,"headRepositoryOwner":{"login":"alice"}}]']]):format(
+      log
+    )
+  )
+  vim.cmd.edit(vim.fn.fnameescape(repo .. '/src/app.js'))
+  vim.cmd('LazyHubPR')
+  eq(wait_log('^lazyhub '), 'lazyhub GHUI_PR=77 @ ' .. repo)
+end
+
+T[':LazyHubPR with only a fork PR for that branch name opens without a PR (#757)'] = function()
+  stub(
+    'gh',
+    ([[echo "gh $* @ $PWD" >> %s
+echo '[{"number":15453,"isCrossRepository":true}]']]):format(log)
+  )
+  vim.cmd.edit(vim.fn.fnameescape(repo .. '/src/app.js'))
+  vim.cmd('LazyHubPR')
+  wait_log('^gh pr list')
+  eq(wait_log('^lazyhub '), 'lazyhub GHUI_PR= @ ' .. repo)
+  eq(noted('No open PR for branch'), true)
 end
 
 T[':LazyHubBlame from a terminal or scratch window blames the file in the previous window'] = function()

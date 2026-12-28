@@ -1301,6 +1301,35 @@ describe('getPRStateForBranch (#438)', () => {
     expect(bad).toEqual([]) // reviewThreads is rejected by gh: "Unknown JSON field"
   })
 
+  it('skips a fork PR that shares the branch name and returns the own-repository PR (#757)', async () => {
+    mockSuccess([
+      { number: 15453, state: 'OPEN', statusCheckRollup: [], isCrossRepository: true },
+      { number: 42, state: 'OPEN', statusCheckRollup: [{ conclusion: 'SUCCESS' }], isCrossRepository: false },
+    ])
+    await expect(getPRStateForBranch('trunk', 'cli/cli')).resolves.toEqual({ prNumber: 42, prState: 'OPEN', ciStatus: 'pass' })
+    const [, args] = execa.mock.calls[0]
+    expect(args[args.indexOf('--json') + 1]).toContain('isCrossRepository')
+  })
+
+  it("accepts a contributor's own fork PR when the branch pushes to that fork (#757)", async () => {
+    execa.mockImplementation(async (cmd, args) => {
+      if (cmd === 'git') {
+        const out = args[0] === 'remote' ? 'fork\tgit@github.com:alice/cli.git (push)\norigin\thttps://github.com/cli/cli.git (push)\n' : 'fork/feat\n'
+        return { exitCode: 0, stdout: out, stderr: '' }
+      }
+      return { exitCode: 0, stderr: '', stdout: JSON.stringify([
+        { number: 15453, state: 'OPEN', statusCheckRollup: [], isCrossRepository: true, headRepositoryOwner: { login: 'lingyicute' } },
+        { number: 77, state: 'OPEN', statusCheckRollup: [], isCrossRepository: true, headRepositoryOwner: { login: 'alice' } },
+      ]) }
+    })
+    await expect(getPRStateForBranch('feat', 'cli/cli')).resolves.toMatchObject({ prNumber: 77 })
+  })
+
+  it('reports no PR when the only match is a fork PR (#757)', async () => {
+    mockSuccess([{ number: 15453, state: 'OPEN', statusCheckRollup: [], isCrossRepository: true }])
+    await expect(getPRStateForBranch('trunk', 'cli/cli')).resolves.toEqual({ prNumber: null })
+  })
+
   it('resolves { prNumber: null } when runGh rejects', async () => {
     mockFailure('no remote')
     await expect(getPRStateForBranch('feat/x', 'a/b')).resolves.toEqual({ prNumber: null })

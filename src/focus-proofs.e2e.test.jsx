@@ -254,6 +254,20 @@ describe('(b) 1-9 pane jump never fires while text entry / dialogs own the keybo
     expect(frame(view)).toContain('Description')
   })
 
+  it.each([['h', 'focus'], ['p', 'Pull Requests'], ['i', 'Issues'], ['b', 'Branches'], ['a', 'Actions'], ['n', 'Notifications']])('#760: q closes ? help in the g %s pane (%s), Esc too, and the pane stays', async (g, name) => {
+    const view = await boot()
+    await press('g', g)
+    await flush(80)
+    expect(statusPane(view)).toMatch(new RegExp(name, 'i'))
+    for (const close of [['q'], K.esc]) {
+      await press('?')
+      await waitForExpectation(() => expect(frame(view)).toContain('Keyboard Reference'))
+      await press(close)
+      await waitForExpectation(() => expect(frame(view)).not.toContain('Keyboard Reference'))
+      expect(statusPane(view)).toMatch(new RegExp(name, 'i'))
+    }
+  })
+
   it('1 in the PR list still jumps to Focus', async () => {
     const view = await openPrList()
     await press('1')

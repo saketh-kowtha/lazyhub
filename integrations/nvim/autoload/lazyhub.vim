@@ -77,7 +77,7 @@ function! s:on_close(st, ch) abort
   if a:st.left == 0 | call a:st.cb(a:st.code, a:st.out) | endif
 endfunction
 
-" The PR for the current branch (the lookup the Lua :LazyHubPR falls back to). cb(pr), 0 if none.
+" The PR for the current branch (the lookup the Lua :LazyHubPR falls back to; own-repository PRs only). cb(pr), 0 if none.
 function! s:current_pr(cb) abort
   call s:run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], '', function('s:on_branch', [a:cb]))
 endfunction
@@ -85,14 +85,60 @@ endfunction
 function! s:on_branch(cb, code, out) abort
   let l:branch = trim(join(a:out, "\n"))
   if a:code != 0 || l:branch ==# '' || l:branch ==# 'HEAD' || l:branch[:0] ==# '-' | call a:cb(0) | return | endif
-  call s:run(['gh', 'pr', 'list', '--head', l:branch, '--json', 'number', '--limit', '1'], '',
-        \ function('s:on_pr_list', [a:cb]))
+  call s:run(['gh', 'pr', 'list', '--head', l:branch, '--json', 'number,isCrossRepository,headRepositoryOwner', '--limit', '30'], '',
+        \ function('s:on_pr_list', [a:cb, l:branch]))
 endfunction
 
-function! s:on_pr_list(cb, code, out) abort
+" The first PR whose head is this repository, or (owner given) whose head repository belongs to
+" that owner; 0 if none. A same-named branch in a stranger's fork is not ours (#757).
+function! s:pick_pr(list, owner) abort
+  if type(a:list) != v:t_list | return 0 | endif
+  for l:item in a:list
+    if type(l:item) != v:t_dict | continue | endif
+    let l:head = get(l:item, 'headRepositoryOwner', 0)
+    let l:login = type(l:head) == v:t_dict ? get(l:head, 'login', '') : ''
+    if get(l:item, 'isCrossRepository', 1) is v:false
+          \ || (a:owner !=# '' && type(l:login) == v:t_string && tolower(l:login) ==# tolower(a:owner))
+      let l:pr = get(l:item, 'number', 0)
+      return s:pos_int(l:pr) ? l:pr : 0
+    endif
+  endfor
+  return 0
+endfunction
+
+function! s:on_pr_list(cb, branch, code, out) abort
   let l:list = s:decode(a:out)
-  let l:pr = type(l:list) == v:t_list && !empty(l:list) ? get(l:list[0], 'number', 0) : 0
-  call a:cb(s:pos_int(l:pr) ? l:pr : 0)
+  let l:pr = s:pick_pr(l:list, '')
+  if l:pr > 0 || a:code != 0 || type(l:list) != v:t_list || empty(l:list)
+    call a:cb(l:pr) | return
+  endif
+  " Only fork PRs: the contributor's own fork PR still counts, so find where the branch pushes.
+  call s:run(['git', 'rev-parse', '--abbrev-ref', a:branch . '@{push}'], '',
+        \ function('s:on_push_ref', [a:cb, l:list]))
+endfunction
+
+function! s:on_push_ref(cb, list, code, out) abort
+  if a:code != 0 | call a:cb(0) | return | endif
+  let l:ref = trim(join(a:out, "\n"))
+  call s:run(['git', 'remote', '-v'], '', function('s:on_remotes', [a:cb, a:list, l:ref]))
+endfunction
+
+" Owner of the remote `ref` ("fork/feat") starts with, from `git remote -v` output; the longest name wins.
+function! s:push_owner(ref, remotes) abort
+  let l:best = '' | let l:url = ''
+  for l:line in a:remotes
+    let l:m = matchlist(l:line, '^\(\S\+\)\s\+\(\S\+\)')
+    if !empty(l:m) && a:ref[: len(l:m[1])] ==# l:m[1] . '/' && len(l:m[1]) > len(l:best)
+      let l:best = l:m[1] | let l:url = l:m[2]
+    endif
+  endfor
+  let l:o = matchlist(l:url, '^\a[a-zA-Z0-9+.-]*://[^/]\+/\([^/[:space:]]\+\)/[^/[:space:]]\+/\?$')
+  if empty(l:o) | let l:o = matchlist(l:url, '^[^/@[:space:]]\+@[^:/[:space:]]\+:\([^/[:space:]]\+\)/[^/[:space:]]\+/\?$') | endif
+  return empty(l:o) ? '' : l:o[1]
+endfunction
+
+function! s:on_remotes(cb, list, ref, code, out) abort
+  call a:cb(a:code != 0 ? 0 : s:pick_pr(a:list, s:push_owner(a:ref, a:out)))
 endfunction
 
 " Open lazyhub in a popup (g:lazyhub_float, when popups exist) or a split. pr > 0 sets

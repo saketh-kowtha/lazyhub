@@ -207,19 +207,14 @@ function M.open_pr()
           return open_at(root, pr)
         end
         -- No app running (or no PR through IPC): ask gh directly.
-        cli.exec(
-          { 'gh', 'pr', 'list', '--head', branch, '--json', 'number', '--limit', '1' },
-          { cwd = root },
-          function(res)
-            local ok, parsed = pcall(vim.json.decode, res and res.code == 0 and res.stdout or '')
-            local n = ok and type(parsed) == 'table' and parsed[1] and parsed[1].number
-            if pos_int(n) then
-              return open_at(root, n)
-            end
-            say('No open PR for branch `' .. sanitize.oneline(branch, 100) .. '`')
-            open_at(root)
+        require('lazyhub.pr_lookup').for_branch('gh', branch, 'number', root, function(row)
+          local n = row and row.number
+          if pos_int(n) then
+            return open_at(root, n)
           end
-        )
+          say('No open PR for branch `' .. sanitize.oneline(branch, 100) .. '`')
+          open_at(root)
+        end)
       end)
     end)
   end)

@@ -45,3 +45,22 @@ describe('tab pane filters (#749)', () => {
     expect(filter).toEqual({ limit: 7, search: 's', isDraft: true, hasChangesRequested: false, mergedAfter: '2026-01-01', mergedBefore: '2026-02-01' })
   })
 })
+
+describe('[[tabs]] shape warnings (#759)', () => {
+  it('warns for a non-table pane and an unknown tab key, keeping the drop and the other panes', () => {
+    const { config, warnings } = validateConfig({ tabs: [{ id: 't', extra_qa: true, panes: [42, { kind: 'prs' }, 'x', { kind: 'issues', filter: { is_draft: true } }] }] })
+    expect(config.tabs[0].panes).toEqual([{ kind: 'prs' }, { kind: 'issues', filter: {} }])
+    expect(config.tabs[0]).not.toHaveProperty('extra_qa')
+    expect(warnings).toContain('[[tabs]] entry #0 pane #0 must be a table — ignored')
+    expect(warnings).toContain('[[tabs]] entry #0 pane #2 must be a table — ignored')
+    expect(warnings).toContain('[[tabs]] entry #0 unknown key "extra_qa" — ignored')
+    // pane numbers are file positions, not positions after a drop
+    expect(warnings).toContain('[[tabs]] entry #0 pane #3 filter.is_draft only applies to PR panes — ignored')
+  })
+
+  it('a well-formed tab produces no warning', () => {
+    const { warnings } = validateConfig({ tabs: [{ id: 't', label: 'T', key: '1', order: 2, panes: [{ kind: 'prs' }] }] })
+    expect(warnings).toEqual([])
+  })
+})
+

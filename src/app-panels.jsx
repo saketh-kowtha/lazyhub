@@ -3,7 +3,7 @@ import { Box, Text, useStdout } from 'ink'
 import { useInput } from './hooks/useSafeInput.js'
 import { useTheme } from './theme.js'
 import { useKeyScope } from './keyscope.js'
-import { effectiveHintKey, hintLine, matchesAction } from './config/actions.js'
+import { effectiveHintKey, firstActionKey, hintLine, matchesAction } from './config/actions.js'
 import { APP_CONFIG as _config, GLOBAL_KEYS, LIST_GLOBAL_KEYS, LIST_VIEW_KEYS, PANE_ICONS, PANE_LABELS } from './app-keys.js'
 import { contextHelpRows } from './ui/actions.js'
 
@@ -18,11 +18,15 @@ export function HelpOverlay({ pane, view, actionCtx, onClose, availableWidth, av
   useInput((input, key) => {
     if (matchesAction('dialog.cancel', input, key, _config.toml) ||
         matchesAction('dialog.confirm', input, key, _config.toml) ||
-        matchesAction('app.help', input, key, _config.toml)) onClose()
+        matchesAction('app.help', input, key, _config.toml) ||
+        // `q` backs out of every other overlay, so it closes this one too (#760).
+        matchesAction('app.back', input, key, _config.toml)) onClose()
   })
 
-  // The keys the handler above closes on, from the registry: `[Esc/Enter/?] close`.
-  const closeAll = `[${['dialog.cancel', 'dialog.confirm', 'app.help'].map(id => effectiveHintKey(id, _config.toml)).filter(Boolean).join('/')}] close`
+  // The keys the handler above closes on, from the registry: `[Esc/Enter/?/q] close`.
+  const closeKeys = ['dialog.cancel', 'dialog.confirm', 'app.help'].map(id => effectiveHintKey(id, _config.toml)).filter(Boolean)
+  const backKey = firstActionKey('app.back', 'q', _config.toml)
+  const closeAll = `[${[...new Set([...closeKeys, backKey])].join('/')}] close`
   const isListView = view === 'list'
   const contextKeys = [...(isListView ? LIST_VIEW_KEYS : []), ...contextHelpRows(pane, view, actionCtx, _config.toml)]
   const contextLabel = isListView

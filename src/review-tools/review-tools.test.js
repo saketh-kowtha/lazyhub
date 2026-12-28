@@ -241,6 +241,15 @@ describe('review tools: errors', () => {
     expect(validateSchema(errorEnvelope('pr_evidence', err), ERROR_SCHEMA)).toEqual([])
   })
 
+  it.each(['pr_evidence', 'why_ci_red', 'claims_check', 'collisions', 'review_story'])('%s on a missing PR says the PR is missing, not the repository, with no auth fix (#758)', async name => {
+    const err = await run(name, { number: MISSING }).catch(e => e)
+    expect(err.code).toBe(ERROR_CODES.GITHUB_ERROR)
+    expect(err.extra.kind).toBe('not_found')
+    expect(err.message).toMatch(new RegExp(`^Pull request #${MISSING} was not found`))
+    expect(err.message).not.toMatch(/account cannot see it/)
+    expect(err.extra.fix).toBeUndefined()
+  })
+
   it('ignores undeclared client fields (no scope or identity metadata is read)', async () => {
     const out = await run('pr_evidence', { number: 7, scope: 'write', _meta: { trusted: true } })
     expect(out.data.record.identity.number).toBe(7)
