@@ -631,6 +631,9 @@ export const llmsFiles = () => ({ 'llms.txt': renderLlmsTxt(), 'llms-full.txt': 
 const DROP_TAGS = new Set(['nav', 'aside', 'button', 'script', 'style', 'video', 'noscript', 'caption', 'svg', 'label'])
 const BLOCK_TAGS = new Set(['p', 'div', 'section', 'figure', 'figcaption', 'details', 'main', 'article', 'header', 'footer', 'blockquote', 'dl', 'dt', 'dd'])
 
+/** Backslash-escape `char` in Markdown text; backslashes are escaped first so one in the text cannot un-escape it. */
+export const escapeMd = (s, char) => s.replace(/\\/g, '\\\\').split(char).join(`\\${char}`)
+
 const decode = s => s
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/&middot;/g, '·')
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&amp;/g, '&')
@@ -678,7 +681,7 @@ export function htmlToMarkdown(mainHtml, from) {
     const tag = token.match(/^<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>$/)
     if (!tag) {
       if (skip || token.startsWith('<!')) continue
-      emit(pre || inline ? decode(token) : decode(token).replace(/</g, '\\<'))
+      emit(pre || inline ? decode(token) : escapeMd(decode(token), '<'))
       continue
     }
     const closing = tag[1] === '/'
@@ -758,7 +761,7 @@ export function htmlToMarkdown(mainHtml, from) {
       else { table.rows.push(table.row); table.row = null }
     } else if (table && (name === 'td' || name === 'th')) {
       if (!closing) table.cell = ''
-      else { table.row.push(table.cell.replace(/\s+/g, ' ').trim().replace(/\|/g, '\\|')); table.cell = null }
+      else { table.row.push(escapeMd(table.cell.replace(/\s+/g, ' ').trim(), '|')); table.cell = null }
     }
   }
   flush()

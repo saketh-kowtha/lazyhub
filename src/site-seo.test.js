@@ -255,6 +255,13 @@ describe('Markdown copies of the docs pages', () => {
   })
 })
 
+describe('Markdown escaping', () => {
+  it('escapes a backslash before escaping < or |, so text cannot un-escape the next character', () => {
+    expect(htmlToMarkdown('<p>a\\&lt;b</p>', 'docs/p.html')).toContain('a\\\\\\<b')
+    expect(htmlToMarkdown('<table><tr><td>a\\|b</td></tr></table>', 'docs/p.html')).toContain('a\\\\\\|b')
+  })
+})
+
 describe('copy answers the questions people and agents ask', () => {
   it('the landing page has headings-as-questions for terminal and Neovim review and for red CI, with no numbers', () => {
     const html = read('index.html')
