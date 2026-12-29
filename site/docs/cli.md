@@ -44,6 +44,7 @@ An unknown option, or more than one reference, prints an error and the help, and
 | `ai` | Show AI providers and manage the opt-in CLI login. [Details](#ai). |
 | `skill install` | Write a SKILL.md that tells coding agents when to use lazyhub. [Details](#skill). |
 | `help agents` | Print a short guide for coding agents: which command to use instead of `gh`. [Details](#help-agents). |
+| `update` | Show the upgrade command for how lazyhub was installed, and run it after you confirm. [Details](#update). |
 | `feedback` | Prepare a pre-filled issue with redacted diagnostics. [Details](#feedback). |
 | `status` | Print review, CI and notification counts. [Details](#status). |
 | `watch-only` | Print a read-only coverage report. [Details](#watch-only). |
@@ -360,6 +361,21 @@ Set up:
   MCP server   {"command": "lazyhub", "args": ["--mcp"]}   (same tools, read-only)
   Skill file   lazyhub skill install --claude | --codex | --agy
 ```
+
+## update
+
+```
+lazyhub update [--yes]
+```
+
+| Flag | What it does |
+| --- | --- |
+| `-y`, `--yes` | Runs the command without asking. Required when there is no terminal. |
+| `-h`, `--help` | Prints the help. |
+
+lazyhub reads GitHub's latest release through your own gh login, then prints the command for how it was installed: `brew upgrade lazyhub` for Homebrew, `npm install -g lazyhub@latest` for a global npm install. After you confirm, it runs that command with no shell and passes its exit code on. If it cannot tell how it was installed, it prints both and runs neither. lazyhub never updates itself silently.
+
+Once a day, in a terminal, lazyhub also checks for a new release and shows one quiet line. That read is the only network call lazyhub makes for itself. It sends nothing about you. Turn it off with `[updates] check = false` or `LAZYHUB_NO_UPDATE_CHECK=1`. It is always off in CI, without a terminal, and in `--json`, `--mcp` and `serve`.
 
 ## feedback
 

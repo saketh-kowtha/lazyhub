@@ -7,6 +7,9 @@ import { checkGh } from './gh.js'
 import { checkCoverage, formatCoverageReport } from './coverage.js'
 import { resolveCurrentRepo } from '../../executor/activity.js'
 import { sanitize } from '../../utils-core.js'
+import { cachedUpdate, updateCheckOff } from '../../update/state.js'
+import { currentVersion } from '../../update/install.js'
+import { loadConfig } from '../../config/loader.js'
 import { githubFailureError, jsonErrorLine } from '../../review-tools/error-class.js'
 
 const FLAGS = new Set(['--config', '--coverage', '--ai', '--json', '--repo', '--help', '-h'])
@@ -78,6 +81,10 @@ export async function runDoctor(argv = process.argv.slice(2), out = process.stdo
     const gh = await checkGh({ savedHost: report.summary.repoHost })
     report.checks.push(...gh.checks)
     report.ok = report.ok && gh.ok
+    // From the cache only (no network); a notice, never a failure (#892).
+    const offTerminal = { isTTY: true }
+    const newer = updateCheckOff({ toml: loadConfig(), stdin: offTerminal, stdout: offTerminal, argv: [] }) ? null : cachedUpdate(currentVersion())
+    if (newer && !json) report.warnings.push(`Update available: lazyhub ${newer} (you have ${currentVersion()}). Run \`lazyhub update\`.`)
     ok = ok && report.ok
     out.write(formatConfigReport(report, { json }))
     if (!json && !coverage) out.write('\nTip: run `lazyhub doctor --coverage` to check enforcement coverage and alternate paths.\n')

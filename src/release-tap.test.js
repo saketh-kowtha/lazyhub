@@ -111,7 +111,7 @@ describe('release workflows (#248)', () => {
     expect(jobBlock(release, 'smoke')).not.toContain('id-token')
     expect(jobBlock(release, 'smoke')).not.toContain('environment:')
     expect(jobBlock(release, 'github-release')).toMatch(/permissions:\n\s+contents: write/)
-    expect(jobBlock(promote, 'promote')).toMatch(/permissions:\n\s+contents: read\n\s+id-token: write/)
+    expect(jobBlock(promote, 'promote')).toMatch(/permissions:\n\s+contents: write[^\n]*\n\s+id-token: write/) // write: gh release edit marks the release Latest (#892)
   })
 
   it('publishes and promotes only through the npm-publish environment', () => {

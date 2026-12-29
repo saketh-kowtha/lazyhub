@@ -125,6 +125,10 @@ export const DEFAULT_CONFIG = {
     enabled: true,
     allow_writes: false,
   },
+  // Once-a-day read of GitHub's latest lazyhub release through your gh login (#892).
+  updates: {
+    check: true,
+  },
   ui: {
     show_hints: true,
     no_color: false,
@@ -536,6 +540,10 @@ const IPC_SPEC = {
   allow_writes: { type: 'boolean' },
   // Optional allow-list that narrows the write methods once allow_writes is true (absent = all of them).
   write_methods: { type: 'array', validate: (/** @type {any} */ v) => (v.every((/** @type {any} */ x) => typeof x === 'string' && /^[a-z]+(-[a-z]+)*$/.test(x)) ? null : 'must be a list of method names such as "review-submit"') },
+}
+
+const UPDATES_SPEC = {
+  check: { type: 'boolean' },
 }
 
 const UI_SPEC = {
@@ -1031,6 +1039,7 @@ export function validateConfig(raw) {
       case 'editor':   set('editor',   validateFlat(val, EDITOR_SPEC,   warnings, 'editor')); break
       case 'ipc':      set('ipc',      validateFlat(val, IPC_SPEC,      warnings, 'ipc')); break
       case 'ui':       set('ui',       validateFlat(val, UI_SPEC,       warnings, 'ui')); break
+      case 'updates':  set('updates',  validateFlat(val, UPDATES_SPEC,  warnings, 'updates')); break
       case 'keymaps':  set('keymaps',  validateKeymaps(val, warnings)); break
       case 'tabs':     set('tabs',     validateTabs(val, warnings)); break
       case 'actions':  set('actions',  validateActions(val, warnings)); break

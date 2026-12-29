@@ -188,6 +188,7 @@ Opened with s from a pull request.
 | `N` | Previous search match |
 | `w` | Toggle split / unified view |
 | `g` `l` | Jump to a line number |
+| `g` `v` | Mark the file viewed or not viewed on GitHub (private to you; works in the read-only review diff) |
 | `c` | Add a local review draft on the cursor line (nothing is sent to GitHub) |
 | `g` `c` | Post a comment on the cursor line now, or reply when the line has a thread |
 | `g` `d` | List the local review drafts of this PR: jump, edit, delete |

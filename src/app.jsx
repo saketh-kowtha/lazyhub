@@ -43,6 +43,7 @@ import { writeDebugState } from './debug-state.js'
 import { restoreTerminal } from './crash.js'
 import { startTimer, recordMeasure, isPerfEnabled } from './perf.js'
 import { useGhHealth } from './hooks/useGhHealth.js'
+import { useUpdateNotice } from './hooks/useUpdateNotice.js'
 
 
 import { APP_CONFIG as _config, PANES, digitsJumpPanes } from './app-keys.js'
@@ -156,6 +157,9 @@ export function App({ repo, onSwitchRepo }) {
       addToast({ message: `lazyhub.toml: unknown action id${ids.length > 1 ? 's' : ''} ignored: ${ids.join(', ')}`, variant: 'warning', durationMs: 8000 })
     }
   }, [addToast])
+
+  // A new release is announced once, after the first frame, at most one gh read a day (#892).
+  useUpdateNotice(addToast, _config.toml)
 
   // A failed config save (e.g. lazyhub.toml has a syntax error) becomes a visible notice (#435).
   useEffect(() => {

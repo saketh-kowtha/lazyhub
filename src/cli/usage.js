@@ -26,6 +26,7 @@ Commands:
   doctor [--json]                 check setup and auth (--coverage adds review-coverage evidence)
   ai status | login enable|disable <cli>
                                   AI providers; opt in to a CLI's own subscription login
+  update [--yes]                  show the upgrade command for how lazyhub was installed; run it after you confirm
   help agents                     when to use lazyhub instead of gh, the JSON contract, setup
   skill install [--claude|--codex|--agy] [--print [--agents-md]] [--force] [--project]
                                   write a SKILL.md that tells agents when to use lazyhub

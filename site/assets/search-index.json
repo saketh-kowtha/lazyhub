@@ -161,6 +161,11 @@
     "text": "lazyhub help agents Prints this guide: when to call lazyhub instead of gh or gh api , the JSON contract, and how to set up the MCP server and the skill file. It is built from the same command table as the SKILL.md, so the two cannot differ."
    },
    {
+    "heading": "update",
+    "anchor": "update",
+    "text": "lazyhub update [--yes] update flags Flag What it does -y , --yes Runs the command without asking. Required when there is no terminal. -h , --help Prints the help. lazyhub reads GitHub's latest release through your own gh login, then prints "
+   },
+   {
     "heading": "feedback",
     "anchor": "feedback",
     "text": "lazyhub feedback [--print] [--include-host] feedback flags Flag What it does --print Prints the report only. This is also what happens when the output is not a terminal. --include-host Keeps your GitHub Enterprise host name in the report. I"

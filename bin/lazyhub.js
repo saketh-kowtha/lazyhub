@@ -23,7 +23,15 @@ enableCompileCache()
 if (process.argv.includes('--version') || process.argv.includes('-v')) {
   const { readFileSync } = await import('fs')
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
-  process.stdout.write(`${pkg.version}\n`)
+  // Cache only, no network; a terminal only, so a script that parses the version never sees the suffix (#892).
+  let suffix = ''
+  if (process.stdout.isTTY) {
+    const { cachedUpdate, updateCheckOff } = await import('../src/update/state.js')
+    const { loadConfig: loadTomlConfig } = await import('../src/config/loader.js')
+    const latest = updateCheckOff({ toml: loadTomlConfig() }) ? null : cachedUpdate(pkg.version)
+    if (latest) suffix = ` (update available: ${latest})`
+  }
+  process.stdout.write(`${pkg.version}${suffix}\n`)
   await exitWhenFlushed(0)
 }
 
@@ -70,6 +78,11 @@ if (process.argv.includes('--mcp')) {
 if (process.argv[2] === 'doctor') {
   const { runDoctor } = await import('../src/cli/doctor/index.js')
   await exitWhenFlushed(await runDoctor(process.argv.slice(3)))
+}
+
+if (process.argv[2] === 'update') {
+  const { runUpdate } = await import('../src/cli/update.js')
+  await exitWhenFlushed(await runUpdate(process.argv.slice(3)))
 }
 
 if (process.argv[2] === 'ai') {

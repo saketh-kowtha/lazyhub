@@ -16,10 +16,21 @@ import {
   openSync, renameSync, unlinkSync, writeSync,
 } from 'fs'
 import { randomBytes } from 'crypto'
+import { homedir } from 'os'
 import { basename, dirname, join } from 'path'
 
 const POSIX = process.platform !== 'win32'
 const NOFOLLOW = constants.O_NOFOLLOW || 0
+
+/**
+ * lazyhub's state directory: LAZYHUB_STATE_DIR, else $XDG_STATE_HOME/lazyhub, else ~/.local/state/lazyhub.
+ * Shared by the review-draft store and the update-check cache.
+ * @returns {string}
+ */
+export function stateDir() {
+  const xdg = process.env.XDG_STATE_HOME
+  return process.env.LAZYHUB_STATE_DIR || (xdg ? join(xdg, 'lazyhub') : join(homedir(), '.local', 'state', 'lazyhub'))
+}
 
 function currentUid() {
   return typeof process.getuid === 'function' ? process.getuid() : null

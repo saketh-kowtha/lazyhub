@@ -108,6 +108,14 @@ enabled = true
 allow_writes = false   # true lets editor integrations write over the IDE socket: reply/resolve threads, submit reviews, request reviewers, re-run failed jobs, mark notifications read
 # write_methods = ["review-submit", "reviewers-request", "run-rerun-failed", "notification-mark-read", "reply-thread", "resolve-thread"]   # optional: allow only these (default: all)
 
+# ── Update notice (#892) ─────────────────────────────────────────────────
+# Once a day lazyhub reads GitHub's public latest-release info for lazyhub through your own gh login
+# and shows one quiet line when a newer version is out. It sends nothing about you and never updates
+# lazyhub by itself (`lazyhub update` asks first). Always off in CI, without a terminal, and with
+# LAZYHUB_NO_UPDATE_CHECK=1.
+[updates]
+check = true            # false turns the daily check and the notice off
+
 # ── UI ───────────────────────────────────────────────────────────────────
 [ui]
 show_hints    = true        # false hides the footer key hints (same layout as [layout].compact_footer)
