@@ -42,7 +42,6 @@ const GENERATED = {
 }
 /** The Claude Code plugin's skill is the same text `lazyhub skill install` writes (#830). */
 const PLUGIN_SKILL = fileURLToPath(new URL('integrations/claude-code/skills/lazyhub/SKILL.md', ROOT))
-const PACKAGE = JSON.parse(readFileSync(fileURLToPath(new URL('package.json', ROOT)), 'utf8'))
 const LASTMOD = join(SITE_DIR, 'assets', 'lastmod.json')
 const SOCIAL_IMAGE = { path: 'assets/img/hook.png', width: 1100, height: 620, alt: 'lazyhub demo: the review queue lists each PR with the reason it needs you, then one key shows why CI is red.' }
 /** The "Hammock" mark: two commit dots joined by a sagging branch. Same drawing as site/assets/img/logo-mark.svg. */
@@ -463,7 +462,6 @@ export function jsonLdFor({ from, title, description, url, headline }) {
       url: `${SITE_URL}/`,
       applicationCategory: 'DeveloperApplication',
       operatingSystem: 'macOS, Linux, Windows',
-      softwareVersion: PACKAGE.version,
       softwareRequirements: 'Node.js 20 or later, GitHub CLI (gh)',
       downloadUrl: 'https://www.npmjs.com/package/lazyhub',
       installUrl: `${SITE_URL}/docs/install.html`,

@@ -80,14 +80,13 @@ describe('every page: head', () => {
 })
 
 describe('JSON-LD', () => {
-  it('the landing page carries a SoftwareApplication built from package.json, with no ratings, reviews or offers', () => {
-    const pkg = JSON.parse(readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8'))
+  it('the landing page carries a SoftwareApplication with no ratings, reviews or offers', () => {
     const [app, ...rest] = ldOf(read('index.html'))
     expect(rest).toEqual([])
     expect(app['@type']).toBe('SoftwareApplication')
     expect(app.applicationCategory).toBe('DeveloperApplication')
     expect(app.operatingSystem).toBe('macOS, Linux, Windows')
-    expect(app.softwareVersion).toBe(pkg.version)
+    expect(app.softwareVersion).toBeUndefined()
     expect(app.license).toMatch(/MIT/)
     expect(app.downloadUrl).toBe('https://www.npmjs.com/package/lazyhub')
     expect(app.url).toBe('https://lazyhub.dev/')
