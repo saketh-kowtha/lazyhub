@@ -114,7 +114,7 @@ describe('responsive shell: breakpoints', () => {
   it('narrow (< 80 cols): the sidebar collapses to a one-row tab strip', async () => {
     const view = await mountAt(70, 20)
     const out = frame(view)
-    expect(out).not.toContain('⌂ lazyhub')
+    expect(out).not.toContain('o‿o lazyhub')
     expect(out.split('\n')[0]).toMatch(/Pull Requests/)
   })
 
@@ -140,7 +140,7 @@ describe('responsive shell: live resize', () => {
 
   it('re-lays-out when the terminal shrinks and grows, with no stale content', async () => {
     const view = await mountAt(120, 40)
-    expect(frame(view)).toContain('⌂ lazyhub')
+    expect(frame(view)).toContain('o‿o lazyhub')
 
     setSize(view.stdout, 60, 18)
     view.stdout.emit('resize')
@@ -148,13 +148,13 @@ describe('responsive shell: live resize', () => {
     let lines = frame(view).split('\n')
     expect(Math.max(...lines.map(l => [...l].length))).toBeLessThanOrEqual(60)
     expect(lines.length).toBeLessThanOrEqual(18)
-    expect(frame(view)).not.toContain('⌂ lazyhub')
+    expect(frame(view)).not.toContain('o‿o lazyhub')
 
     setSize(view.stdout, 120, 40)
     view.stdout.emit('resize')
     await flush(150)
     lines = frame(view).split('\n')
-    expect(frame(view)).toContain('⌂ lazyhub')
+    expect(frame(view)).toContain('o‿o lazyhub')
     expect(lines.length).toBeLessThanOrEqual(40)
   })
 
