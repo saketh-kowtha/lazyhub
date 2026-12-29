@@ -1,0 +1,31 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.saketh-kowtha/lazyhub",
+  "title": "lazyhub",
+  "description": "Read-only GitHub PR review and CI tools for agents: review queue, why-red, claims, collisions.",
+  "websiteUrl": "https://lazyhub.dev",
+  "repository": {
+    "url": "https://github.com/saketh-kowtha/lazyhub",
+    "source": "github"
+  },
+  "version": "27.0.3",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "lazyhub",
+      "version": "27.0.3",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "valueHint": "mcp_flag",
+          "value": "--mcp"
+        }
+      ]
+    }
+  ]
+}

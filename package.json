@@ -1,6 +1,7 @@
 {
   "name": "lazyhub",
   "version": "27.0.3",
+  "mcpName": "io.github.saketh-kowtha/lazyhub",
   "description": "A lazygit-style GitHub TUI for reviewing pull requests, issues and CI from your terminal",
   "type": "module",
   "bin": {
@@ -22,6 +23,7 @@
     "test:perf": "node test/perf/run.js && node test/perf/gh-calls.js",
     "vitals": "node test/perf/vitals.js",
     "demo": "node scripts/demo.mjs",
+    "version": "node scripts/sync-server-json.mjs && git add server.json",
     "prepublishOnly": "npm run build && npm run typecheck && npm test"
   },
   "files": [
