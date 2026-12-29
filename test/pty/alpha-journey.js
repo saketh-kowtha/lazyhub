@@ -407,6 +407,14 @@ async function runBoundary() {
     // The evidence it was opened from sits beside the patch: inspected head, freshness, unknowns (#127).
     await s.waitFor(/evidence\s+\S/, 'the evidence strip in the read-only diff')
     await s.waitFor(/^▶/m, 'the diff rows with the cursor')
+    await s.waitFor(/CI 101/, 'both pages of check annotations')
+    await s.keys(']e')
+    await s.waitFor(/CI ! src\/retry[.]js:1 .*retry lint/, 'jump to the annotated head line')
+    assert.match(s.text(), /^!.*retry[(][)]/m)
+    await s.keys('[e')
+    await s.waitFor(/CI ! src\/retry[.]js:199/, 'previous wraps to a file note')
+    await s.keys('gg')
+    await s.waitFor(/^▶/m, 'back at the first row')
     await s.keys('amxcAvYW')
     // j moving the diff cursor shows the app read the keys above before it, so the Esc arrives alone.
     await s.settle('j', diffCursor, 'the diff read the keys before j')

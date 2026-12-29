@@ -9,7 +9,7 @@ import { openUrl } from '../../../services/platform.js'
 import { useStdout } from 'ink'
 import { useActionResolver, useKeymapInput } from '../../../config/keymap.js'
 import { useGh } from '../../../hooks/useGh.js'
-import { getPRDiff, listPRCommentsPage, getRepoInfo } from '../../../executor.js'
+import { getDiffAnnotations, getPRDiff, listPRCommentsPage, getRepoInfo } from '../../../executor.js'
 import { addPRLineCommentDeclared, replyToCommentDeclared, editPRCommentDeclared, deletePRCommentDeclared, mergePRDeclared, reviewPRDeclared } from '../../../data/mutations/prs.js'
 import { contextFooterHints, REVIEW_READ_ONLY_BLOCKED } from '../../../ui/actions.js'
 import { usePendingWrite } from '../../../hooks/usePendingWrite.js'
@@ -17,12 +17,16 @@ import { getAICodeReview, AIError } from '../../../ai/index.js'
 import { loadConfig } from '../../../config.js'
 import { useKeyScope } from '../../../keyscope.js'
 import { sanitize } from '../../../utils.js'
-import { flattenFiles } from '../diff-parser.js'
+import { annotatedDiff, nextAnnotation } from './annotations.js'
 import { usePRDiffFiles } from './files.js'
 import { rememberMergeMethod } from '../merge-methods.js'
 import { openInEditor } from '../../../editor.js'
 import { getLang } from './highlight.js'
 import { buildTreeRows } from './tree.js'
+
+async function loadDiffAnnotations(repo, head, signal) {
+  return getDiffAnnotations(repo, head, signal)
+}
 import { openEditorSync } from './editor.js'
 
 const _cfg = loadConfig()
@@ -140,7 +144,12 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     setCompose(null)
   }, [])
 
-  const rows  = useMemo(() => flattenFiles(files), [files])
+  const ciHead = diffFiles.displayedHead || headRefOid
+  const ci = useGh(loadDiffAnnotations, [repo, ciHead], { enabled: Boolean(diffReady && ciHead), withSignal: true, ttl: 30_000 })
+  const { rows, targets, counts } = useMemo(() =>
+    annotatedDiff(files, ci.data?.items, diffFiles.listComplete), [files, ci.data?.items, diffFiles.listComplete])
+  const bracketOrigin = useRef(null)
+  const pendingJump = useRef(null)
 
   // filename → language, computed once per diff fetch
   const langCache = useMemo(() => {
@@ -172,6 +181,21 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     const name = prev.files[fi]?.filename
     const ni = name == null ? -1 : files.findIndex(f => f.filename === name)
     if (ni < 0) return
+    // An annotated pending-file note moves to its exact line when the patch arrives.
+    const selected = prev.rows[cursor]?.annotation
+    if (selected) {
+      const jump = pendingJump.current
+      const moved = jump?.item === selected && !files[ni].note
+      const target = moved
+        ? targets[jump.forward ? 'find' : 'findLast'](i => rows[i].annotation.path === selected.path)
+        : targets.find(i => rows[i].annotation === selected)
+      if (moved) pendingJump.current = null
+      if (target != null) {
+        setCursor(target)
+        setScrollOffset(o => Math.max(0, o + target - cursor))
+        return
+      }
+    }
     const newStart = fileStartIndices[ni]
     const length = (fileStartIndices[ni + 1] ?? rows.length) - newStart
     const next = newStart + Math.min(cursor - prev.starts[fi], Math.max(0, length - 1))
@@ -181,6 +205,10 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
       setScrollOffset(o => Math.max(0, o + delta))
     }
   }, [rows]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (pendingJump.current && rows[cursor]?.annotation !== pendingJump.current.item) pendingJump.current = null
+  }, [cursor, rows])
 
   // File tree rows
   const treeRows = useMemo(() => buildTreeRows(files), [files])
@@ -216,11 +244,12 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     }, [])
   }, [rows, findQuery])
 
+  const viewport = Math.max(3, visibleHeight - 6)
   const moveCursor = (delta) => {
     setCursor(prev => {
       const next = Math.max(0, Math.min(rows.length - 1, prev + delta))
       if (next < scrollOffset) setScrollOffset(next)
-      if (next >= scrollOffset + visibleHeight) setScrollOffset(next - visibleHeight + 1)
+      if (next >= scrollOffset + viewport) setScrollOffset(next - viewport + 1)
       return next
     })
   }
@@ -228,7 +257,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   const jumpTo = (idx) => {
     const n = Math.max(0, Math.min(rows.length - 1, idx))
     setCursor(n)
-    setScrollOffset(Math.max(0, n - Math.floor(visibleHeight / 2)))
+    setScrollOffset(Math.max(0, n - Math.floor(viewport / 2)))
   }
 
   const jumpToMatch = (dir) => {
@@ -454,7 +483,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
 
     if (id === 'pr.open-browser') { openFilesInBrowser(); return }
     if (id === 'diff.file-jump') { setFileJumpActive(true); return }
-    if (id === 'list.refresh') { refetch(); return }
+    if (id === 'list.refresh') { refetch(); if (ciHead) ci.refetch?.(); return }
 
     if (id === 'cursor.top') { jumpTo(0); return }
     if (id === 'cursor.bottom') { jumpTo(rows.length - 1); return }
@@ -465,6 +494,32 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     if (id === 'cursor.down') { moveCursor(1);  return }
     if (id === 'cursor.up')   { moveCursor(-1); return }
 
+    // A bare bracket still moves immediately. Its chord continues from the original
+    // position so ]e cannot skip the rest of the file the reviewer was reading.
+    if (id === 'diff.next-annotation' || id === 'diff.prev-annotation') {
+      const origin = bracketOrigin.current
+      const start = origin && fileStartIndices[origin.file] != null ? fileStartIndices[origin.file] + origin.line : cursor
+      const target = nextAnnotation(targets, start, id === 'diff.next-annotation' ? 1 : -1)
+      if (target != null) {
+        const item = rows[target].annotation
+        const forward = id === 'diff.next-annotation'
+        // Only entering a file (including wraparound) needs its first/last
+        // resolved line. A second jump inside it selects a particular note.
+        const entering = rows[start]?.annotation?.path !== item.path || (forward ? target <= start : target >= start)
+        pendingJump.current = entering && rows[target].type === 'file-note' && files.some(f => f.filename === item.path && f.note)
+          ? { item, forward } : null
+        jumpTo(target)
+      } else {
+        if (origin) jumpTo(start)
+        flash(ci.loading ? 'Loading CI annotations…' : 'No CI annotations loaded', 2000)
+      }
+      bracketOrigin.current = null
+      return
+    }
+    bracketOrigin.current = null
+    if (id === 'diff.next-file' || id === 'diff.prev-file') {
+      bracketOrigin.current = { file: focusFile, line: cursor - (fileStartIndices[focusFile] || 0) }
+    }
     if (id === 'diff.next-file') {
       const next = fileStartIndices.find(i => i > cursor)
       if (next != null) jumpTo(next)
@@ -647,6 +702,8 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
 
   return {
     stdout, visibleHeight, diffStats, focusFile, totalFiles: diffFiles.totalFiles, listComplete: diffFiles.listComplete, listError: diffFiles.listError,
+    annotationCounts: counts, annotationTotal: ci.data?.items?.length || 0,
+    ciLoading: ciHead && ci.loading, ciIncomplete: Boolean(ci.error || ci.data?.incomplete),
     commentsTruncated: !!commentsPage?.truncated,
     prMeta, repoInfo, mode, error: diffError, diffRefreshError, cursor, scrollOffset, dialog, setDialog,
     mergeChoice, compose, setCompose, COMMENT_TYPES, commentStatus, splitView,

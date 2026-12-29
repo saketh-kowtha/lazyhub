@@ -25,7 +25,7 @@ const COVERED = {
   'src/executor/pr-comments.js': [2, 'first: 50 with after: cursors; hasNextPage drives load-more'],
   'src/executor/branches.js': [3, 'branches page by page up to a ceiling with a truncated flag; open-PR walk by cursor; --limit 1 is a lookup'],
   'src/executor/activity.js': [11, 'nested PR previews use totalCount / pageInfo; queue file estimates continue by cursor on focus and flag incomplete lists'],
-  'src/executor/actions.js': [2, 'runs list shows the newest 30 (workflow runs are a feed); check pages walk to the end'],
+  'src/executor/actions.js': [3, 'runs feed previews 30; checks and check annotations use REST pages of 100 with visible incomplete notices in the diff on a cap or error'],
   'src/executor/issues.js': [5, 'issue pages by cursor with N of M; collaborators page to a ceiling with a truncated flag; nested label/assignee previews'],
   'src/executor/notifications.js': [1, 'pages to a ceiling and reports truncated / partialError'],
   'src/executor/collisions.js': [2, 'files(first: 100) is the first page of a PR\'s files: filesTotal/filesCursor drive extra pages and the view lists every PR whose list is still incomplete; REST per_page=100 is walked page by page to a ceiling with a truncated flag (open PRs themselves page by cursor via $limit, capped with a visible "not scanned" count)'],

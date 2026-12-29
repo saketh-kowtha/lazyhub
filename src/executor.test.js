@@ -41,7 +41,7 @@ import {
   rerunRun,
   cancelRun,
   rerunCheckRun,
-  getCheckRunAnnotations,
+  getCheckRunAnnotations, getDiffAnnotations,
   getPRChecks,
   getBranchProtection,
   listNotifications,
@@ -704,6 +704,39 @@ describe('pagination is never silently capped (#440)', () => {
   const fail = (stderr) => ({ exitCode: 1, stdout: '', stderr })
   const runs = (from, n) => Array.from({ length: n }, (_, i) => ({ id: from + i, name: `c${from + i}`, conclusion: 'success' }))
   const endpoint = (call) => execa.mock.calls[call][1][1]
+
+  it('pages annotations on the selected head, skipping checks with zero annotations', async () => {
+    const head = 'a'.repeat(40)
+    const note = { path: 'lib/a', line: 4, message: 'error' }
+    execa.mockResolvedValueOnce(ok([{ id: 10, annotationCount: 0 }, { id: 11, annotationCount: 101 }]))
+      .mockResolvedValueOnce(ok(Array(100).fill(note))).mockResolvedValueOnce(ok([note]))
+    const result = await getDiffAnnotations('a/b', head)
+    expect(endpoint(0)).toContain('/commits/' + head + '/check-runs')
+    expect(endpoint(1)).toContain('/11/annotations?per_page=100&page=1')
+    expect(endpoint(2)).toContain('/11/annotations?per_page=100&page=2')
+    expect(result.items).toHaveLength(101)
+    expect(result.incomplete).toBe(false)
+  })
+
+  it('reports partial annotation reads and keeps earlier pages', async () => {
+    execa.mockResolvedValueOnce(ok([{ id: 10, annotationCount: 110 }]))
+      .mockResolvedValueOnce(ok(Array(100).fill({ path: 'a', line: 2 }))).mockResolvedValueOnce(fail('HTTP 502'))
+    const result = await getDiffAnnotations('a/b', 'b'.repeat(40))
+    expect(result.incomplete).toBe(true)
+    expect(result.items).toHaveLength(100)
+  })
+
+  it('stops when the diff unmounts and limits total annotation requests', async () => {
+    const signal = AbortSignal.abort()
+    await expect(getDiffAnnotations('a/b', 'a'.repeat(40), signal)).rejects.toMatchObject({ name: 'AbortError' })
+    expect(execa).not.toHaveBeenCalled()
+    execa.mockResolvedValueOnce(ok(runs(1, 80).map(run => ({ ...run, annotationCount: 1 }))))
+      .mockResolvedValue(ok([{ path: 'a', line: 2 }]))
+    const result = await getDiffAnnotations('a/b', 'b'.repeat(40))
+    expect(result.incomplete).toBe(true)
+    expect(result.items).toHaveLength(50)
+    expect(execa).toHaveBeenCalledTimes(51)
+  })
 
   it('getPRChecks pages by hand (no --paginate/--slurp) until a short page', async () => {
     execa

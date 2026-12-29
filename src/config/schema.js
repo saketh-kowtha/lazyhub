@@ -296,6 +296,8 @@ export const DEFAULT_CONFIG = {
     'diff.tree':             { keys: ['T'], hint: 'T', label: 'tree', description: 'Toggle the file tree', scope: 'diff', group: 'nav' },
     'diff.next-file':        { keys: [']'], hint: '[ ]', label: 'next file', description: 'Jump to the next file', scope: 'diff', group: 'nav' },
     'diff.prev-file':        { keys: ['['], hint: '[ ]', label: 'prev file', description: 'Jump to the previous file', scope: 'diff', group: 'nav' },
+    'diff.next-annotation':  { keys: [']e'], label: 'next CI', description: 'Jump to the next CI annotation', scope: 'diff', group: 'nav' },
+    'diff.prev-annotation':  { keys: ['[e'], label: 'prev CI', description: 'Jump to the previous CI annotation', scope: 'diff', group: 'nav' },
     'diff.next-thread':      { keys: ['}'], hint: '{ }', label: 'next thread', description: 'Jump to the next comment thread', scope: 'diff', group: 'nav' },
     'diff.prev-thread':      { keys: ['{'], hint: '{ }', label: 'prev thread', description: 'Jump to the previous comment thread', scope: 'diff', group: 'nav' },
     'diff.find-next':        { keys: ['n'], hint: 'n/N', label: 'next match', description: 'Next search match', scope: 'diff', group: 'nav' },

@@ -244,7 +244,7 @@ export function usePRDiffFiles({ repo, prNumber, focusIndex = 0, budgetBytes = P
     files, stats, totalFiles, loadedFiles, firstContent,
     listComplete: !hasNext && !live.loading,
     listError: live.error,
-    mode, prMeta: meta.data ?? null,
+    mode, prMeta: meta.data ?? null, displayedHead: validSha(first?.headRefOid) || sha,
     error: first ? null : error, refreshError: first ? error : null,
     isStale, hasList: Boolean(first), refetch,
   }

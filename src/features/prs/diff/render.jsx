@@ -15,6 +15,7 @@ import { FooterKeys } from '../../../components/FooterKeys.jsx'
 import { AIReviewPane } from '../../../components/AIReviewPane.jsx'
 import { useTheme } from '../../../theme.js'
 import { TextInput, colorChalk, applyThemeStyle, sanitize, sanitizeRaw, sanitizePath } from '../../../utils.js'
+import { annotationText } from './annotations.js'
 import { CommentThread } from '../../../components/CommentThread.jsx'
 import { DiffSkeleton } from '../../../components/Skeleton.jsx'
 import { FailureNotice } from '../../../components/FailureNotice.jsx'
@@ -69,6 +70,8 @@ const DiffLine = React.memo(({ row, isSelected, lang, isMatch, t }) => {
     cur = ' '
   }
 
+  if (row.annotation) cur = colorChalk(t.ci.fail).bold('!') + (isSelected ? cur : '')
+
   // Gutter: oldLn(4) │ newLn(4) sign(2) code
   // · · · ·  — blank slots use spaces so columns stay aligned
   const gutterOld = row.oldLine != null ? String(row.oldLine).padStart(4) : '    '
@@ -84,7 +87,7 @@ const DiffLine = React.memo(({ row, isSelected, lang, isMatch, t }) => {
   }
 
   if (row.type === 'file-note') {
-    return <Text wrap="truncate" color={t.ci.pending}>{cur + '   ' + sanitize(row.text)}</Text>
+    return <Text wrap="truncate" color={t.ci.pending}>{cur + '   ' + (row.annotation ? row.text : sanitize(row.text))}</Text>
   }
 
   if (row.type === 'hunk') {
@@ -152,7 +155,7 @@ function renderSplitView(rows, scrollOffset, visibleHeight, cursor, langCache, c
         <Box key={idx}>
           <Box width={colWidth} overflow="hidden"><Text wrap="truncate">{line}</Text></Box>
           <Text color={t.ui.dim}>│</Text>
-          <Box width={colWidth} overflow="hidden"><Text wrap="truncate">{line}</Text></Box>
+          <Box width={colWidth} overflow="hidden"><Text wrap="truncate">{row.annotation ? colorChalk(t.ci.fail)('!') + line : line}</Text></Box>
         </Box>
       )
       i++
@@ -174,7 +177,7 @@ function renderSplitView(rows, scrollOffset, visibleHeight, cursor, langCache, c
         const addCur    = addSelected ? applyThemeStyle('▶', '#ffffff', t.diff.cursorBg) : ' '
         const addGutter = applyThemeStyle(`    │${String(nextRow.newLine ?? '').padStart(4)} + `, addSelected ? '#ffffff' : t.diff.addSign, addSelected ? t.diff.cursorBg : t.diff.addBg)
         const addCode   = syntaxHighlight(nextRow.text, langCache.get(nextRow.filename), addSelected ? t.diff.cursorBg : t.diff.addBg, t)
-        const addLine   = addCur + addGutter + addCode
+        const addLine   = (nextRow.annotation ? colorChalk(t.ci.fail)('!') : '') + addCur + addGutter + addCode
 
         result.push(
           <Box key={idx}>
@@ -203,7 +206,7 @@ function renderSplitView(rows, scrollOffset, visibleHeight, cursor, langCache, c
       const addCur  = isSelected ? applyThemeStyle('▶', '#ffffff', t.diff.cursorBg) : ' '
       const addGutter = applyThemeStyle(`    │${String(row.newLine ?? '').padStart(4)} + `, isSelected ? '#ffffff' : t.diff.addSign, isSelected ? t.diff.cursorBg : t.diff.addBg)
       const addCode   = syntaxHighlight(row.text, lang, isSelected ? t.diff.cursorBg : t.diff.addBg, t)
-      const addLine   = addCur + addGutter + addCode
+      const addLine   = (row.annotation ? colorChalk(t.ci.fail)('!') : '') + addCur + addGutter + addCode
 
       result.push(
         <Box key={idx}>
@@ -231,6 +234,7 @@ function renderSplitView(rows, scrollOffset, visibleHeight, cursor, langCache, c
 export function DiffView({ prNumber, state, evidence }) {
   const { t } = useTheme()
   const {
+    annotationCounts, annotationTotal, ciLoading, ciIncomplete,
     stdout, visibleHeight, diffStats, focusFile, totalFiles, listComplete, listError, diffRefreshError, commentsTruncated,
     prMeta, repoInfo, mode, error, cursor, scrollOffset, dialog, setDialog,
     mergeChoice, compose, setCompose, COMMENT_TYPES, commentStatus, splitView,
@@ -298,7 +302,7 @@ export function DiffView({ prNumber, state, evidence }) {
     </Box>
   )
 
-  const colWidth = Math.floor(((stdout?.columns || 80) - 2) / 2)
+  const colWidth = Math.floor(((stdout?.columns || 80) - 2 - (showTree ? 24 : 0)) / 2)
   // Always reserve COMPOSE_HEIGHT rows so the diff never jumps when compose opens/closes
   const COMPOSE_HEIGHT  = 6
   const effectiveHeight = Math.max(3, visibleHeight - COMPOSE_HEIGHT)
@@ -323,22 +327,32 @@ export function DiffView({ prNumber, state, evidence }) {
       {/* Uses one of the rows reserved for the comment box, which a read-only diff never opens. */}
       <EvidenceStrip snapshot={evidence} readOnly={readOnly} prMeta={prMeta} />
 
+      {(ciIncomplete || ciLoading || annotationTotal > 0) && (
+        <Box height={1} paddingX={1}>
+          <Text color={t.ci.pending} wrap="truncate">
+            {ciIncomplete ? `CI incomplete · ${firstActionKey('list.refresh')} retry · ${sanitize(prMeta?.url || '')}/checks`
+              : ciLoading ? 'Loading CI annotations…'
+                : `CI ${annotationTotal}   ${firstActionKey('diff.next-annotation')} next   ${firstActionKey('diff.prev-annotation')} previous`}
+          </Text>
+        </Box>
+      )}
       <Box flexDirection="row" flexGrow={1} overflow="hidden">
         {/* File tree side pane — 24 cols, persistent when showTree */}
         {showTree && (
-          <Box width={24} flexDirection="column" borderStyle="single" borderColor={t.ui.border} overflow="hidden">
+          <Box width={24} flexShrink={0} flexDirection="column" borderStyle="single" borderColor={t.ui.border} overflow="hidden">
             <Box paddingX={1}>
               <Text color={t.ui.selected} bold>Files </Text>
               <Text color={t.ui.dim}>{files.length}</Text>
             </Box>
             <Box flexDirection="column" flexGrow={1} overflow="hidden">
-              {treeRows.map((treeRow, i) => {
-                const isTreeSelected = i === treeCursor
+              {treeRows.slice(Math.max(0, treeCursor - effectiveHeight + 1), Math.max(treeCursor + 1, effectiveHeight)).map((treeRow, i) => {
+                const count = annotationCounts?.get(treeRow.filename)
+                const isTreeSelected = i === Math.min(treeCursor, effectiveHeight - 1)
                 const fileGlyph = treeRow.type === 'dir' ? '▸' : '●'
                 return (
                   <Box key={i} backgroundColor={isTreeSelected ? t.ui.headerBg : undefined} paddingX={1}>
                     <Text color={isTreeSelected ? t.ui.selected : (treeRow.type === 'dir' ? t.ui.muted : t.diff.ctxFg)} wrap="truncate">
-                      {treeRow.prefix.replace(/[─└├│]/g, c => ({ '─': '─', '└': '└', '├': '├', '│': '│' }[c] || c))}{fileGlyph} {sanitizePath(treeRow.name)}
+                      {count ? `${treeRow.prefix.slice(-6)}C${count} ` : `${treeRow.prefix}${fileGlyph} `}{sanitizePath(treeRow.name)}
                     </Text>
                   </Box>
                 )
@@ -374,6 +388,11 @@ export function DiffView({ prNumber, state, evidence }) {
         </Box>
       </Box>
 
+      {rows[cursor]?.annotation && (
+        <Box height={1} paddingX={1}>
+          <Text color={t.ci.pending} wrap="truncate">CI ! {annotationText(rows[cursor].annotation, (stdout?.columns || 80) - 8)}</Text>
+        </Box>
+      )}
       {fileJumpActive && (
         <Box flexDirection="column" borderStyle="round" borderColor={t.ui.selected} paddingX={1} marginX={1}>
           <FuzzySearch
