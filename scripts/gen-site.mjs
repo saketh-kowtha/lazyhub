@@ -632,7 +632,7 @@ const DROP_TAGS = new Set(['nav', 'aside', 'button', 'script', 'style', 'video',
 const BLOCK_TAGS = new Set(['p', 'div', 'section', 'figure', 'figcaption', 'details', 'main', 'article', 'header', 'footer', 'blockquote', 'dl', 'dt', 'dd'])
 
 /** Backslash-escape `char` in Markdown text; backslashes are escaped first so one in the text cannot un-escape it. */
-export const escapeMd = (s, char) => s.replace(/\\/g, '\\\\').split(char).join(`\\${char}`)
+export const escapeMd = (s, chars) => [...chars].reduce((out, c) => out.split(c).join(`\\${c}`), s.replace(/\\/g, '\\\\'))
 
 const decode = s => s
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/&middot;/g, '·')
@@ -681,7 +681,10 @@ export function htmlToMarkdown(mainHtml, from) {
     const tag = token.match(/^<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>$/)
     if (!tag) {
       if (skip || token.startsWith('<!')) continue
-      emit(pre || inline ? decode(token) : escapeMd(decode(token), '<'))
+      const text = decode(token)
+      const inCell = table && table.cell !== null
+      // Prose escapes backslash, < and (in a table cell) |. Code keeps its backslashes; in a cell only its pipes are escaped.
+      emit(pre ? text : inline ? (inCell ? text.split('|').join('\\|') : text) : escapeMd(text, inCell ? '<|' : '<'))
       continue
     }
     const closing = tag[1] === '/'
@@ -761,7 +764,7 @@ export function htmlToMarkdown(mainHtml, from) {
       else { table.rows.push(table.row); table.row = null }
     } else if (table && (name === 'td' || name === 'th')) {
       if (!closing) table.cell = ''
-      else { table.row.push(escapeMd(table.cell.replace(/\s+/g, ' ').trim(), '|')); table.cell = null }
+      else { table.row.push(table.cell.replace(/\s+/g, ' ').trim()); table.cell = null }
     }
   }
   flush()
