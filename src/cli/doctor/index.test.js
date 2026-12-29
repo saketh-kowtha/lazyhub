@@ -32,7 +32,8 @@ describe('runDoctor', () => {
     const out = sink()
     const err = sink()
     expect(await runDoctor(['--config', '--coverage', '--json'], out, err)).toBe(2)
-    expect(out.text()).toBe('')
+    // stdout carries exactly one JSON error document (#825), never two reports
+    expect(JSON.parse(out.text())).toMatchObject({ schema_version: 1, error: { code: 'INVALID_ARGUMENTS', class: 'invalid_args' } })
     expect(err.text()).toMatch(/not both/)
     expect(checkGh).not.toHaveBeenCalled()
     expect(checkCoverage).not.toHaveBeenCalled()
@@ -63,7 +64,9 @@ describe('runDoctor arguments', () => {
       const out = sink()
       const err = sink()
       expect(await runDoctor(argv, out, err), argv.join(' ')).toBe(2)
-      expect(out.text()).toBe('')
+      // stdout stays empty, except that --json gets its one JSON error document (#825)
+      if (argv.includes('--json')) expect(JSON.parse(out.text())).toMatchObject({ schema_version: 1, error: { code: 'INVALID_ARGUMENTS', message: expect.stringContaining(message) } })
+      else expect(out.text()).toBe('')
       expect(err.text()).toContain(message)
     }
     expect(checkGh).not.toHaveBeenCalled()

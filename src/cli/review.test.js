@@ -116,7 +116,7 @@ describe('lazyhub review commands --json (#627)', () => {
     const r = await cli('evidence', ['7', '--repo', REPO, '--json'], { ok: false, message: 'lazyhub --mcp: not authenticated with github.com; run `gh auth login`, then restart' })
     expect(r.code).toBe(EXIT.SETUP)
     const body = JSON.parse(r.stdout)
-    expect(body.error).toMatchObject({ code: 'SETUP', message: expect.stringMatching(/^not authenticated/) })
+    expect(body.error).toMatchObject({ code: 'SETUP', class: 'auth', message: expect.stringMatching(/^not authenticated/) })
   })
 
   it('a failed GitHub read: exit 1 and a GITHUB_ERROR with its kind', async () => {
@@ -125,6 +125,8 @@ describe('lazyhub review commands --json (#627)', () => {
     const body = JSON.parse(r.stdout)
     expect(body.error.code).toBe('GITHUB_ERROR')
     expect(typeof body.error.kind).toBe('string')
+    expect(body.error.class).toBe('not_found')
+    expect(validateSchema(body, ERROR_SCHEMA)).toEqual([])
   })
 
   it('no repository resolved: exit 2 with INVALID_REPO', async () => {
@@ -133,7 +135,7 @@ describe('lazyhub review commands --json (#627)', () => {
     try {
       const r = await cli('story', ['7', '--json'])
       expect(r.code).toBe(EXIT.USAGE)
-      expect(JSON.parse(r.stdout).error.code).toBe('INVALID_REPO')
+      expect(JSON.parse(r.stdout).error).toMatchObject({ code: 'INVALID_REPO', class: 'invalid_args' })
     } finally {
       if (saved !== undefined) process.env.GHUI_REPO = saved
     }
@@ -144,7 +146,7 @@ describe('lazyhub review commands --json (#627)', () => {
     const io = { stdout: { write: (/** @type {string} */ s, /** @type {any} */ cb) => { out.stdout += s; cb?.() } }, stderr: { write: (/** @type {string} */ _s, /** @type {any} */ cb) => cb?.() } }
     const code = await runReviewCli('queue', ['--json'], { io, preflight: async () => ({ ok: true }), run: async () => { throw new Error('boom\u001b[31m') } })
     expect(code).toBe(EXIT.GITHUB)
-    expect(JSON.parse(out.stdout).error).toMatchObject({ code: 'GITHUB_ERROR', message: 'boom' })
+    expect(JSON.parse(out.stdout).error).toMatchObject({ code: 'GITHUB_ERROR', class: 'internal', message: 'boom' })
   })
 
   it('an unknown command prints usage and exits 2', async () => {

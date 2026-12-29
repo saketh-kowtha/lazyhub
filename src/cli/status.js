@@ -1,4 +1,5 @@
 import { cacheIdentity, listCacheEntries } from '../cache.js'
+import { jsonErrorLine } from '../review-tools/error-class.js'
 
 const STALE_AFTER_SECONDS = 10 * 60
 
@@ -109,6 +110,7 @@ export async function runStatus(args = []) {
   const parsed = parseArgs(args)
   if (parsed.error) {
     process.stderr.write(`lazyhub status: ${parsed.error}\n`)
+    if (args.includes('json') || args.includes('--format=json')) process.stdout.write(jsonErrorLine('INVALID_ARGUMENTS', parsed.error))
     return 2
   }
   process.stdout.write(`${formatStatus(summarizeStatus(), parsed.format)}\n`)
