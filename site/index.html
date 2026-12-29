@@ -6,14 +6,27 @@
   <title>lazyhub: GitHub pull request review in the terminal</title>
   <meta name="description" content="lazyhub is a keyboard-driven GitHub workspace for reviewing pull requests in the terminal and Neovim. It uses the gh session you already have.">
   <link rel="canonical" href="https://lazyhub.dev/">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1117'/%3E%3Cpath d='M9 8v14h9' fill='none' stroke='%237ee787' stroke-width='3'/%3E%3C/svg%3E">
+  <!-- gen:head:start -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Cpath d='M7 12 Q16 28 25 12' fill='none' stroke='%237ee787' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='7' cy='11' r='3.4' fill='%237ee787'/%3E%3Ccircle cx='25' cy='11' r='3.4' fill='%237ee787'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="preload" href="assets/fonts/martian-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <meta property="og:site_name" content="lazyhub">
   <meta property="og:type" content="website">
   <meta property="og:title" content="lazyhub: GitHub pull request review in the terminal">
-  <meta property="og:description" content="Find the pull requests that need you, read their evidence, and see why CI is red. Keyboard-driven, in the terminal and Neovim.">
+  <meta property="og:description" content="lazyhub is a keyboard-driven GitHub workspace for reviewing pull requests in the terminal and Neovim. It uses the gh session you already have.">
   <meta property="og:url" content="https://lazyhub.dev/">
   <meta property="og:image" content="https://lazyhub.dev/assets/img/hook.png">
+  <meta property="og:image:width" content="1100">
+  <meta property="og:image:height" content="620">
+  <meta property="og:image:alt" content="lazyhub demo: the review queue lists each PR with the reason it needs you, then one key shows why CI is red.">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="lazyhub: GitHub pull request review in the terminal">
+  <meta name="twitter:description" content="lazyhub is a keyboard-driven GitHub workspace for reviewing pull requests in the terminal and Neovim. It uses the gh session you already have.">
   <meta name="twitter:image" content="https://lazyhub.dev/assets/img/hook.png">
+  <meta name="twitter:image:alt" content="lazyhub demo: the review queue lists each PR with the reason it needs you, then one key shows why CI is red.">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"lazyhub","description":"lazyhub is a keyboard-driven GitHub workspace for reviewing pull requests in the terminal and Neovim. It uses the gh session you already have.","url":"https://lazyhub.dev/","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux, Windows","softwareVersion":"27.0.3","softwareRequirements":"Node.js 20 or later, GitHub CLI (gh)","downloadUrl":"https://www.npmjs.com/package/lazyhub","installUrl":"https://lazyhub.dev/docs/install.html","license":"https://spdx.org/licenses/MIT.html","codeRepository":"https://github.com/saketh-kowtha/lazyhub","author":{"@type":"Person","name":"Saketh Kowtha","url":"https://github.com/saketh-kowtha"}}</script>
+  <script src="assets/search.js" defer></script>
+    <!-- gen:head:end -->
   <link rel="stylesheet" href="assets/site.css">
   <script src="assets/site.js" defer></script>
 </head>
@@ -22,7 +35,7 @@
 <!-- gen:layout:header:start -->
 <header class="site-header">
     <div class="bar">
-      <a class="brand" href="index.html">lazyhub</a>
+      <a class="brand" href="index.html" aria-label="lazyhub"><svg class="mark" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="#0d1117"/><path d="M7 12 Q16 28 25 12" fill="none" stroke="#7ee787" stroke-width="3" stroke-linecap="round"/><circle cx="7" cy="11" r="3.4" fill="#7ee787"/><circle cx="25" cy="11" r="3.4" fill="#7ee787"/></svg><span class="word" aria-hidden="true">lazy<b>hub</b></span></a>
       <nav class="top-nav" aria-label="Main">
         <a href="docs/index.html">Docs</a>
         <a href="docs/keybindings.html">Keys</a>
@@ -32,10 +45,12 @@
       <div class="bar-tools">
         <div class="search js-only" data-root="" role="search">
           <label class="sr-only" for="site-search">Search the site</label>
-          <input id="site-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search" aria-controls="site-results" data-search-input>
-          <ul id="site-results" class="results" data-search-results hidden></ul>
+          <input id="site-search" type="search" role="combobox" autocomplete="off" spellcheck="false" placeholder="Search" aria-keyshortcuts="/" aria-autocomplete="list" aria-expanded="false" aria-controls="site-results" data-search-input>
+          <kbd class="slash" aria-hidden="true">/</kbd>
+          <ul id="site-results" class="results" role="listbox" aria-label="Search results" data-search-results hidden></ul>
         </div>
         <button type="button" class="theme-toggle js-only" data-theme-toggle>Theme</button>
+        <p class="sr-only" role="status" aria-live="polite" data-live></p>
       </div>
     </div>
   </header>
@@ -51,7 +66,7 @@
       <p class="lede">A keyboard-driven GitHub review TUI for your terminal and Neovim. Uses your existing <code>gh</code> login. No telemetry, no account.</p>
       <p class="try">Try it in 5 seconds:</p>
       <div class="install">
-        <pre><code>npx lazyhub --repo cli/cli</code></pre>
+        <pre tabindex="0" role="group" aria-label="Code example"><code>npx lazyhub --repo cli/cli</code></pre>
       </div>
       <p class="actions">
         <a class="btn" href="https://github.com/saketh-kowtha/lazyhub">&#9733; Star on GitHub</a>
@@ -132,10 +147,10 @@
           <button type="button" role="tab" id="tab-brew" aria-controls="panel-brew" aria-selected="false" tabindex="-1">Homebrew</button>
         </div>
         <div role="tabpanel" id="panel-npm" aria-labelledby="tab-npm">
-          <pre><code>npm install -g lazyhub</code></pre>
+          <pre tabindex="0" role="group" aria-label="Code example"><code>npm install -g lazyhub</code></pre>
         </div>
         <div role="tabpanel" id="panel-brew" aria-labelledby="tab-brew" hidden>
-          <pre><code>brew install saketh-kowtha/tap/lazyhub</code></pre>
+          <pre tabindex="0" role="group" aria-label="Code example"><code>brew install saketh-kowtha/tap/lazyhub</code></pre>
         </div>
       </div>
       <p>To try it without installing: <code>npx lazyhub --repo cli/cli</code>. If your shell cannot find <code>lazyhub</code> after an install, open a new terminal or run <code>hash -r</code>.</p>
@@ -144,6 +159,14 @@
 
     <section aria-labelledby="faq-title">
       <h2 id="faq-title">Questions</h2>
+      <details>
+        <summary>How do I review GitHub pull requests in the terminal or in Neovim?</summary>
+        <p>Run <code>lazyhub</code> inside a clone. The review queue (<kbd>g</kbd> <kbd>q</kbd>) lists the pull requests that wait on you and says why. In Neovim, install the plugin and open the same views from inside the editor. See <a href="docs/review.html">the review journey</a> and <a href="docs/editors.html">editor setup</a>.</p>
+      </details>
+      <details>
+        <summary>Why is my pull request's CI red, and can I see it from the terminal?</summary>
+        <p>Yes. Press <kbd>f</kbd> on a pull request to see the failing check, a log excerpt and the lines of the PR that likely caused it. For scripts and agents, <code>lazyhub why-red &lt;pr&gt; --json</code> prints the same result. See <a href="docs/review.html#why-red">why CI is red</a>.</p>
+      </details>
       <details>
         <summary>Do I need a lazyhub account or a server?</summary>
         <p>No. lazyhub has no login of its own. It uses the <code>gh</code> session you already have. If <code>gh</code> has no session, an interactive start offers to run <code>gh auth login</code>.</p>
@@ -193,6 +216,8 @@
         <a href="https://github.com/saketh-kowtha/lazyhub">GitHub</a>
         <a href="https://www.npmjs.com/package/lazyhub">npm</a>
         <a href="https://github.com/saketh-kowtha/lazyhub/releases">Changelog</a>
+        <a href="llms.txt">llms.txt</a>
+        <a href="llms-full.txt">llms-full.txt</a>
         <a href="https://github.com/saketh-kowtha/lazyhub/edit/main/site/index.html">Edit this page</a>
       </nav>
       <p class="muted">This site loads no third-party scripts, fonts or trackers.</p>

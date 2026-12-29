@@ -6,7 +6,29 @@
   <title>AI and MCP · lazyhub</title>
   <meta name="description" content="AI providers and setup, AI review, the claims check, the MCP server and the --json commands for agents.">
   <link rel="canonical" href="https://lazyhub.dev/docs/ai.html">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1117'/%3E%3Cpath d='M9 8v14h9' fill='none' stroke='%237ee787' stroke-width='3'/%3E%3C/svg%3E">
+  <!-- gen:head:start -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Cpath d='M7 12 Q16 28 25 12' fill='none' stroke='%237ee787' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='7' cy='11' r='3.4' fill='%237ee787'/%3E%3Ccircle cx='25' cy='11' r='3.4' fill='%237ee787'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+  <link rel="preload" href="../assets/fonts/martian-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <meta property="og:site_name" content="lazyhub">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="AI and MCP · lazyhub">
+  <meta property="og:description" content="AI providers and setup, AI review, the claims check, the MCP server and the --json commands for agents.">
+  <meta property="og:url" content="https://lazyhub.dev/docs/ai.html">
+  <meta property="og:image" content="https://lazyhub.dev/assets/img/hook.png">
+  <meta property="og:image:width" content="1100">
+  <meta property="og:image:height" content="620">
+  <meta property="og:image:alt" content="lazyhub demo: the review queue lists each PR with the reason it needs you, then one key shows why CI is red.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="AI and MCP · lazyhub">
+  <meta name="twitter:description" content="AI providers and setup, AI review, the claims check, the MCP server and the --json commands for agents.">
+  <meta name="twitter:image" content="https://lazyhub.dev/assets/img/hook.png">
+  <meta name="twitter:image:alt" content="lazyhub demo: the review queue lists each PR with the reason it needs you, then one key shows why CI is red.">
+  <link rel="alternate" type="text/markdown" href="ai.md">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"AI and MCP","description":"AI providers and setup, AI review, the claims check, the MCP server and the --json commands for agents.","url":"https://lazyhub.dev/docs/ai.html","mainEntityOfPage":"https://lazyhub.dev/docs/ai.html","inLanguage":"en","author":{"@type":"Person","name":"Saketh Kowtha","url":"https://github.com/saketh-kowtha"},"isPartOf":{"@type":"WebSite","name":"lazyhub","url":"https://lazyhub.dev/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"lazyhub","item":"https://lazyhub.dev/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://lazyhub.dev/docs/index.html"},{"@type":"ListItem","position":3,"name":"AI and MCP","item":"https://lazyhub.dev/docs/ai.html"}]}</script>
+  <script src="../assets/search.js" defer></script>
+    <!-- gen:head:end -->
   <link rel="stylesheet" href="../assets/site.css">
   <script src="../assets/site.js" defer></script>
 </head>
@@ -15,7 +37,7 @@
 <!-- gen:layout:header:start -->
 <header class="site-header">
     <div class="bar">
-      <a class="brand" href="../index.html">lazyhub</a>
+      <a class="brand" href="../index.html" aria-label="lazyhub"><svg class="mark" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="#0d1117"/><path d="M7 12 Q16 28 25 12" fill="none" stroke="#7ee787" stroke-width="3" stroke-linecap="round"/><circle cx="7" cy="11" r="3.4" fill="#7ee787"/><circle cx="25" cy="11" r="3.4" fill="#7ee787"/></svg><span class="word" aria-hidden="true">lazy<b>hub</b></span></a>
       <nav class="top-nav" aria-label="Main">
         <a href="index.html" aria-current="page">Docs</a>
         <a href="keybindings.html">Keys</a>
@@ -25,10 +47,12 @@
       <div class="bar-tools">
         <div class="search js-only" data-root="../" role="search">
           <label class="sr-only" for="site-search">Search the site</label>
-          <input id="site-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search" aria-controls="site-results" data-search-input>
-          <ul id="site-results" class="results" data-search-results hidden></ul>
+          <input id="site-search" type="search" role="combobox" autocomplete="off" spellcheck="false" placeholder="Search" aria-keyshortcuts="/" aria-autocomplete="list" aria-expanded="false" aria-controls="site-results" data-search-input>
+          <kbd class="slash" aria-hidden="true">/</kbd>
+          <ul id="site-results" class="results" role="listbox" aria-label="Search results" data-search-results hidden></ul>
         </div>
         <button type="button" class="theme-toggle js-only" data-theme-toggle>Theme</button>
+        <p class="sr-only" role="status" aria-live="polite" data-live></p>
       </div>
     </div>
   </header>
@@ -78,12 +102,12 @@
 
     <h2 id="optional">AI is optional and off until you use it</h2>
     <p>Nothing is sent to a model provider until you start an AI action: an AI review in the diff, the AI claims pass, or the assistant. lazyhub never sends anything in the background. AI review can be switched off with <code>ai_review_enabled = false</code> under <code>[app]</code>, or with the AI Code Review setting (<kbd>,</kbd>).</p>
-    <pre><code>[app]
+    <pre tabindex="0" role="group" aria-label="Code example"><code>[app]
 ai_review_enabled = false   # default true</code></pre>
 
     <h2 id="providers">Providers</h2>
     <p>lazyhub uses the AI tools you already have. Five providers exist:</p>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="group" aria-label="Table">
     <table>
       <thead><tr><th scope="col">Provider</th><th scope="col">Id</th><th scope="col">How lazyhub reaches it</th><th scope="col">Credential lazyhub reads</th></tr></thead>
       <tbody>
@@ -110,15 +134,15 @@ ai_review_enabled = false   # default true</code></pre>
     <h2 id="setup">Setup</h2>
     <h3 id="setup-claude">Claude Code</h3>
     <p>Install Claude Code, then create a long-lived token once and export it in your shell:</p>
-    <pre><code>claude setup-token
+    <pre tabindex="0" role="group" aria-label="Code example"><code>claude setup-token
 export CLAUDE_CODE_OAUTH_TOKEN=...   # the token that setup-token printed</code></pre>
     <p>An API key works too: set <code>ANTHROPIC_API_KEY</code>. If both are set, the API key is used.</p>
     <h3 id="setup-codex">Codex CLI</h3>
     <p>Set <code>CODEX_API_KEY</code> or <code>OPENAI_API_KEY</code>. Alternatively, let Codex use its own subscription login. This is opt-in and off by default:</p>
-    <pre><code>lazyhub ai login enable codex    # shows what it means, then asks you to type yes
+    <pre tabindex="0" role="group" aria-label="Code example"><code>lazyhub ai login enable codex    # shows what it means, then asks you to type yes
 lazyhub ai login disable codex   # revokes it at once</code></pre>
     <p>Enabling login mode starts Codex with your real home directory, with its tools turned off and an empty working directory. The consent screen says so before you confirm. The same choice is stored as <code>[ai.login]</code> in the config file. It is read from the config only, never from an environment variable. Only <code>codex</code> supports login mode today.</p>
-    <pre><code>[ai.login]
+    <pre tabindex="0" role="group" aria-label="Code example"><code>[ai.login]
 codex = false</code></pre>
     <h3 id="setup-gemini">Gemini CLI</h3>
     <p>Set <code>GEMINI_API_KEY</code>. A Google login session is not used. Login mode is not available for Gemini CLI.</p>
@@ -126,7 +150,7 @@ codex = false</code></pre>
     <p>Set <code>ANTHROPIC_API_KEY</code>. This provider is used when no CLI provider is available.</p>
     <h3 id="setup-compat">OpenAI-compatible endpoint</h3>
     <p>Point lazyhub at a server that implements the OpenAI Chat Completions API. Ollama at its default address is one example:</p>
-    <pre><code>[defaults]
+    <pre tabindex="0" role="group" aria-label="Code example"><code>[defaults]
 ai_provider = "openai-compatible"
 
 [ai.openai_compatible]
@@ -154,7 +178,7 @@ timeout_ms = 60000</code></pre>
 
     <h2 id="mcp">MCP server</h2>
     <p><code>lazyhub --mcp</code> serves GitHub reads to MCP clients over stdio (JSON-RPC). <code>lazyhub mcp-server</code> is the same command. The server is read-only. It offers these tools:</p>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="group" aria-label="Table">
     <table>
       <thead><tr><th scope="col">Group</th><th scope="col">Tools</th></tr></thead>
       <tbody>
@@ -165,17 +189,17 @@ timeout_ms = 60000</code></pre>
     </div>
     <p>Write tools are not offered. Names such as <code>approve_pr</code>, <code>merge_pr</code>, <code>post_comment</code>, <code>review_line</code> and <code>close_issue</code> are refused with <code>MCP_MUTATIONS_DISABLED</code>, and the request never reaches GitHub. GitHub text comes back cleaned and marked as untrusted data.</p>
     <p>Add it to Claude Code:</p>
-    <pre><code>claude mcp add lazyhub -- lazyhub --mcp</code></pre>
+    <pre tabindex="0" role="group" aria-label="Code example"><code>claude mcp add lazyhub -- lazyhub --mcp</code></pre>
     <p>Or add it to VS Code with <code>.vscode/mcp.json</code>:</p>
-    <pre><code>{"servers": {"lazyhub": {"type": "stdio", "command": "lazyhub", "args": ["--mcp"]}}}</code></pre>
+    <pre tabindex="0" role="group" aria-label="Code example"><code>{"servers": {"lazyhub": {"type": "stdio", "command": "lazyhub", "args": ["--mcp"]}}}</code></pre>
     <p>Any client that starts a stdio server can use the same command and arguments: <code>lazyhub</code> with <code>--mcp</code>.</p>
 
     <h2 id="plugin">Claude Code plugin</h2>
     <p>The plugin bundles the MCP server with four commands and a short skill that tells Claude when to use lazyhub instead of hand-written <code>gh</code> calls. It has no credentials of its own: it uses your <code>gh</code> login, and everything it does is read-only.</p>
-    <pre><code>/plugin marketplace add saketh-kowtha/lazyhub
+    <pre tabindex="0" role="group" aria-label="Code example"><code>/plugin marketplace add saketh-kowtha/lazyhub
 /plugin install lazyhub@lazyhub</code></pre>
     <p>You need Node 20 or later and a signed-in <code>gh</code>. The MCP server starts with <code>npx -y lazyhub --mcp</code>, so you do not have to install lazyhub first. Then run:</p>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="group" aria-label="Table">
     <table>
       <thead><tr><th scope="col">Command</th><th scope="col">Does</th></tr></thead>
       <tbody>
@@ -190,7 +214,7 @@ timeout_ms = 60000</code></pre>
 
     <h2 id="json">The --json commands</h2>
     <p>Shell scripts and agents that cannot speak MCP can use the same review data from the command line. These commands are read-only, never prompt, and print JSON. On failure they exit non-zero with a structured error.</p>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="group" aria-label="Table">
     <table>
       <thead><tr><th scope="col">Command</th><th scope="col">Prints</th></tr></thead>
       <tbody>
@@ -214,7 +238,7 @@ timeout_ms = 60000</code></pre>
     <h2 id="agents-md">Add lazyhub to your AGENTS.md</h2>
     <p>Paste this block into your own repository's <code>AGENTS.md</code> so coding agents know when to use lazyhub. Print it with <code>lazyhub skill install --print --agents-md</code>. lazyhub never edits your <code>AGENTS.md</code>. To install a skill file instead, run <code>lazyhub skill install --claude</code> (or <code>--codex</code>, <code>--agy</code>).</p>
     <!-- gen:agents-md:start -->
-    <pre><code>## GitHub reviews with lazyhub
+    <pre tabindex="0" role="group" aria-label="Code example"><code>## GitHub reviews with lazyhub
 
 Prefer `lazyhub` over raw `gh` or `gh api` to read pull requests, CI failures and the review
 queue. Each command replaces several `gh` calls with one read-only JSON answer. Use `gh` for
@@ -237,7 +261,7 @@ anything else. Add `--repo owner/name` outside a clone.
     <!-- gen:agents-md:end -->
 
     <h2 id="env">Environment variables</h2>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="group" aria-label="Table">
     <table>
       <thead><tr><th scope="col">Variable</th><th scope="col">Effect</th></tr></thead>
       <tbody>
@@ -271,6 +295,8 @@ anything else. Add `--repo owner/name` outside a clone.
         <a href="https://github.com/saketh-kowtha/lazyhub">GitHub</a>
         <a href="https://www.npmjs.com/package/lazyhub">npm</a>
         <a href="https://github.com/saketh-kowtha/lazyhub/releases">Changelog</a>
+        <a href="../llms.txt">llms.txt</a>
+        <a href="../llms-full.txt">llms-full.txt</a>
         <a href="https://github.com/saketh-kowtha/lazyhub/edit/main/site/docs/ai.html">Edit this page</a>
       </nav>
       <p class="muted">This site loads no third-party scripts, fonts or trackers.</p>

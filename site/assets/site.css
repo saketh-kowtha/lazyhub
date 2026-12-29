@@ -1,4 +1,21 @@
 /* lazyhub site. Tokens on :root; dark values apply by system preference unless the toggle sets data-theme. */
+/* Self-hosted fonts (SIL OFL 1.1, licences in assets/fonts/). Variable files: one request covers every weight. */
+@font-face {
+  font-family: "Martian Mono";
+  src: url("fonts/martian-mono-latin.woff2") format("woff2");
+  font-weight: 100 800;
+  font-stretch: 75% 112.5%;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Figtree";
+  src: url("fonts/figtree-latin.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
   --bg: #ffffff;
@@ -7,7 +24,10 @@
   --border: #d1d9e0;
   --accent: #1a7f37;
   --accent-fg: #ffffff;
-  --focus: #0969da;
+  --link: #1a7f37;
+  --focus: #1a7f37;
+  --brand: #2ea043;
+  --control: #6e7781;
   --code-bg: #f6f8fa;
   --card-bg: #ffffff;
   --radius: 8px;
@@ -19,7 +39,8 @@
   --s8: 32px;
   --s12: 48px;
   --s16: 64px;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --sans: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --display: "Martian Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
@@ -30,9 +51,12 @@
     --fg: #e6edf3;
     --muted: #9198a1;
     --border: #3d444d;
-    --accent: #3fb950;
+    --accent: #7ee787;
     --accent-fg: #0d1117;
-    --focus: #58a6ff;
+    --link: #7ee787;
+    --focus: #7ee787;
+    --brand: #7ee787;
+    --control: #8b949e;
     --code-bg: #161b22;
     --card-bg: #11161d;
   }
@@ -44,9 +68,12 @@
   --fg: #e6edf3;
   --muted: #9198a1;
   --border: #3d444d;
-  --accent: #3fb950;
+  --accent: #7ee787;
   --accent-fg: #0d1117;
-  --focus: #58a6ff;
+  --link: #7ee787;
+  --focus: #7ee787;
+  --brand: #7ee787;
+  --control: #8b949e;
   --code-bg: #161b22;
   --card-bg: #11161d;
 }
@@ -63,7 +90,7 @@ body {
   overflow-wrap: break-word;
 }
 
-a { color: var(--focus); }
+a { color: var(--link); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .skip {
@@ -102,10 +129,15 @@ a { color: var(--focus); }
   gap: var(--s3) var(--s4);
 }
 .brand {
-  font: 700 1.05rem var(--mono);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
   color: var(--fg);
   text-decoration: none;
 }
+.brand .mark { flex: none; border-radius: 6px; }
+.brand .word { font: 400 1.25rem/1 var(--display); letter-spacing: -.02em; }
+.brand .word b { font-weight: 800; color: var(--brand); }
 .top-nav { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); }
 .top-nav a { color: var(--muted); text-decoration: none; }
 .top-nav a:hover, .top-nav a[aria-current="page"] { color: var(--fg); }
@@ -119,12 +151,22 @@ a { color: var(--focus); }
   font: inherit;
   font-size: .9rem;
   width: min(14rem, 100%);
-  padding: 4px 10px;
-  border: 1px solid var(--border);
+  padding: 4px 28px 4px 10px;
+  border: 1px solid var(--control);
   border-radius: 6px;
   background: var(--bg);
   color: var(--fg);
 }
+/* The "/" shortcut hint sits inside the box until you focus it or type. */
+.search .slash {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--muted);
+}
+.search input:focus ~ .slash, .search input:not(:placeholder-shown) ~ .slash { display: none; }
 .results {
   position: absolute;
   top: 100%;
@@ -142,14 +184,16 @@ a { color: var(--focus); }
 }
 .results[hidden] { display: none; }
 .results a { display: block; padding: 6px 8px; border-radius: 6px; color: var(--fg); text-decoration: none; }
-.results a:hover, .results a:focus { background: var(--code-bg); }
+.results a:hover, .results a:focus, .results [aria-selected="true"] a { background: var(--code-bg); }
+.results [aria-selected="true"] a { outline: 2px solid var(--focus); outline-offset: -2px; }
+.results [aria-disabled="true"] { padding: 6px 8px; }
 .results small { display: block; color: var(--muted); font-size: .85rem; }
 
 .theme-toggle {
   font: inherit;
   font-size: .85rem;
   padding: 4px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control);
   border-radius: 6px;
   background: transparent;
   color: var(--fg);
@@ -174,7 +218,7 @@ main { min-width: 0; padding: var(--s8) 0 var(--s12); }
   padding-top: var(--s8);
   font-size: .95rem;
 }
-.side-toggle { display: block; margin-top: var(--s4); font: inherit; font-size: .9rem; padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--fg); cursor: pointer; }
+.side-toggle { display: block; margin-top: var(--s4); font: inherit; font-size: .9rem; padding: 4px 10px; border: 1px solid var(--control); border-radius: 6px; background: transparent; color: var(--fg); cursor: pointer; }
 .side-toggle { display: none; }
 .js .side-toggle { display: inline-block; }
 .side-list { list-style: none; margin: 0; padding: 0; }
@@ -203,8 +247,9 @@ main { min-width: 0; padding: var(--s8) 0 var(--s12); }
 }
 
 /* Type */
-h1 { font-size: clamp(1.8rem, 4.5vw, 2.6rem); line-height: 1.2; margin: 0 0 var(--s4); letter-spacing: -.01em; }
-h2 { font-size: 1.45rem; line-height: 1.3; margin: var(--s12) 0 var(--s4); }
+h1, h2 { font-family: var(--display); font-weight: 600; letter-spacing: -.03em; }
+h1 { font-size: clamp(1.5rem, 4vw, 2.2rem); line-height: 1.25; margin: 0 0 var(--s4); }
+h2 { font-size: 1.3rem; line-height: 1.3; margin: var(--s12) 0 var(--s4); }
 h2:first-child, main > h1 + p + h2 { margin-top: var(--s8); }
 h3 { font-size: 1.05rem; margin: 0 0 var(--s2); }
 p { margin: 0 0 var(--s4); }
@@ -224,7 +269,7 @@ kbd {
   background: var(--code-bg);
 }
 
-/* Code blocks: the block scrolls sideways, the page never does. */
+/* Code blocks: the block scrolls sideways, the page never does. Scrollable regions take focus so a keyboard can scroll them. */
 pre {
   position: relative;
   margin: 0 0 var(--s4);
@@ -245,7 +290,8 @@ pre code { font-size: inherit; background: none; padding: 0; overflow-wrap: norm
   right: var(--s2);
   font: .8rem var(--sans);
   padding: 2px 8px;
-  border: 1px solid var(--border);
+  min-height: 24px;
+  border: 1px solid var(--control);
   border-radius: 6px;
   background: var(--bg);
   color: var(--fg);
@@ -271,7 +317,9 @@ pre code { font-size: inherit; background: none; padding: 0; overflow-wrap: norm
   overflow-x: auto;
 }
 .card h3 a { color: var(--fg); text-decoration: none; }
-.card h3 a::after { content: ""; position: absolute; inset: 0; }
+.card h3 a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); }
+.card h3 a:focus-visible { outline: none; }
+.card h3 a:focus-visible::after { outline: 2px solid var(--focus); outline-offset: 2px; }
 .cards li, .steps li { position: relative; }
 .card p:last-child { margin-bottom: 0; }
 .steps { counter-reset: step; }
@@ -329,7 +377,7 @@ pre code { font-size: inherit; background: none; padding: 0; overflow-wrap: norm
   font: inherit;
   font-size: .9rem;
   padding: 4px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control);
   border-radius: 6px;
   background: transparent;
   color: var(--fg);
@@ -382,4 +430,10 @@ td code { overflow-wrap: anywhere; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* Windows high contrast and forced colors: keep the focus ring and borders visible. */
+@media (forced-colors: active) {
+  :focus-visible { outline: 2px solid Highlight; }
+  .results [aria-selected="true"] a { outline-color: Highlight; }
 }

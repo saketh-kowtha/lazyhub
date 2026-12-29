@@ -6,29 +6,36 @@
   <title>Page not found · lazyhub</title>
   <meta name="description" content="The page you asked for is not here. Start from the home page or the documentation.">
   <meta name="robots" content="noindex">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1117'/%3E%3Cpath d='M9 8v14h9' fill='none' stroke='%237ee787' stroke-width='3'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="assets/site.css">
-  <script src="assets/site.js" defer></script>
+  <!-- gen:head:start -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Cpath d='M7 12 Q16 28 25 12' fill='none' stroke='%237ee787' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='7' cy='11' r='3.4' fill='%237ee787'/%3E%3Ccircle cx='25' cy='11' r='3.4' fill='%237ee787'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+  <link rel="preload" href="/assets/fonts/martian-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/assets/search.js" defer></script>
+    <!-- gen:head:end -->
+  <link rel="stylesheet" href="/assets/site.css">
+  <script src="/assets/site.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <!-- gen:layout:header:start -->
 <header class="site-header">
     <div class="bar">
-      <a class="brand" href="index.html">lazyhub</a>
+      <a class="brand" href="/index.html" aria-label="lazyhub"><svg class="mark" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="#0d1117"/><path d="M7 12 Q16 28 25 12" fill="none" stroke="#7ee787" stroke-width="3" stroke-linecap="round"/><circle cx="7" cy="11" r="3.4" fill="#7ee787"/><circle cx="25" cy="11" r="3.4" fill="#7ee787"/></svg><span class="word" aria-hidden="true">lazy<b>hub</b></span></a>
       <nav class="top-nav" aria-label="Main">
-        <a href="docs/index.html">Docs</a>
-        <a href="docs/keybindings.html">Keys</a>
-        <a href="docs/editors.html">Neovim</a>
+        <a href="/docs/index.html">Docs</a>
+        <a href="/docs/keybindings.html">Keys</a>
+        <a href="/docs/editors.html">Neovim</a>
         <a href="https://github.com/saketh-kowtha/lazyhub">GitHub</a>
       </nav>
       <div class="bar-tools">
-        <div class="search js-only" data-root="" role="search">
+        <div class="search js-only" data-root="/" role="search">
           <label class="sr-only" for="site-search">Search the site</label>
-          <input id="site-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search" aria-controls="site-results" data-search-input>
-          <ul id="site-results" class="results" data-search-results hidden></ul>
+          <input id="site-search" type="search" role="combobox" autocomplete="off" spellcheck="false" placeholder="Search" aria-keyshortcuts="/" aria-autocomplete="list" aria-expanded="false" aria-controls="site-results" data-search-input>
+          <kbd class="slash" aria-hidden="true">/</kbd>
+          <ul id="site-results" class="results" role="listbox" aria-label="Search results" data-search-results hidden></ul>
         </div>
         <button type="button" class="theme-toggle js-only" data-theme-toggle>Theme</button>
+        <p class="sr-only" role="status" aria-live="polite" data-live></p>
       </div>
     </div>
   </header>
@@ -39,8 +46,18 @@
     <!-- gen:layout:nav:end -->
   <main id="main">
     <h1>Page not found</h1>
-    <p class="lede">The page you asked for does not exist.</p>
-    <p><a href="index.html">Home</a> · <a href="docs/index.html">Documentation</a></p>
+    <p class="lede">The page you asked for does not exist, or it moved. Press <kbd>/</kbd> to search the docs, or start from one of these.</p>
+    <ul>
+      <li><a href="/index.html">Home: what lazyhub is</a></li>
+      <li><a href="/docs/install.html">Install</a></li>
+      <li><a href="/docs/quickstart.html">Quickstart</a></li>
+      <li><a href="/docs/review.html">Review journey: from the queue to why CI is red</a></li>
+      <li><a href="/docs/keybindings.html">Keybindings</a></li>
+      <li><a href="/docs/editors.html">Neovim, Vim and VS Code</a></li>
+      <li><a href="/docs/agents.html">For agents: MCP and --json</a></li>
+      <li><a href="/docs/index.html">All documentation</a></li>
+    </ul>
+    <p class="muted">Agents can read <a href="/llms.txt">llms.txt</a>. If a link on this site is broken, <a href="https://github.com/saketh-kowtha/lazyhub/issues">tell us</a>.</p>
     <!-- gen:layout:pager:start -->
 
     <!-- gen:layout:pager:end -->
@@ -54,6 +71,8 @@
         <a href="https://github.com/saketh-kowtha/lazyhub">GitHub</a>
         <a href="https://www.npmjs.com/package/lazyhub">npm</a>
         <a href="https://github.com/saketh-kowtha/lazyhub/releases">Changelog</a>
+        <a href="/llms.txt">llms.txt</a>
+        <a href="/llms-full.txt">llms-full.txt</a>
         <a href="https://github.com/saketh-kowtha/lazyhub/edit/main/site/404.html">Edit this page</a>
       </nav>
       <p class="muted">This site loads no third-party scripts, fonts or trackers.</p>

@@ -1,5 +1,5 @@
 /* lazyhub site. Optional enhancements only: the pages work with JavaScript off.
- * Theme toggle, copy buttons, install tabs, mobile sidebar and site search. No network calls except the same-origin search index. */
+ * Theme toggle, copy buttons, install tabs and mobile sidebar. Search lives in search.js. No network calls. */
 (function () {
   'use strict';
   var doc = document;
@@ -8,6 +8,14 @@
   var SITE_ROOT = doc.currentScript && doc.currentScript.src ? new URL('..', doc.currentScript.src) : null;
   var THEME_KEY = 'lazyhub-theme';
   root.classList.add('js');
+
+  // Screen reader announcements for state changes the eye sees (theme, copy).
+  var live = doc.querySelector('[data-live]');
+  function say(message) {
+    if (!live) return;
+    live.textContent = '';
+    setTimeout(function () { live.textContent = message; }, 50);
+  }
 
   function store(value) {
     try { if (value === null) localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, value); } catch (e) { /* private window or blocked storage */ }
@@ -36,6 +44,7 @@
       root.setAttribute('data-theme', next);
       store(next);
       paintToggle();
+      say((next === 'dark' ? 'Dark' : 'Light') + ' theme on');
     });
   }
 
@@ -58,10 +67,17 @@
     btn.type = 'button';
     btn.className = 'copy';
     btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code');
     btn.addEventListener('click', function () {
       var text = pre.textContent.replace(/^\$ /gm, '');
-      var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1500); };
-      try { navigator.clipboard.writeText(text).then(done, function () {}); } catch (e) { /* clipboard blocked */ }
+      var done = function () {
+        btn.textContent = 'Copied';
+        btn.setAttribute('aria-label', 'Copied to clipboard');
+        say('Copied to clipboard');
+        setTimeout(function () { btn.textContent = 'Copy'; btn.setAttribute('aria-label', 'Copy code'); }, 1500);
+      };
+      var failed = function () { say('Copy failed. Select the code and copy it.'); };
+      try { navigator.clipboard.writeText(text).then(done, failed); } catch (e) { failed(); }
     });
     wrap.appendChild(btn);
   });
@@ -107,63 +123,5 @@
       button.setAttribute('aria-expanded', String(!list.hidden));
     });
     wide.addEventListener('change', collapse);
-  }
-
-  // Site search: the index loads on first use and is filtered in the page.
-  var box = doc.querySelector('[data-search-input]');
-  var results = doc.querySelector('[data-search-results]');
-  var SAFE_URL = /^[a-z0-9][a-z0-9\/._-]*\.html$/i;
-  var SAFE_ANCHOR = /^[A-Za-z0-9_-]+$/;
-  var index = null;
-  function load() {
-    if (index || !box || !SITE_ROOT) return;
-    index = [];
-    fetch(new URL('assets/search-index.json', SITE_ROOT)).then(function (r) { return r.json(); }).then(function (data) {
-      index = data;
-      show();
-    }, function () { index = []; });
-  }
-  function el(tag, text, cls) {
-    var n = doc.createElement(tag);
-    if (cls) n.className = cls;
-    if (text) n.textContent = text;
-    return n;
-  }
-  function show() {
-    var q = box.value.trim().toLowerCase();
-    results.textContent = '';
-    if (!q || !index) { results.hidden = true; return; }
-    var words = q.split(/\s+/);
-    var hits = [];
-    index.forEach(function (page) {
-      page.sections.forEach(function (s) {
-        var hay = (page.title + ' ' + s.heading + ' ' + s.text).toLowerCase();
-        if (words.every(function (w) { return hay.indexOf(w) !== -1; })) hits.push({ page: page, s: s });
-      });
-    });
-    hits = hits.filter(function (h) {
-      return SAFE_URL.test(h.page.url) && !/\.\./.test(h.page.url) && (!h.s.anchor || SAFE_ANCHOR.test(h.s.anchor));
-    });
-    hits.slice(0, 12).forEach(function (h) {
-      var li = el('li');
-      var a = el('a');
-      a.href = new URL(h.page.url + (h.s.anchor ? '#' + h.s.anchor : ''), SITE_ROOT).href;
-      a.appendChild(el('strong', h.page.title + (h.s.heading && h.s.heading !== h.page.title ? ' · ' + h.s.heading : '')));
-      a.appendChild(el('small', h.s.text.slice(0, 120)));
-      li.appendChild(a);
-      results.appendChild(li);
-    });
-    if (!hits.length) results.appendChild(el('li', 'No matches.', 'muted'));
-    results.hidden = false;
-  }
-  if (box && results) {
-    box.addEventListener('focus', load);
-    box.addEventListener('input', function () { load(); show(); });
-    box.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') { box.value = ''; results.hidden = true; }
-    });
-    doc.addEventListener('click', function (e) {
-      if (!box.closest('.search').contains(e.target)) results.hidden = true;
-    });
   }
 })();

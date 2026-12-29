@@ -73,7 +73,7 @@ describe('the TOML examples on the public pages are valid config (#285)', () => 
   const decode = (html) => stripTags(html).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
   const readme = [...read('README.md').matchAll(/```toml\n([\s\S]*?)```/g)].map((m, i) => [`README.md example ${i + 1}`, m[1]])
   // A <pre><code> block whose first line is a [table] header is a config example; shell blocks start with "$ " or "#".
-  const pages = ['site/docs/configuration.html', 'site/docs/index.html', 'site/index.html'].flatMap(file => [...read(file).matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g)]
+  const pages = ['site/docs/configuration.html', 'site/docs/index.html', 'site/index.html'].flatMap(file => [...read(file).matchAll(/<pre\b[^>]*><code>([\s\S]*?)<\/code><\/pre>/g)]
     .map(m => decode(m[1]))
     .filter(text => /^\s*\[[A-Za-z]/.test(text))
     .map((text, i) => [`${file} example ${i + 1}`, text]))
