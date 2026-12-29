@@ -7,6 +7,7 @@ import { format } from 'timeago.js'
 import { useTheme } from '../../../theme.js'
 import { DetailEstimate } from '../ReviewEstimate.jsx'
 import { sanitize } from '../../../utils.js'
+import { MergeReadinessLine } from './Readiness.jsx'
 
 /** @typedef {{number: number, title?: string, state?: string, isDraft?: boolean, mergeable?: string, author?: {login?: string}, updatedAt?: string | Date, baseRefName?: string, headRefName?: string, additions?: number, deletions?: number, changedFiles?: number, files?: object[]}} PRDetailHeaderData */
 
@@ -23,8 +24,8 @@ function prStateBadge(pr, t) {
   }
 }
 
-/** @param {{pr: PRDetailHeaderData, repo?: string, width?: number}} props */
-export function PRDetailHeader({ pr, repo = '', width = 78 }) {
+/** @param {{pr: PRDetailHeaderData, repo?: string, width?: number, blockersOpen?: boolean}} props */
+export function PRDetailHeader({ pr, repo = '', width = 78, blockersOpen = false }) {
   const { t } = useTheme()
   const badge = prStateBadge(pr, t)
   return (
@@ -54,6 +55,7 @@ export function PRDetailHeader({ pr, repo = '', width = 78 }) {
         </Text>
       </Box>
       {Array.isArray(pr.files) && <DetailEstimate pr={pr} repo={repo} width={width} />}
+      <MergeReadinessLine pr={pr} repo={repo} expanded={blockersOpen} />
     </Box>
   )
 }

@@ -85,6 +85,7 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
   const [mergeChoice, setMergeChoice] = useState(null) // { strategy, msg } awaiting confirmation
   const [rerunCheck, setRerunCheck] = useState(null) // check awaiting re-run confirmation
   const [searching, setSearching] = useState(false)
+  const [blockersOpen, setBlockersOpen] = useState(false)
   const [searchText, setSearchText] = useState('')
   const resolveAction = useActionResolver(['global', 'pr-detail'])
   const resolveChecksAction = useActionResolver(['pr-checks'])
@@ -267,6 +268,7 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
     if (id === 'pr.collisions' && pr) { setDialog('collisions'); return }
     if (id === 'pr.story' && pr && onOpenStory) { onOpenStory(pr); return }
     if (id === 'pr.comments' && onViewComments) { onViewComments(); return }
+    if (id === 'pr.blockers') { setBlockersOpen(o => !o); return }
     if (id === 'pr.claims' && pr) { setDialog('claims'); return }
     if (id === 'pr.evidence' && pr) { setDialog('evidence'); return }
     if (id === 'pr.open-browser' && pr?.url) {
@@ -584,7 +586,7 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
     <Box flexDirection="column" flexGrow={1}>
 
       {/* ── Fixed title header ── */}
-      <PRDetailHeader key={estimateAttempt} pr={pr} repo={repo} width={cols - 4} />
+      <PRDetailHeader key={estimateAttempt} pr={pr} repo={repo} width={cols - 4} blockersOpen={blockersOpen} />
 
       {/* ── Search bar ── */}
       {(searching || searchText) && (

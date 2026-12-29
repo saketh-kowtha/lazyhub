@@ -959,6 +959,14 @@ export const LEGACY_ACTION_VALUES = {
     scope: ["pr-detail"],
     group: ["action"],
   },
+  "pr.blockers": {
+    keys: [["w"]],
+    hint: ["w"],
+    label: ["blockers"],
+    description: ["Expand or fold the list of what blocks this PR from merging"],
+    scope: ["pr-detail"],
+    group: ["action"],
+  },
   "evidence.section": {
     keys: [["1", "2", "3", "4"]],
     hint: ["1-4"],
