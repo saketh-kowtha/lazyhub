@@ -78,6 +78,9 @@ export class VitalsSession {
         TERM: 'xterm-256color', COLORTERM: 'truecolor', NO_COLOR: '1', LAZYHUB_NO_DAEMON: '1',
         LAZYHUB_CACHE_DIR: join(this.temp, 'cache'),
         LAZYHUB_GH_DELAY_MS: String(this.delayMs), LAZYHUB_GH_LOG: this.ghLog,
+        // The daily update check (#892) is a deferred background read, not part of any journey: it is
+        // measured on its own in src/update/check.test.js (2 gh calls on a stale cache, 0 on a fresh one).
+        LAZYHUB_NO_UPDATE_CHECK: '1',
         LAZYHUB_VITALS: '1', LAZYHUB_VITALS_FILE: this.vitalsFile,
         ...this.env,
       },

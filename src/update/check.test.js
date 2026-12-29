@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkForUpdate, versionToAnnounce } from './check.js'
+import { scheduleUpdateNotice } from '../hooks/useUpdateNotice.js'
 import { CHECK_INTERVAL_MS, readCache, writeCache } from './state.js'
 
 let dir
@@ -74,6 +75,24 @@ describe('checkForUpdate', () => {
   ])('ignores %s', async (_n, tag, extra) => {
     const { cache } = await checkForUpdate({ now: 1, run: release(tag, extra) })
     expect(cache.latest).toBeNull()
+  })
+})
+
+describe('gh call budget of the daily check (kept out of the startup journey, test/perf/gh-calls.js)', () => {
+  it('a stale cache costs exactly 2 gh calls (auth status + release read), none before the timer fires', async () => {
+    const run = release('v27.0.5')
+    const cancel = scheduleUpdateNotice({ addToast: vi.fn(), delayMs: 5, off: () => null, current: '27.0.4', install: () => ({ method: 'brew', commands: [{ cmd: 'brew', args: ['upgrade', 'lazyhub'] }] }), notified: vi.fn(), check: () => checkForUpdate({ run }) })
+    expect(run).not.toHaveBeenCalled() // nothing synchronously, so nothing before the first frame
+    await new Promise((r) => setTimeout(r, 60))
+    expect(run.mock.calls.map(([args]) => args.slice(0, 2).join(' '))).toEqual(['auth status', 'api --hostname'])
+    cancel()
+  })
+
+  it('a fresh cache (under 24h) costs 0 gh calls', async () => {
+    writeCache({ checkedAt: Date.now(), latest: '27.0.4', url: null, notifiedVersion: null })
+    const run = release('v27.0.5')
+    await checkForUpdate({ run })
+    expect(run).not.toHaveBeenCalled()
   })
 })
 
