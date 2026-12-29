@@ -244,6 +244,7 @@ export function DiffView({ prNumber, state, evidence }) {
     aiReview, setAiReview, aiReviewLoading, aiReviewError, setAiReviewError,
     aiPostStatus, setAiPostStatus, files, rows, langCache,
     commentsByLine, handleAiJumpTo, handleAiPost,
+    viewedStates, viewedCount, viewedReady, viewedLoading, viewedError, savingViewedPaths,
     repo, submitMerge, confirmMerge, submitApproval, submitChanges, readOnly
   } = state
 
@@ -319,6 +320,12 @@ export function DiffView({ prNumber, state, evidence }) {
         {commentsTruncated && <Text color={t.ci.pending}>⚠ inline comments incomplete: open comments ({firstActionKey('pr.comments', 'v')}) for all</Text>}
         {commentStatus && <Text color={t.ci.pass}>{commentStatus}</Text>}
         {splitView && <Text color={t.ui.muted}>[split]</Text>}
+        {viewedReady && totalFiles > 0 && (
+          <Text color={viewedCount === totalFiles ? t.ci.pass : t.ui.dim}>
+            {viewedCount}/{totalFiles} viewed{savingViewedPaths.size ? ' · saving' : ''}
+          </Text>
+        )}
+        {!viewedReady && (viewedLoading || viewedError) && <Text color={t.ui.dim}>{viewedError ? 'viewed ?' : 'viewed …'}</Text>}
         {totalFiles > 0 && (
           <Text color={listError ? t.ci.pending : t.ui.dim}>
             file {focusFile + 1} of {totalFiles}{!listComplete && !listError ? ' · listing…' : ''}{listError ? ` · file list incomplete [${firstActionKey('list.refresh', 'r')}] retry` : ''}
@@ -346,6 +353,7 @@ export function DiffView({ prNumber, state, evidence }) {
             width={layout.treeWidth} divider={layout.split} height={treeViewport}
             selectedRow={treeSelectedRow} fileCount={treeFileCount} totalFiles={totalFiles || 0}
             annotationCounts={annotationCounts}
+            viewed={{ states: viewedStates, saving: savingViewedPaths, ready: viewedReady, count: viewedCount }}
           />
         )}
         {/* Diff content */}

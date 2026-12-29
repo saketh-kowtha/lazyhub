@@ -10,13 +10,15 @@ import { useStdout } from 'ink'
 import { useActionResolver, useKeymapInput } from '../../../config/keymap.js'
 import { useGh } from '../../../hooks/useGh.js'
 import { getDiffAnnotations, getPRDiff, listPRCommentsPage, getRepoInfo } from '../../../executor.js'
-import { addPRLineCommentDeclared, replyToCommentDeclared, editPRCommentDeclared, deletePRCommentDeclared, mergePRDeclared, reviewPRDeclared } from '../../../data/mutations/prs.js'
+import { addPRLineCommentDeclared, replyToCommentDeclared, editPRCommentDeclared, deletePRCommentDeclared, mergePRDeclared, reviewPRDeclared, setFileViewedDeclared } from '../../../data/mutations/prs.js'
+import { loadPRViewed, viewedMap } from '../../../data/prViewed.js'
 import { contextFooterHints, REVIEW_READ_ONLY_BLOCKED } from '../../../ui/actions.js'
 import { usePendingWrite } from '../../../hooks/usePendingWrite.js'
 import { getAICodeReview, AIError } from '../../../ai/index.js'
 import { loadConfig } from '../../../config.js'
 import { useKeyScope } from '../../../keyscope.js'
-import { sanitize } from '../../../utils.js'
+import { sanitize, sanitizePath } from '../../../utils.js'
+import { firstActionKey } from '../../../config/actions.js'
 import { annotatedDiff, nextAnnotation } from './annotations.js'
 import { usePRDiffFiles } from './files.js'
 import { rememberMergeMethod } from '../merge-methods.js'
@@ -47,7 +49,7 @@ let rememberedTreeWidth = null
 export function resetExplorerMemory() { rememberedTreeWidth = null }
 
 /** Keys the tree leaves to the diff-level handlers while it has focus (everything else is consumed). */
-const TREE_PASSTHROUGH = new Set(['diff.file-jump', 'list.refresh', 'diff.split', 'pr.open-browser'])
+const TREE_PASSTHROUGH = new Set(['diff.viewed', 'diff.file-jump', 'list.refresh', 'diff.split', 'pr.open-browser'])
 
 /**
  * Reuse the previous tree input while the file list is unchanged: a patch arriving rebuilds `files`, not the tree.
@@ -99,6 +101,14 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   const comments = commentsPage?.comments
   // `truncated` rides in the payload next to the list, so an edit of the list keeps it.
   const mutateComments = useCallback((fn) => mutatePage(prev => ({ truncated: false, ...prev, comments: fn(prev?.comments || []) })), [mutatePage])
+  // The viewer's Viewed marks (#795): read after the diff is on screen, never in front of it.
+  const viewedQ = useGh(loadPRViewed, [repo, prNumber], { enabled: diffReady })
+  const viewedStates = useMemo(() => viewedMap(viewedQ.data), [viewedQ.data])
+  const viewedCount = useMemo(() => { let n = 0; for (const v of viewedStates.values()) if (v === 'VIEWED') n += 1; return n }, [viewedStates])
+  const viewedReady = Boolean(viewedQ.data?.pullRequestId)
+  // Paths with a write in flight: a repeat press on one is ignored until it settles.
+  const savingViewed = useRef(new Set())
+  const [savingViewedPaths, setSavingViewedPaths] = useState(() => new Set())
   const [cursor, setCursor] = useState(0)
   const [scrollOffset, setScrollOffset] = useState(0)
   const [dialog, setDialog] = useState(null)
@@ -119,6 +129,26 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     clearTimeout(statusTimer.current)
     setCommentStatus(msg)
     if (ms) statusTimer.current = setTimeout(() => setCommentStatus(null), ms)
+  }
+  const toggleViewed = (path) => {
+    if (!path) return
+    const name = sanitizePath(path)
+    if (!viewedReady) { flash(viewedQ.error ? `Viewed marks could not be loaded · ${firstActionKey('list.refresh', 'r')} retry` : 'Viewed marks are still loading', 2500); return }
+    if (savingViewed.current.has(path)) { flash(`Still saving ${name}`, 2000); return }
+    // DISMISSED (changed since viewed) and UNVIEWED both mean "mark it"; only VIEWED unmarks.
+    const mark = viewedStates.get(path) !== 'VIEWED'
+    savingViewed.current.add(path)
+    setSavingViewedPaths(new Set(savingViewed.current))
+    // Optimistic; a failure rolls the mark back inside the declared write, and nothing retries by itself.
+    setFileViewedDeclared(repo, prNumber, viewedQ.data.pullRequestId, path, mark)
+      .catch(err => {
+        const cause = String(err?.failure?.cause || err?.message || '').replace(/\s+/g, ' ').slice(0, 80)
+        flash(`Could not ${mark ? 'mark' : 'unmark'} ${name} viewed · ${firstActionKey('diff.viewed', 'g v')} retry${cause ? ` (${cause})` : ''}`, 5000)
+      })
+      .finally(() => {
+        savingViewed.current.delete(path)
+        setSavingViewedPaths(new Set(savingViewed.current))
+      })
   }
   const { run: pendingRun } = usePendingWrite((msg) => flash(msg))
   // Resolves true only when fn actually ran (false when ignored as a double submit).
@@ -586,6 +616,14 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
       return
     }
 
+    // The target is the tree's selected file while the tree has focus, else the patch's file at the cursor.
+    if (id === 'diff.viewed') {
+      const row = showTree && explorerFocus === 'tree' ? treeRowAt(treeSelected) : null
+      if (row?.type === 'dir') flash('Select a file to mark it viewed', 2000)
+      else toggleViewed(row ? row.path : files[focusFile]?.filename)
+      return
+    }
+
     // Tab swaps focus between the open explorer's two sides (consumed here, before global pane cycling).
     if (showTree && id === 'diff.explorer-focus') { setExplorerFocus('tree'); return }
 
@@ -835,6 +873,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     aiReview, setAiReview, aiReviewLoading, aiReviewError, setAiReviewError,
     aiPostStatus, setAiPostStatus, files, rows, langCache, fileStartIndices,
     commentsByLine, jumpTo, handleAiJumpTo, handleAiPost,
+    viewedStates, viewedCount, viewedReady, viewedLoading: Boolean(viewedQ.loading), viewedError: Boolean(viewedQ.error && !viewedReady), savingViewedPaths,
     repo, submitMerge, confirmMerge, submitApproval, submitChanges, readOnly
   }
 }

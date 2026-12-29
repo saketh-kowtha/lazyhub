@@ -22,8 +22,9 @@ import {
   mergePR, closePR, markPRReady, convertPRToDraft, editPRBase, reviewPR,
   enableAutoMerge, disableAutoMerge, editPRMembers, createPR,
   addPRComment, addPRLineComment, replyToComment, editPRComment, deletePRComment, resolveThread,
-  rerunCheckRun,
+  rerunCheckRun, markFileAsViewed, unmarkFileAsViewed,
 } from '../../executor.js'
+import { prViewedKey, withViewedState } from '../prViewed.js'
 
 /**
  * Query functions (by name, as `useGh` keys them) whose deps start with `(repo, prNumber)`.
@@ -32,6 +33,7 @@ import {
 export const PR_ENTITY_READS = Object.freeze([
   'getPR', 'getPRRow', 'getPRPreview', 'getPRChecks',
   'listPRTimelinePage', 'listPRCommentsPage', 'listPRFilesPage', 'getReviewDelta', 'getCollisionScan',
+  'loadPRViewed',
 ])
 
 /** Head-SHA keyed reads: fixed for their key, never invalidated by a write. */
@@ -143,3 +145,38 @@ export const rerunCheckRunDeclared = declare(
   (repo, _number, checkRunId) => rerunCheckRun(repo, checkRunId),
   (repo, number) => [...prReadKeys(repo, number), ...(repoPart(repo) ? [identityKey(repoPart(repo), 'listRuns')] : [])],
 )
+
+/** A viewed write that GitHub, the audit or the network refused; `failure` is the classified, scrubbed reason. */
+export class ViewedWriteError extends Error {
+  /** @param {{ cause?: string }} failure */
+  constructor(failure) {
+    super(failure?.cause || 'Could not update the viewed mark')
+    this.name = 'ViewedWriteError'
+    this.failure = failure
+  }
+}
+
+const setViewedMutation = defineMutation({
+  name: 'prs.setViewed',
+  // A private, per-user mark (#795): through the typed executor only (audited, blocked when the audit is down).
+  run: async (_repo, _number, pullRequestId, path, viewed) => {
+    const result = await (viewed ? markFileAsViewed : unmarkFileAsViewed)(pullRequestId, path)
+    if ('failure' in result) throw new ViewedWriteError(result.failure)
+    return result
+  },
+  // The mark shows at once; a failure rolls it back. Nothing else a PR read shows depends on it.
+  optimistic: (repo, number, _id, path, viewed) => [
+    { key: prViewedKey(repo, number), update: prev => withViewedState(prev, path, viewed ? 'VIEWED' : 'UNVIEWED') },
+  ],
+})
+
+/**
+ * Tick or clear the Viewed box of one file.
+ * @param {string} repo
+ * @param {number} number
+ * @param {string} pullRequestId
+ * @param {string} path
+ * @param {boolean} viewed
+ */
+export const setFileViewedDeclared = (repo, number, pullRequestId, path, viewed) =>
+  runMutation(setViewedMutation, [repo, number, pullRequestId, path, viewed])

@@ -18,8 +18,19 @@ import { fitCell } from '../../../ui/row-layout.js'
 
 const _ascii = terminalPrefs(loadConfig().ui || {}).ascii
 const GLYPH = _ascii
-  ? { open: 'v', closed: '>', cursor: '>' }
-  : { open: '▾', closed: '▸', cursor: '▶' }
+  ? { open: 'v', closed: '>', cursor: '>', VIEWED: '+', DISMISSED: '!', UNVIEWED: '.', unknown: '?', saving: '~' }
+  : { open: '▾', closed: '▸', cursor: '▶', VIEWED: '✓', DISMISSED: '↻', UNVIEWED: '·', unknown: '?', saving: '…' }
+
+/**
+ * The V cell of a file row: viewed, changed since viewed, unviewed, unknown, or a write in flight.
+ * @param {string|undefined} state GitHub's viewerViewedState, undefined when not read
+ * @param {boolean} saving a write for this file is in flight
+ * @returns {string} one glyph
+ */
+export function viewedGlyph(state, saving) {
+  if (saving) return GLYPH.saving
+  return GLYPH[state] ?? GLYPH.unknown
+}
 
 /**
  * Shorten text to `width` cells with the ellipsis in the middle, so a long name keeps both its
@@ -44,16 +55,18 @@ export function fitMiddle(text, width) {
 /**
  * The text of one tree row, exactly `width` cells wide.
  * @param {object} row a `model.window` row
- * @param {{ width: number, selected: boolean, focused: boolean, count?: number }} options
+ * @param {{ width: number, selected: boolean, focused: boolean, count?: number, viewed?: { states: Map<string, string>, saving: Set<string> } }} options
+ *   `viewed` adds the V column (right-aligned, two cells); without it the row has none
  * @returns {string} the row
  */
-export function treeRowText(row, { width, selected, focused, count }) {
+export function treeRowText(row, { width, selected, focused, count, viewed }) {
   const lead = `${selected && focused ? GLYPH.cursor : ' '}${'  '.repeat(row.depth)}`
   const marker = row.type === 'dir' ? `${row.collapsed ? GLYPH.closed : GLYPH.open} ` : '  '
   const name = sanitizePath(row.type === 'dir' ? `${row.name}/` : row.name)
   const suffix = row.type === 'dir' && row.collapsed ? ` (${row.fileCount})` : (count ? ` C${count}` : '')
-  const room = Math.max(1, width - displayWidth(lead) - displayWidth(marker) - displayWidth(suffix))
-  return fitCell(`${lead}${marker}${fitMiddle(name, room)}${suffix}`, width)
+  const vcell = viewed ? ` ${row.type === 'file' ? viewedGlyph(viewed.states.get(row.path), viewed.saving.has(row.path)) : ' '}` : ''
+  const room = Math.max(1, width - displayWidth(lead) - displayWidth(marker) - displayWidth(suffix) - displayWidth(vcell))
+  return fitCell(`${lead}${marker}${fitMiddle(name, room)}${suffix}`, width - displayWidth(vcell)) + vcell
 }
 
 /**
@@ -82,8 +95,9 @@ export function treeStatusText(row, width) {
  * @param {number} props.fileCount files in the tree
  * @param {number} props.totalFiles files in the PR
  * @param {Map<string, number>} [props.annotationCounts] CI annotations per path
+ * @param {{ states: Map<string, string>, saving: Set<string>, ready: boolean, count: number }} [props.viewed] the V column and progress
  */
-export function ExplorerTree({ window: view, cursor, focused, width, divider, height, selectedRow, fileCount, totalFiles, annotationCounts }) {
+export function ExplorerTree({ window: view, cursor, focused, width, divider, height, selectedRow, fileCount, totalFiles, annotationCounts, viewed }) {
   const { t } = useTheme()
   const rows = view?.rows || []
   const more = totalFiles > fileCount ? ` of ${totalFiles}` : ''
@@ -92,7 +106,7 @@ export function ExplorerTree({ window: view, cursor, focused, width, divider, he
     const row = rows[i]
     if (!row) return <Text key={`pad${i}`}>{' '.repeat(width)}</Text>
     const selected = row.index === cursor
-    const text = treeRowText(row, { width, selected, focused, count: annotationCounts?.get(row.path) })
+    const text = treeRowText(row, { width, selected, focused, count: annotationCounts?.get(row.path), viewed })
     if (selected && focused) return <Text key={row.index} color={t.ui.selected} backgroundColor={t.ui.headerBg} bold>{text}</Text>
     if (selected) return <Text key={row.index} color={t.ui.muted}>{text}</Text>
     return <Text key={row.index} color={focused ? (row.type === 'dir' ? t.ui.muted : t.diff.ctxFg) : t.ui.dim}>{text}</Text>
@@ -103,7 +117,7 @@ export function ExplorerTree({ window: view, cursor, focused, width, divider, he
       borderStyle={divider ? 'single' : undefined} borderTop={false} borderBottom={false} borderLeft={false}
       borderColor={focused ? t.ui.selected : t.ui.border}
     >
-      <Text color={focused ? t.ui.selected : t.ui.dim} bold={focused}>{fitCell(`Files ${fileCount}${more}${empty ? '  loading…' : ''}`, width)}</Text>
+      <Text color={focused ? t.ui.selected : t.ui.dim} bold={focused}>{fitCell(`Files ${fileCount}${more}${empty ? '  loading…' : ''}${viewed?.ready ? `  ${viewed.count}/${totalFiles || fileCount} viewed` : ''}`, width)}</Text>
       {body}
       <Text color={focused ? t.ui.muted : t.ui.dim}>{treeStatusText(selectedRow, width)}</Text>
     </Box>

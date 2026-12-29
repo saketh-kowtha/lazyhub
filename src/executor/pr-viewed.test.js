@@ -85,6 +85,14 @@ describe('markFileAsViewed / unmarkFileAsViewed', () => {
     expect(writeAuditEntry.mock.calls.filter(([e]) => e.phase === 'intent')).toHaveLength(2)
   })
 
+  it('is blocked, with no gh call, when the audit log is unavailable (#795)', async () => {
+    vi.mocked(writeAuditEntry).mockImplementationOnce(() => { throw new Error('disk full') })
+    const result = await markFileAsViewed('PR_node7', 'a.js')
+    expect(result.ok).toBe(false)
+    expect(typeof result.failure.cause).toBe('string')
+    expect(calls()).toHaveLength(0)
+  })
+
   it.each([
     ['sso_graphql', 'sso'],
     ['not_signed_in', 'not_signed_in'],

@@ -1197,6 +1197,14 @@ export const LEGACY_ACTION_VALUES = {
     scope: ["diff"],
     group: ["nav"],
   },
+  "diff.viewed": {
+    keys: [["g v"]],
+    hint: ["g v"],
+    label: ["viewed"],
+    description: ["Mark the file viewed or not viewed on GitHub (private to you; works in the read-only review diff)"],
+    scope: ["diff"],
+    group: ["action"],
+  },
   "diff.comment": {
     keys: [["c"]],
     hint: ["c"],

@@ -1327,6 +1327,14 @@ description = "Jump to a line number"
 scope = "diff"
 group = "nav"
 
+[actions."diff.viewed"]
+keys = ["g v"]
+hint = "g v"
+label = "viewed"
+description = "Mark the file viewed or not viewed on GitHub (private to you; works in the read-only review diff)"
+scope = "diff"
+group = "action"
+
 [actions."diff.comment"]
 keys = ["c"]
 hint = "c"
