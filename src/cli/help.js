@@ -6,7 +6,7 @@
 
 import { AGENT_NOTES, SKILL_COMMANDS } from '../skill/skill.js'
 
-const CALL_WIDTH = 38
+const CALL_WIDTH = 36
 
 /**
  * @param {string[][]} list one entry per bullet, each a list of wrapped lines

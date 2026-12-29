@@ -75,7 +75,7 @@ Smaller output for a model context (the default is the full document; the envelo
                          bodies, per-reason prose or URLs); --fields wins when both are given
 
 <pr> is 123, '#123', owner/name#123 or a pull request URL. A list that is cut
-(complete false) gives next_cursor and a notice with the command to continue. Without --repo the
+(complete false) is named under truncation, with next.command to continue (null when it cannot). Without --repo the
 repository of the current directory (or the saved default) is used.
 
 Exit codes: 0 ok, 1 GitHub read failed, 2 invalid usage, 3 gh missing or not signed in.

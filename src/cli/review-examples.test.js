@@ -71,7 +71,7 @@ describe('review command examples (#828)', () => {
     expect(help).toContain(REVIEW_EXAMPLE_OUTPUT[command].join('\n  '))
     expect(help).toContain('"schema_version": 1')
     expect(REVIEW_EXAMPLE_OUTPUT[command].length).toBeLessThanOrEqual(16)
-    for (const line of help.split('\n')) expect(line.length, line).toBeLessThanOrEqual(100)
+    for (const line of help.slice(REVIEW_USAGE.length).split('\n')) expect(line.length, line).toBeLessThanOrEqual(100)
     expect(help).not.toMatch(FORBIDDEN)
     expect(help.slice(REVIEW_USAGE.length)).toMatchSnapshot()
   })

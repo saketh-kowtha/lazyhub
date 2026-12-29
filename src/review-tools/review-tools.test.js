@@ -178,7 +178,7 @@ describe('review tools: content', () => {
     const out = await run('file_history', { path: 'src/big.js', limit: 2 })
     expect(out.complete).toBe(false)
     expect(out.data).toMatchObject({ next_cursor: 'Y3Vyc29yOjI=', truncation: { capped: true, next_cursor: 'Y3Vyc29yOjI=' } })
-    expect(out.notices.join(' ')).toContain("lazyhub file-history 'src/big.js' --cursor Y3Vyc29yOjI= --json")
+    expect(out.notices.join(' ')).toContain('lazyhub file-history src/big.js --repo octo/app --limit 2 --cursor Y3Vyc29yOjI= --json')
     expect(out.notices.join(' ')).toMatch(/cover only the 2 commits read/)
     const next = await run('file_history', { path: 'src/big.js', limit: 2, cursor: 'Y3Vyc29yOjI=' })
     expect(next.data.continued).toBe(true)
@@ -200,7 +200,7 @@ describe('review tools: content', () => {
     const cut = await run('merged_prs', { since: '2026-11-01', limit: 1 })
     expect(cut.complete).toBe(false)
     expect(cut.data.next_cursor).toBe('Y3Vyc29yOjE=')
-    expect(cut.notices.join(' ')).toContain('lazyhub merged 2026-11-01 --cursor Y3Vyc29yOjE= --json')
+    expect(cut.notices.join(' ')).toContain('lazyhub merged 2026-11-01 --repo octo/app --limit 1 --cursor Y3Vyc29yOjE= --json')
   })
 
   it.each([
