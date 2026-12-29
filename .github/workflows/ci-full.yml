@@ -1,8 +1,8 @@
 name: CI full
 
 # The complete suite: everything the lean PR pipeline (ci.yml) leaves out, plus everything it runs.
-# Called by ci-main.yml (every push to main) and ci-nightly.yml (schedule and manual runs); it has no
-# triggers of its own. A failure here is a visible red run on main or the nightly, never a PR check
+# Called by ci-main.yml (every push to main, and manual runs) and release-check.yml (every v* tag); it has no
+# triggers of its own. A failure here is a visible red run on main or the tag, never a PR check
 # (epic #895, CI plan T2/T6). Budget values are unchanged from the PR pipeline: only where they run moved.
 # Job names are stable: tooling and docs refer to them.
 on:

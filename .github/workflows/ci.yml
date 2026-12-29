@@ -8,7 +8,7 @@ name: CI
 #   CI gate      the single check to require: it passes when every needed job passed or was
 #                skipped by the path rules below, and fails on any failure or cancellation
 # Everything slower or flakier (macOS, Windows, Alpine, TERM=linux, Node 20, memory, wall-clock TUI
-# vitals, coverage) runs on push to main (ci-main.yml) and nightly (ci-nightly.yml) through
+# vitals, coverage) runs on push to main (ci-main.yml), on version tags (release-check.yml) and on manual runs through
 # ci-full.yml. The blocking, informational and main-only lists live in .github/ci-policy.json.
 on:
   pull_request:
@@ -142,7 +142,7 @@ jobs:
           if-no-files-found: error
 
   # The unit suite once, on Node 22, split in two. No coverage and no base-branch rerun on PRs:
-  # coverage floors are enforced on main and nightly (ci-full.yml). The vitest globalSetup builds
+  # coverage floors are enforced on main and version tags (ci-full.yml). The vitest globalSetup builds
   # dist/ itself, so the shards run in parallel with Fast.
   tests:
     name: Tests (${{ matrix.shard }}/2)
@@ -233,7 +233,7 @@ jobs:
       - name: Packed install smoke (zero runtime dependencies)
         run: node scripts/packed-install-smoke.mjs
 
-  # Only when package.json or package-lock.json changed (and nightly, via ci-full.yml).
+  # Only when package.json or package-lock.json changed (and on main and tags, via ci-full.yml).
   audit:
     name: Dependency audit
     needs: changes
@@ -296,7 +296,7 @@ jobs:
   # first row or diff, a list that does not page to GitHub's 1,000-result cap (or pages a cursor
   # twice), a whole-diff download, a lost conversation page, or peak RSS above 512 MB, and on any
   # gh-call or page-count regression (test/perf/gh-calls.js). Budgets: docs/PERF_BUDGETS.md. The
-  # wall-clock TUI vitals and the 512 MB container budget run on main and nightly (ci-full.yml).
+  # wall-clock TUI vitals and the 512 MB container budget run on main and version tags (ci-full.yml).
   performance-budget:
     name: Performance budget
     needs: [changes, fast]
@@ -329,8 +329,8 @@ jobs:
 
   # macOS runner capacity is scarce (about 40% of runs never got a runner), so this job is off the
   # default PR path (CI plan T2). On a PR it runs only when the diff touches terminal-input or PTY
-  # paths (`changes` output `macos`) or the PR carries the `macos` label; every push to main and the
-  # nightly run it from ci-full.yml. It is INFORMATIONAL: shown red or green, never suppressed, but
+  # paths (`changes` output `macos`) or the PR carries the `macos` label; every push to main and every
+  # version tag run it from ci-full.yml. It is INFORMATIONAL: shown red or green, never suppressed, but
   # it is not in `CI gate` needs and must not be added to ci-policy.json "blocking".
   # Keep the job name: tooling and docs refer to it.
   pty-macos:

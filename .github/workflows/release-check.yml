@@ -1,0 +1,21 @@
+name: Release check
+
+# Every release candidate gets the full suite: pushing a v* tag runs ci-full.yml on the tag SHA.
+# Release.yml's CI check must wait for every `Full / *` job here to succeed (macOS PTY is
+# informational). Nothing is scheduled.
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+concurrency:
+  group: release-check-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  full:
+    name: Full
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci-full.yml

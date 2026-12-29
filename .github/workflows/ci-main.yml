@@ -1,11 +1,12 @@
 name: CI main
 
-# Every push to main runs the complete suite (ci-full.yml): the PR pipeline's checks plus macOS PTY,
+# Every push to main (and a manual run) runs the complete suite (ci-full.yml): the PR pipeline's checks plus macOS PTY,
 # Windows, Alpine, TERM=linux, Node 20, the memory budget, TUI vitals and coverage. A red run here
 # is the signal; PRs never wait for these (epic #895). Runs always finish: a newer push does not cancel.
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions: {}
 
