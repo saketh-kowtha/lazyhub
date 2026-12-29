@@ -101,7 +101,7 @@ export function parseReviewArgs(command, argv, { hosts = [] } = {}) {
       continue
     }
     if (a.startsWith('-')) return { json, error: `unknown option: ${a.slice(0, 60)}` }
-    if (ref !== null) return { json, error: 'expected at most one PR reference' }
+    if (ref !== null) return { json, error: command === 'file-history' ? 'expected one path' : command === 'merged' ? 'expected one date, YYYY-MM-DD' : 'expected at most one PR reference' }
     ref = a
   }
   const error = applyReference(command, ref, args, hosts)
