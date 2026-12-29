@@ -19,6 +19,7 @@ import { isPositiveId, isRepoSlug } from '../input-validation.js'
 import { sanitizeRaw } from '../utils-core.js'
 import { cleanDeep } from './clean.js'
 import { errorClass } from './error-class.js'
+import { finalizeTruncation, truncationNotice } from './truncation.js'
 import { claimsCheck, collisions, defaultReads, fileHistory, mergeReadinessTool, mergedPrs, prEvidence, reviewQueue, reviewStory, whyCiRed } from './tools.js'
 
 /** Version of the envelope and of every tool's `data` shape. Additive changes keep 1. */
@@ -351,6 +352,9 @@ export async function runReviewTool(name, rawArgs, { defaultRepo = process.env.G
     throw toToolError(err)
   }
   const notices = [...(result.notices || [])]
+  // Every cut list (#827): where, how much was shown, why, and the exact call that continues it (or null).
+  const truncation = finalizeTruncation(tool, repo, args, result.truncation)
+  for (const t of truncation) notices.push(truncationNotice(t))
   // A partial read (#175) is never complete. Its list is bounded, and a cut says so (D16).
   const partial = Array.isArray(result.partial) ? result.partial : []
   if (partial.length > PARTIAL_MAX) notices.push(`partial lists the first ${PARTIAL_MAX} of ${partial.length} parts not read`)
@@ -363,8 +367,10 @@ export async function runReviewTool(name, rawArgs, { defaultRepo = process.env.G
     tool: tool.name,
     repo: repo || args.repo || null,
     generated_at: new Date(now()).toISOString(),
-    complete: Boolean(result.complete) && partial.length === 0,
+    complete: Boolean(result.complete) && partial.length === 0 && truncation.length === 0,
     notices,
+    // Present only when a list was cut: one entry per list, with `next` (null when it cannot continue).
+    ...(truncation.length > 0 ? { truncation } : {}),
     // Present only when GitHub answered part of the read with errors: where, and why.
     ...(partial.length > 0 ? { partial: partial.slice(0, PARTIAL_MAX).map(p => ({ where: clip(p?.where), reason: clip(p?.reason) })) } : {}),
     untrusted: { note: UNTRUSTED_NOTE, fields: [...new Set([...tool.untrusted, ...(result.untrusted || [])])] },

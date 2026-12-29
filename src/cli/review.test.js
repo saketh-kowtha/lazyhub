@@ -118,7 +118,7 @@ describe('lazyhub review commands --json (#627)', () => {
     expect(r.code).toBe(EXIT.OK)
     const body = JSON.parse(r.stdout)
     expect(body).toMatchObject({ tool: 'file_history', complete: false, data: { next_cursor: 'Y3Vyc29yOjI=' } })
-    expect(body.notices.join(' ')).toContain("lazyhub file-history 'src/big.js' --cursor Y3Vyc29yOjI= --json")
+    expect(body.notices.join(' ')).toContain('lazyhub file-history src/big.js --repo octo/app --limit 2 --cursor Y3Vyc29yOjI= --json')
   })
 
   it('a missing PR is a not_found error with exit 1', async () => {

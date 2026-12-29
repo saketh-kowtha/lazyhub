@@ -67,7 +67,7 @@ Read-only review commands for agents and scripts. Output is one JSON document
                           PRs merged since YYYY-MM-DD, with merger and approvers
 
 <pr> is 123, '#123', owner/name#123 or a pull request URL. A list that is cut
-(complete false) gives next_cursor and a notice with the command to continue. Without --repo the
+(complete false) is named under truncation, with next.command to continue (null when it cannot). Without --repo the
 repository of the current directory (or the saved default) is used.
 
 Exit codes: 0 ok, 1 GitHub read failed, 2 invalid usage, 3 gh missing or not signed in.

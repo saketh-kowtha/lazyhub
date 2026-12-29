@@ -77,7 +77,7 @@ const known = (/** @type {any} */ v) => v !== undefined && v !== null && v !== U
 /**
  * @typedef {{ repo: string|null, args: Record<string, any>, reads: Reads, now: () => number }} ToolCtx
  * @typedef {{ where: string, reason: string }} PartialEntry
- * @typedef {{ data: any, complete: boolean, notices: string[], partial?: PartialEntry[], untrusted?: string[] }} ToolResult
+ * @typedef {{ data: any, complete: boolean, notices: string[], partial?: PartialEntry[], untrusted?: string[], truncation?: import('./truncation.js').CutList[] }} ToolResult
  */
 
 /**
@@ -141,9 +141,25 @@ export async function reviewQueue({ args, reads, now }) {
   const t = res.truncation || {}
   const notices = []
   const summary = truncationSummary(t)
-  // A search can be "not all loaded" only because GitHub withheld PRs (no next page): no cursor hint then.
-  const cursorHint = t.review_requested?.next_cursor || t.authored?.next_cursor ? '; pass after_review_requested / after_authored with the next_cursor values to read the next page' : ''
-  if (summary) notices.push(`${summary}${cursorHint}`)
+  if (summary) notices.push(summary)
+  // One cut list per search with more. A continuation carries every cursor there is: a search left out of the
+  // call would start again at its first page and repeat its rows.
+  const searches = /** @type {const} */ ([['review_requested', 'after_review_requested'], ['authored', 'after_authored']])
+  const resume = Object.fromEntries(searches.filter(([k]) => t[k]?.next_cursor).map(([k, input]) => [input, t[k].next_cursor]))
+  const cuts = searches.filter(([k]) => t[k]?.has_more).map(([k]) => {
+    const cur = t[k]
+    const withheld = Number(cur.unreadable) > 0 || typeof cur.unavailable === 'string'
+    return {
+      path: 'data.groups[].items[]',
+      source: k,
+      shown: Number.isInteger(cur.returned) ? cur.returned : 0,
+      total: known(cur.total) ? cur.total : null,
+      reason: cur.next_cursor
+        ? `more PRs match this search${Object.keys(resume).length < 2 ? '; the other search is complete and starts again at its first page, so skip rows already seen' : ''}`
+        : `GitHub withheld part of this search${withheld ? ' (not readable or unavailable)' : ''} and gave no cursor; narrow with repo or org`,
+      resume: cur.next_cursor ? resume : null,
+    }
+  })
   if (res.rate_limit?.low === true) notices.push(`GitHub API quota is low (${res.rate_limit.remaining} left, resets ${res.rate_limit.reset_at})`)
   /** @type {PartialEntry[]} */
   const partial = (Array.isArray(res.partial) ? res.partial : []).map((/** @type {any} */ p) => ({ where: String(p?.where ?? UNKNOWN), reason: sanitizeRaw(String(p?.reason ?? 'not readable')) }))
@@ -166,6 +182,7 @@ export async function reviewQueue({ args, reads, now }) {
     },
     complete: !t.review_requested?.has_more && !t.authored?.has_more && partial.length === 0,
     notices,
+    truncation: cuts,
     ...(partial.length > 0 ? { partial, untrusted } : {}),
   }
 }
@@ -183,9 +200,17 @@ export async function prEvidence({ repo, args, reads, now }) {
   const notices = []
   for (const e of detail.errors || []) notices.push(`not read: ${e.part} (${sanitizeRaw(e.message)})`)
   const files = detail.files?.value
-  if (files && files !== UNKNOWN && files.truncated) notices.push(`file list capped: ${files.returned} of ${files.total} files returned`)
+  /** @type {import('./truncation.js').CutList[]} */
+  const cuts = []
+  if (files && files !== UNKNOWN && files.truncated) {
+    notices.push(`file list capped: ${files.returned} of ${files.total} files returned`)
+    cuts.push({ path: 'data.files.value.items', shown: files.returned, total: files.total, reason: `evidence reads at most 300 files; review_story (lazyhub story ${args.number}) lists every file GitHub returns, up to its cap of 3000`, resume: null })
+  }
   const req = detail.required_checks?.value
-  if (req && req !== UNKNOWN && req.truncated) notices.push('required-check list capped by GitHub; counts are lower bounds')
+  if (req && req !== UNKNOWN && req.truncated) {
+    notices.push('required-check list capped by GitHub; counts are lower bounds')
+    cuts.push({ path: 'data.required_checks.value', shown: Number.isInteger(req.total) ? req.total : 0, total: null, reason: 'GitHub caps the required-check list; the counts are lower bounds. Read the rest with get_checks', resume: null })
+  }
   const un = detail.record?.untrusted || {}
   if (un.body_truncated) notices.push('PR description cut to its first 4000 characters')
   const record = detail.record || {}
@@ -212,6 +237,7 @@ export async function prEvidence({ repo, args, reads, now }) {
     },
     complete: notices.length === 0,
     notices,
+    truncation: cuts,
     ...(partial.length > 0 ? { partial, untrusted } : {}),
   }
 }
@@ -272,7 +298,12 @@ export async function whyCiRed({ repo, args, reads }) {
   })
   const notices = []
   if (checks?.truncated || checks?.error) notices.push(`check list incomplete${checks.error ? ` (${sanitizeRaw(checks.error)})` : ''}`)
-  if (model.notAnalysed > 0) notices.push(`${model.notAnalysed} of ${model.totalFailing} failing checks not analysed (only the first ${model.checks.length} are); see get_checks for the rest`)
+  /** @type {import('./truncation.js').CutList[]} */
+  const cuts = []
+  if (model.notAnalysed > 0) {
+    notices.push(`${model.notAnalysed} of ${model.totalFailing} failing checks not analysed (only the first ${model.checks.length} are); see get_checks for the rest`)
+    cuts.push({ path: 'data.checks', shown: model.checks.length, total: model.totalFailing, reason: 'only the first 5 failing checks are analysed and there is no cursor; get_checks lists the rest, and fixing these shows the next ones', resume: null })
+  }
   if (model.pending > 0 && model.state === 'ok') notices.push(`${model.pending} check(s) still running, so more may fail`)
   if (model.filesNote) notices.push(sanitizeRaw(model.filesNote))
   return {
@@ -286,6 +317,7 @@ export async function whyCiRed({ repo, args, reads }) {
     },
     complete: notices.length === 0,
     notices,
+    truncation: cuts,
   }
 }
 
@@ -303,6 +335,12 @@ export async function claimsCheck({ repo, args, reads }) {
   const ctx = await reads.getClaimsContext(repo, args.number, referencedIssues(extracted.claims))
   const checked = verifyClaims(extracted.claims, ctx)
   const notices = [...extracted.notices, ...checked.notices]
+  const filesRead = Array.isArray(ctx?.files) ? ctx.files.length : 0
+  /** @type {import('./truncation.js').CutList[]} */
+  const cuts = ctx?.filesTruncated
+    ? [{ path: 'data.claims[].evidence', shown: filesRead, total: null, reason: 'the PR file list was cut before claims were checked, so a claim marked unverifiable may be true; there is no cursor, use review_story or get_pr_files for the full list', resume: null }]
+    : []
+  if (cuts.length > 0) notices.push(`files read for the check were cut at ${filesRead}`)
   return {
     data: {
       summary: { verified: checked.summary.verified, contradicted: checked.summary.contradicted, unverifiable: checked.summary.unverifiable, total: checked.summary.total, line: checked.summary.line },
@@ -320,11 +358,12 @@ export async function claimsCheck({ repo, args, reads }) {
         })),
         untrusted: { text: sanitize(c.text || '') },
       })),
-      files_read: Array.isArray(ctx?.files) ? ctx.files.length : 0,
+      files_read: filesRead,
       files_truncated: Boolean(ctx?.filesTruncated),
     },
     complete: notices.length === 0,
     notices,
+    truncation: cuts,
   }
 }
 
@@ -374,6 +413,19 @@ function repoView(open, pairs) {
 }
 
 /**
+ * Cut lists of a collision scan: PRs not scanned, and PRs whose file list was cut.
+ * @param {{ scanned: number, totalOpen: number, filesCapped: {number: number, shown: number, total: number}[] }} s
+ * @returns {import('./truncation.js').CutList[]}
+ */
+function collisionCuts({ scanned, totalOpen, filesCapped }) {
+  /** @type {import('./truncation.js').CutList[]} */
+  const cuts = []
+  if (totalOpen > scanned) cuts.push({ path: 'data.prs', shown: scanned, total: totalOpen, reason: `the scan reads the ${COLLISION_MAX_OPEN_PRS} most recently updated open PRs and compares them all at once, so it has no cursor; close or merge stale PRs, or pass number to compare one PR`, resume: null })
+  if (filesCapped.length > 0) cuts.push({ path: 'data.prs[].files', shown: filesCapped.length, total: null, reason: `file lists of ${filesCapped.map(c => `#${c.number}`).join(', ')} were cut, so overlaps past the cut are missing; pass number for a deeper scan of one PR`, resume: null })
+  return cuts
+}
+
+/**
  * @param {ToolCtx} ctx
  * @returns {Promise<ToolResult>}
  */
@@ -406,6 +458,7 @@ export async function collisions({ repo, args, reads }) {
       },
       complete: notices.length === 0,
       notices,
+      truncation: collisionCuts({ scanned: scan.prs.length, totalOpen: scan.totalOpen, filesCapped: scan.filesCapped || [] }).filter(c => c.path !== 'data.prs' || scan.notScanned > 0),
     }
   }
   const prs = []
@@ -437,6 +490,7 @@ export async function collisions({ repo, args, reads }) {
     },
     complete: notices.length === 0,
     notices,
+    truncation: collisionCuts({ scanned: prs.length, totalOpen, filesCapped: capped.map(p => ({ number: p.number, shown: p.files.length, total: p.filesTotal })) }),
   }
 }
 
@@ -482,6 +536,10 @@ export async function reviewStory({ repo, args, reads }) {
   const marked = markSinceReview(story, sincePaths)
   if (delta?.capped) notices.push('the since-review comparison is capped by GitHub at 300 files')
   const total = Number.isInteger(first.totalCount) ? first.totalCount : metas.length
+  /** @type {import('./truncation.js').CutList[]} */
+  const cuts = metas.length < total || after || listError
+    ? [{ path: 'data.steps[].files', shown: metas.length, total: Number.isInteger(first.totalCount) ? first.totalCount : null, reason: listError ? 'the file list stopped on a GitHub error; run the same command again' : `GitHub lists at most 3000 files of a pull request and lazyhub reads ${STORY_MAX_PAGES} pages, so there is no cursor; review one folder at a time with get_pr_diff`, resume: null }]
+    : []
   return {
     data: {
       total_files: total,
@@ -508,6 +566,7 @@ export async function reviewStory({ repo, args, reads }) {
     },
     complete: notices.length === 0 && known(total) && metas.length >= total,
     notices,
+    truncation: cuts,
   }
 }
 
@@ -525,15 +584,14 @@ export async function mergeReadinessTool({ repo, args, reads }) {
   const t = result.reviews.truncated
   if (t) notices.push(`only ${t.shown} of ${t.total} reviews or review requests were read; the review blockers may be incomplete`)
   if (result.blockers.some(b => b.kind === 'unknown')) notices.push('GitHub did not give a full answer (mergeability still being computed, or a rule lazyhub cannot see); ask again shortly')
-  return { data: result, complete: notices.length === 0, notices }
+  /** @type {import('./truncation.js').CutList[]} */
+  const cuts = t ? [{ path: 'data.reviews', shown: t.shown, total: t.total, reason: 'GitHub returned only part of the reviews or review requests and there is no cursor; the review blockers may be incomplete, use get_reviews for the full list', resume: null }] : []
+  return { data: result, complete: notices.length === 0, notices, truncation: cuts }
 }
 
 // ---------------------------------------------------------------------------------------------
 // file_history (#835, #837)
 // ---------------------------------------------------------------------------------------------
-
-/** @param {string} text */
-const shellQuote = text => `'${text.replaceAll("'", "'\\''")}'`
 
 /**
  * @param {ToolCtx} ctx
@@ -549,11 +607,16 @@ export async function fileHistory({ repo, args, reads }) {
   const summary = summarizeFileHistory(history)
   const path = sanitizePath(args.path)
   const next = history.truncation?.nextCursor || null
-  const notices = []
-  if (!summary.complete) {
-    const command = `lazyhub file-history ${shellQuote(path)} --cursor ${next} --json${args.since ? ` --since ${args.since}` : ''}`
-    notices.push(`${sanitizeRaw(String(history.truncation?.reason || 'more history exists'))}; counts and last_changed cover only the ${summary.total} commits read. Continue with: ${command} (MCP: file_history with cursor ${next})`)
-  }
+  /** @type {import('./truncation.js').CutList[]} */
+  const cuts = summary.complete
+    ? []
+    : [{
+        path: 'data.commits',
+        shown: summary.total,
+        total: null,
+        reason: `${sanitizeRaw(String(history.truncation?.reason || 'more history exists'))}; counts and last_changed cover only the ${summary.total} commits read`,
+        resume: next ? { cursor: next } : null,
+      }]
   const author = (/** @type {any} */ c) => ({ login: c.authorLogin ? sanitizeRaw(c.authorLogin) : null, name: sanitize(c.authorName || '') })
   const prOf = (/** @type {any} */ pr) => (pr ? { number: pr.number, title: sanitize(pr.title || '') } : null)
   const commitOut = (/** @type {any} */ c) => ({
@@ -578,7 +641,8 @@ export async function fileHistory({ repo, args, reads }) {
       next_cursor: next,
     },
     complete: summary.complete,
-    notices,
+    notices: [],
+    truncation: cuts,
   }
 }
 
@@ -594,10 +658,18 @@ export async function mergedPrs({ repo, args, reads }) {
   const raw = await reads.listMergedPRs(repo, { since: args.since, path: args.path, limit: args.limit, cursor: args.cursor })
   const shaped = shapeMergedPRs(raw, { since: args.since, path: args.path })
   const { untrusted: _inner, ...data } = shaped.data
-  const notices = [...shaped.notices]
-  if (raw.nextCursor) {
-    const command = `lazyhub merged ${args.since} --cursor ${raw.nextCursor} --json${args.path ? ` --path ${shellQuote(sanitizePath(args.path))}` : ''}`
-    notices.push(`more merged PRs exist. Continue with: ${command} (MCP: merged_prs with cursor ${raw.nextCursor})`)
-  }
-  return { data: { ...data, path: data.path ? sanitizePath(data.path) : null }, complete: shaped.complete && !raw.nextCursor, notices }
+  /** @type {import('./truncation.js').CutList[]} */
+  const cuts = raw.truncation
+    ? [{
+        path: 'data.items',
+        shown: data.items.length,
+        // GitHub's count is before the path filter: a total only when no path narrows it.
+        total: args.path ? null : raw.totalCount,
+        reason: sanitizeRaw(String(raw.truncation.reason || 'more merged PRs exist')),
+        resume: raw.nextCursor ? { cursor: raw.nextCursor } : null,
+      }]
+    : []
+  // The truncation notice moves to the envelope (it names the next command): keep only the per-PR ones.
+  const notices = shaped.notices.filter(n => n !== raw.truncation?.reason)
+  return { data: { ...data, path: data.path ? sanitizePath(data.path) : null }, complete: notices.length === 0 && cuts.length === 0, notices, truncation: cuts }
 }
