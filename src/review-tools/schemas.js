@@ -44,7 +44,7 @@ export const ENVELOPE_SCHEMA = obj({
 export const ERROR_SCHEMA = obj({
   schema_version: { const: 1 },
   tool: nullable(str),
-  error: obj({ code: str, message: str, kind: str, fix: str, hint: str }, ['code', 'message']),
+  error: obj({ code: str, class: { enum: ['invalid_args', 'auth', 'forbidden', 'not_found', 'rate_limited', 'network', 'internal'] }, message: str, kind: str, fix: str, hint: str }, ['code', 'class', 'message']),
 })
 
 const QUEUE_ITEM = obj({

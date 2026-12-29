@@ -1,5 +1,6 @@
 import { loadConfig } from '../config.js'
 import { startDaemon } from '../daemon/server.js'
+import { jsonErrorLine } from '../review-tools/error-class.js'
 import { daemonSocketPath, daemonTokenPath, requestDaemon } from '../daemon/lifecycle.js'
 
 /**
@@ -17,10 +18,10 @@ export async function runServe(argv = []) {
     try {
       const res = await requestDaemon(socketPath, { type: 'status' })
       const body = res.status || {}
-      process.stdout.write(json ? `${JSON.stringify(body, null, 2)}\n` : `lazyhub daemon running pid=${body.pid} clients=${body.clients} socket=${body.socketPath}\n`)
+      process.stdout.write(json ? `${JSON.stringify({ schema_version: 1, ...body }, null, 2)}\n` : `lazyhub daemon running pid=${body.pid} clients=${body.clients} socket=${body.socketPath}\n`)
       return 0
     } catch (err) {
-      const body = { running: false, socketPath, error: err.message }
+      const body = { schema_version: 1, running: false, socketPath, error: err.message }
       process.stdout.write(json ? `${JSON.stringify(body, null, 2)}\n` : `lazyhub daemon not running (${err.message})\n`)
       return 1
     }
@@ -29,10 +30,11 @@ export async function runServe(argv = []) {
   if (argv.includes('--stop')) {
     try {
       await requestDaemon(socketPath, { type: 'stop' }, 1000, { tokenPath: daemonTokenPath(config) })
-      process.stdout.write(json ? `${JSON.stringify({ ok: true })}\n` : 'lazyhub daemon stopped\n')
+      process.stdout.write(json ? `${JSON.stringify({ schema_version: 1, ok: true })}\n` : 'lazyhub daemon stopped\n')
       return 0
     } catch (err) {
       process.stderr.write(`lazyhub daemon stop failed: ${err.message}\n`)
+      if (json) process.stdout.write(jsonErrorLine('INTERNAL_ERROR', `lazyhub daemon stop failed: ${err.message}`))
       return 1
     }
   }
