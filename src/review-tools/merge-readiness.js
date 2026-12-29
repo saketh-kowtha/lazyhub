@@ -132,3 +132,37 @@ export async function mergeReadiness(repo, number, reads = {}) {
   const facts = await (reads.getMergeReadinessFacts || getMergeReadinessFacts)(repo, number)
   return assessMergeReadiness(facts)
 }
+
+/** `gh pr view` reads at most this many check contexts; a full page may hide more. */
+export const DETAIL_CONTEXT_LIMIT = 100
+
+/**
+ * The merge readiness of a PR from what the PR detail already read (`gh pr view` data plus the
+ * branch protection it also reads), with no call of its own (#838). `gh pr view` does not say which
+ * contexts are required, so the protection's required check names stand in for that. The queue is
+ * not in that data, so it is only known from the full read.
+ * `partial` is true when the contexts read may be incomplete: do not call such a PR ready.
+ * @param {any} pr getPR() data
+ * @param {{requiredChecks?: string[]}|null} protection getBranchProtection() data, null when none
+ */
+export function assessDetailReadiness(pr, protection) {
+  const required = new Set(protection?.requiredChecks || [])
+  const rollup = (Array.isArray(pr.statusCheckRollup) ? pr.statusCheckRollup : []).filter(Boolean)
+  const latest = (pr.latestReviews || []).filter(Boolean)
+  const requests = (pr.reviewRequests || []).filter(Boolean)
+  const result = assessMergeReadiness({
+    state: pr.state,
+    merged: pr.state === 'MERGED',
+    isDraft: pr.isDraft,
+    mergeable: pr.mergeable,
+    mergeStateStatus: pr.mergeStateStatus,
+    reviewDecision: pr.reviewDecision || null,
+    baseRefName: pr.baseRefName,
+    mergeQueueEntry: null,
+    latestReviews: { totalCount: latest.length, nodes: latest },
+    reviewRequests: { totalCount: requests.length, nodes: requests.map(requestedReviewer => ({ requestedReviewer })) },
+    rollupState: null,
+    contexts: rollup.map(c => ({ ...c, isRequired: required.has(c.name ?? c.context) })),
+  })
+  return { ...result, partial: rollup.length >= DETAIL_CONTEXT_LIMIT }
+}
