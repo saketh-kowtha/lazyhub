@@ -5,12 +5,15 @@ import { sendInput } from './test/input-bus.js'
 import { InputDriver } from './test/input-driver.jsx'
 import { disarmPrefix, getArmedPrefix } from './config/keymap.js'
 import { App, AppRoot } from './app.jsx'
+import { registerExplorerHandler } from './shell/explorerChords.js'
+import { CHORD_WINDOW_MS } from './shell/useChords.js'
 import { useKeyScope } from './keyscope.js'
 import { renderWithProviders, flush, cleanup, waitForExpectation } from './test/test-helpers.jsx'
 
 const exitSpy = vi.hoisted(() => vi.fn())
 const paletteProps = vi.hoisted(() => ({ current: null }))
 const switcherProps = vi.hoisted(() => ({ current: null }))
+const ipcNavigate = vi.hoisted(() => ({ current: null }))
 
 vi.mock('ink', async () => {
   const React = await import('react')
@@ -51,7 +54,7 @@ vi.mock('./hooks/useLayout.js', () => ({
 
 vi.mock('./ipc.js', () => ({
   setIPCState: () => {},
-  setIPCNavigate: () => {},
+  setIPCNavigate: fn => { ipcNavigate.current = fn },
   emitIPC: () => {},
   startIPC: () => '/tmp/lazyhub.sock',
 }))
@@ -310,6 +313,83 @@ describe('App shell user flows', () => {
     await waitForExpectation(() => expect(view.lastFrame()).not.toContain('go to / prefix'))
     expect(view.lastFrame()).toContain('PRS LIST')
     expect(getArmedPrefix()).toBeNull()
+  })
+
+  describe('Ctrl+W chord prefix (#788)', () => {
+    const ctrlW = () => sendInput('w', { ctrl: true })
+
+    it('Ctrl+W arms a which-key prefix and Ctrl+W h reaches the explorer once', async () => {
+      const seen = []
+      const off = registerExplorerHandler(id => seen.push(id))
+      const view = renderWithProviders(<App repo="owner/repo" />)
+      await flush(20)
+      await ctrlW()
+      await waitForExpectation(() => expect(view.lastFrame()).toContain('Ctrl+W'))
+      expect(getArmedPrefix()?.prefix).toBe('Ctrl+W')
+      await sendInput('h')
+      await waitForExpectation(() => expect(seen).toEqual(['go.explorer-left']))
+      expect(getArmedPrefix()).toBeNull()
+      await sendInput('h')
+      await flush(5)
+      expect(seen).toEqual(['go.explorer-left'])
+      off()
+    })
+
+    it('Esc cancels it and nothing fires', async () => {
+      const seen = []
+      const off = registerExplorerHandler(id => seen.push(id))
+      renderWithProviders(<App repo="owner/repo" />)
+      await flush(20)
+      await ctrlW()
+      await waitForExpectation(() => expect(getArmedPrefix()).not.toBeNull())
+      await sendInput('', { escape: true })
+      await waitForExpectation(() => expect(getArmedPrefix()).toBeNull())
+      await sendInput('h')
+      await flush(5)
+      expect(seen).toEqual([])
+      off()
+    })
+
+    it('an unknown continuation is swallowed: no action, no pane navigation', async () => {
+      const seen = []
+      const off = registerExplorerHandler(id => seen.push(id))
+      const view = renderWithProviders(<App repo="owner/repo" />)
+      await flush(20)
+      await ctrlW()
+      await waitForExpectation(() => expect(getArmedPrefix()).not.toBeNull())
+      await sendInput('b')
+      await flush(5)
+      expect(getArmedPrefix()).toBeNull()
+      expect(seen).toEqual([])
+      expect(view.lastFrame()).toContain('PRS LIST')
+      await sendInput('h')
+      await flush(5)
+      expect(seen).toEqual([])
+      off()
+    })
+
+    it('times out like the g chord', async () => {
+      renderWithProviders(<App repo="owner/repo" />)
+      await flush(20)
+      await ctrlW()
+      await waitForExpectation(() => expect(getArmedPrefix()).not.toBeNull())
+      await waitForExpectation(() => expect(getArmedPrefix()).toBeNull(), { timeout: CHORD_WINDOW_MS + 1500 })
+    })
+
+    it('a focus change that is not a key (an editor navigate) cancels it', async () => {
+      const seen = []
+      const off = registerExplorerHandler(id => seen.push(id))
+      renderWithProviders(<App repo="owner/repo" />)
+      await flush(20)
+      await ctrlW()
+      await waitForExpectation(() => expect(getArmedPrefix()).not.toBeNull())
+      ipcNavigate.current({ issueNumber: 3 })
+      await waitForExpectation(() => expect(getArmedPrefix()).toBeNull(), { timeout: 400 })
+      await sendInput('h')
+      await flush(5)
+      expect(seen).toEqual([])
+      off()
+    })
   })
 
   it('g p returns to Pull Requests from another pane', async () => {

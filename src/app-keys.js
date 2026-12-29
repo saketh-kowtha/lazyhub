@@ -38,6 +38,10 @@ export const GLOBAL_KEYS = actionHints([
   'go.actions',
   'go.notifications',
   'go.queue',
+  'go.explorer-left',
+  'go.explorer-right',
+  'go.explorer-shrink',
+  'go.explorer-grow',
   'debug.dump-state',
   'app.back',
 ], _config.toml)

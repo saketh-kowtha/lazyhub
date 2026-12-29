@@ -6,6 +6,7 @@ import { useKeyScope } from './keyscope.js'
 import { effectiveHintKey, firstActionKey, hintLine, matchesAction } from './config/actions.js'
 import { APP_CONFIG as _config, GLOBAL_KEYS, LIST_GLOBAL_KEYS, LIST_VIEW_KEYS, digitsJumpPanes, PANE_ICONS, PANE_LABELS } from './app-keys.js'
 import { contextHelpRows } from './ui/actions.js'
+import { EXPLORER_ACTIONS, explorerAvailable } from './shell/explorerChords.js'
 
 // ─── Help overlay — shown on ? from any view ─────────────────────────────────
 
@@ -44,7 +45,7 @@ export function HelpOverlay({ pane, view, actionCtx, onClose, availableWidth, av
   const maxHeight = Math.max(6, roomH - 2)
   // Ink has no maxHeight: the box is given an explicit height, and each column shows only the rows
   // that fit, ending in "+N more", so the overlay never spills past its own footer (#462).
-  const globalKeys = [...GLOBAL_KEYS, ...(isListView ? LIST_GLOBAL_KEYS : [])]
+  const globalKeys = [...GLOBAL_KEYS.filter(h => explorerAvailable() || !EXPLORER_ACTIONS.includes(h.id)), ...(isListView ? LIST_GLOBAL_KEYS : [])]
   const chromeFor = (compact) => 2 + (compact ? 0 : 2) + 1 + (compact ? 0 : 1) + 2 + (compact ? 0 : 1) + (compact ? 2 : 4)
   // When dropping the padding is what lets every key of the view itself show (instead of "+N more"
   // hiding some of them), the padding goes. A view with more own keys than fit either way is unchanged.

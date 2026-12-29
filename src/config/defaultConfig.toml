@@ -927,6 +927,39 @@ description = "Open the review queue: PRs that need your attention, each with wh
 scope = "global"
 group = "go"
 
+# Ctrl+W window chords (#788): the explorer pane (#790) answers them; elsewhere they are hidden.
+[actions."go.explorer-left"]
+keys = ["Ctrl+W h"]
+hint = "Ctrl+W h"
+label = "explorer left"
+description = "Move focus to the explorer's left column"
+scope = "global"
+group = "go"
+
+[actions."go.explorer-right"]
+keys = ["Ctrl+W l"]
+hint = "Ctrl+W l"
+label = "explorer right"
+description = "Move focus to the explorer's right column"
+scope = "global"
+group = "go"
+
+[actions."go.explorer-shrink"]
+keys = ["Ctrl+W <"]
+hint = "Ctrl+W <"
+label = "explorer narrower"
+description = "Shrink the explorer column"
+scope = "global"
+group = "go"
+
+[actions."go.explorer-grow"]
+keys = ["Ctrl+W >"]
+hint = "Ctrl+W >"
+label = "explorer wider"
+description = "Grow the explorer column"
+scope = "global"
+group = "go"
+
 [actions."queue.open"]
 keys = ["Enter"]
 hint = "Enter"

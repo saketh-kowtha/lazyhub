@@ -24,6 +24,7 @@ import { vitals } from './perf/vitals.js'
 import { KeyScopeProvider, useBadgeScope, useKeyScope, isModalScope, isViewScope, liveScope, textFieldFocused } from './keyscope.js'
 import { getArmedPrefix } from './config/keymap.js'
 import { useChords } from './shell/useChords.js'
+import { dispatchExplorerAction } from './shell/explorerChords.js'
 import { prefixContinuations, registeredPrefixes } from './ui/actions.js'
 import { WhichKey } from './ui/WhichKey.jsx'
 import { loadConfig, CONFIG_PATH } from './config.js'
@@ -46,6 +47,9 @@ import { useGhHealth } from './hooks/useGhHealth.js'
 
 import { APP_CONFIG as _config, PANES, digitsJumpPanes } from './app-keys.js'
 import { renderAppView } from './app-views.jsx'
+
+// Ctrl+W chords answered by the explorer pane (#788, #790); see shell/explorerChords.js.
+const EXPLORER_CHORDS = new Set(['go.explorer-left', 'go.explorer-right', 'go.explorer-shrink', 'go.explorer-grow'])
 
 const PANE_FOR_GO_ACTION = {
   'go.home': 'home',
@@ -245,6 +249,9 @@ export function App({ repo, onSwitchRepo }) {
     setSelectedItem(null); setView('queue'); setActionsTarget({ repo: null, branch: null })
   }, [])
 
+  // A pending chord prefix (g, Ctrl+W) dies when focus moves: another pane or view, or a different key scope.
+  useEffect(() => { clearPrefix() }, [pane, view, activeScope, clearPrefix])
+
   // ─── Global key handler ───────────────────────────────────────────────────
   useFocusGlobals((input, key) => {
     if (isPerfEnabled()) pendingInputPerf.current.push(startTimer())
@@ -279,13 +286,18 @@ export function App({ repo, onSwitchRepo }) {
       clearPrefix()
       if (key.escape) return
       const hit = prefixContinuations(armed.prefix, pane, view).find(c => c.global && c.key === input)
+      // A chord needs a plain continuation: Ctrl+W Ctrl+H is not Ctrl+W h.
+      const plain = !key.ctrl && !key.meta
+      if (!plain) return
       if (hit?.actionId === 'go.queue') openQueue()
+      else if (hit && EXPLORER_CHORDS.has(hit.actionId)) dispatchExplorerAction(hit.actionId)
       else if (hit) goToPane(PANE_FOR_GO_ACTION[hit.actionId])
       return
     }
-    if (input && !key.ctrl && !key.meta && !showHelp && registeredPrefixes(_config.toml).has(input)) {
-      const items = prefixContinuations(input, pane, view)
-      armPrefixChord(input, items)
+    // A plain key (`g`) or a Ctrl+letter (`Ctrl+W`, #788) can start a chord.
+    const prefixKey = !input || key.meta ? null : key.ctrl ? `Ctrl+${input.toUpperCase()}` : input
+    if (prefixKey && !showHelp && registeredPrefixes(_config.toml).has(prefixKey)) {
+      armPrefixChord(prefixKey, prefixContinuations(prefixKey, pane, view))
       return
     }
 
