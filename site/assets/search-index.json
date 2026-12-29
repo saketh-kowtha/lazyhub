@@ -95,6 +95,11 @@
     "text": "Shell scripts and agents that cannot speak MCP can use the same review data from the command line. These commands are read-only, never prompt, and print JSON. On failure they exit non-zero with a structured error. Command Prints lazyhub que"
    },
    {
+    "heading": "Add lazyhub to your AGENTS.md",
+    "anchor": "agents-md",
+    "text": "Paste this block into your own repository's AGENTS.md so coding agents know when to use lazyhub. Print it with lazyhub skill install --print --agents-md . lazyhub never edits your AGENTS.md . To install a skill file instead, run lazyhub ski"
+   },
+   {
     "heading": "Environment variables",
     "anchor": "env",
     "text": "Variable Effect LAZYHUB_AI_PROVIDER Forces one provider id for review calls. Use it in CI. ANTHROPIC_API_KEY Used by Claude Code (API key mode) and by the Anthropic API provider. CLAUDE_CODE_OAUTH_TOKEN Subscription token for Claude Code, f"

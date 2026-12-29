@@ -10,6 +10,7 @@
 // site/llms.txt and site/llms-full.txt (llmstxt.org): the CLI reference is USAGE from src/cli/usage.js (what
 // `lazyhub --help` prints), the MCP tools are TOOLS from the MCP adapter, and the page list and summaries come
 // from DOCS and each page's meta description.
+// site/docs/ai.html (agents-md block) and integrations/claude-code/skills/lazyhub/SKILL.md come from src/skill/skill.js.
 // Every site/**/*.html also gets the shared header, nav, pager and footer between the gen:layout:* markers.
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -18,13 +19,16 @@ import { fileURLToPath } from 'node:url'
 import { parse } from 'smol-toml'
 import { USAGE } from '../src/cli/usage.js'
 import { TOOLS, TOOL_ALIASES } from '../src/daemon/mcp-adapter.js'
+import { renderAgentsMd, renderSkill } from '../src/skill/skill.js'
 
 const ROOT = new URL('../', import.meta.url)
 const TOML_PATH = fileURLToPath(new URL('src/config/defaultConfig.toml', ROOT))
 const SITE_DIR = fileURLToPath(new URL('site/', ROOT))
 const SEARCH_INDEX = join(SITE_DIR, 'assets', 'search-index.json')
 /** Generated page -> the marker name its table block lives between. */
-const GENERATED = { 'docs/keybindings.html': 'keys', 'docs/configuration.html': 'config', 'docs/agents.html': 'agents-mcp' }
+const GENERATED = { 'docs/keybindings.html': ['keys'], 'docs/configuration.html': ['config'], 'docs/ai.html': ['agents-md'], 'docs/agents.html': ['agents-mcp'] }
+/** The Claude Code plugin's skill is the same text `lazyhub skill install` writes (#830). */
+const PLUGIN_SKILL = fileURLToPath(new URL('integrations/claude-code/skills/lazyhub/SKILL.md', ROOT))
 const REPO = 'https://github.com/saketh-kowtha/lazyhub'
 const SITE_URL = 'https://lazyhub.dev'
 
@@ -493,6 +497,11 @@ ${tools}
 /** Generated text files under site/: relative path -> content. */
 export const llmsFiles = () => ({ 'llms.txt': renderLlmsTxt(), 'llms-full.txt': renderLlmsFullTxt() })
 
+/** The AGENTS.md snippet as a code block for docs/ai.html (same text `lazyhub skill install --print --agents-md` prints). */
+export function renderAgentsMdHtml() {
+  return `    <pre><code>${esc(renderAgentsMd().trimEnd())}</code></pre>`
+}
+
 /** Every .html under a directory, as posix paths relative to it, sorted. */
 function htmlFiles(dir, prefix = '') {
   return readdirSync(dir, { withFileTypes: true })
@@ -510,20 +519,20 @@ function htmlFiles(dir, prefix = '') {
 export function build() {
   const defaults = readDefaults()
   const tomlText = readFileSync(TOML_PATH, 'utf8')
-  const inner = { keys: renderKeysHtml(defaults), config: renderConfigHtml(defaults, tomlText), 'agents-mcp': renderMcpSnippetsHtml() }
+  const inner = { keys: renderKeysHtml(defaults), config: renderConfigHtml(defaults, tomlText), 'agents-md': renderAgentsMdHtml(), 'agents-mcp': renderMcpSnippetsHtml() }
   // Redirect stubs for old URLs (guide.html and friends) carry no layout and stay out of search.
   const isRedirect = rel => /<meta http-equiv="refresh"/i.test(readFileSync(join(SITE_DIR, rel), 'utf8'))
   const pages = htmlFiles(SITE_DIR).filter(rel => !isRedirect(rel)).map(rel => {
     const file = join(SITE_DIR, rel)
     const current = readFileSync(file, 'utf8')
-    const gen = GENERATED[rel]
-    const withTables = gen ? replaceBetween(current, gen, inner[gen]) : current
+    const withTables = (GENERATED[rel] ?? []).reduce((html, gen) => replaceBetween(html, gen, inner[gen]), current)
     return { file, rel, current, next: applyLayout(withTables, rel) }
   })
   const index = JSON.stringify(searchIndex(pages.map(p => ({ url: p.rel, html: p.next }))), null, 1) + '\n'
   return [
     ...pages.map(({ file, current, next }) => ({ file, current, next })),
     { file: SEARCH_INDEX, current: existsSync(SEARCH_INDEX) ? readFileSync(SEARCH_INDEX, 'utf8') : '', next: index },
+    { file: PLUGIN_SKILL, current: existsSync(PLUGIN_SKILL) ? readFileSync(PLUGIN_SKILL, 'utf8') : '', next: renderSkill() },
     ...Object.entries(llmsFiles()).map(([rel, next]) => {
       const file = join(SITE_DIR, rel)
       return { file, current: existsSync(file) ? readFileSync(file, 'utf8') : '', next }

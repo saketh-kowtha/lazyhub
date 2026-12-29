@@ -26,7 +26,7 @@ Commands:
   doctor [--json]                 check setup and auth (--coverage adds review-coverage evidence)
   ai status | login enable|disable <cli>
                                   AI providers; opt in to a CLI's own subscription login
-  skill install [--claude|--codex|--agy] [--print] [--force] [--project]
+  skill install [--claude|--codex|--agy] [--print [--agents-md]] [--force] [--project]
                                   write a SKILL.md that tells agents when to use lazyhub
   feedback [--print]              open a pre-filled issue with redacted diagnostics
   status                          print ambient review/CI/notification counts

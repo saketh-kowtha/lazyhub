@@ -6,6 +6,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { renderAgentsMd, renderSkill } from './skill/skill.js'
 import { build, DOCS, MCP_SNIPPETS, keyModel, readDefaults, renderKeys, renderLlmsFullTxt, renderLlmsTxt } from '../scripts/gen-site.mjs'
 import { USAGE } from './cli/usage.js'
 import { TOOLS, TOOL_ALIASES } from './daemon/mcp-adapter.js'
@@ -100,5 +101,20 @@ describe('For agents page (#833)', () => {
   it('makes no speed, token or cost claim and offers no write', () => {
     expect(page()).not.toMatch(/\d+\s*x\b|\d+\s*%|faster|fewer tokens|cheaper/i)
     expect(page()).toMatch(/Writes are never offered to agents/)
+  })
+})
+
+describe('agent skill and AGENTS.md snippet are generated (#830)', () => {
+  it('the Claude Code plugin SKILL.md equals the generated skill text', () => {
+    const plugin = readFileSync(new URL('../integrations/claude-code/skills/lazyhub/SKILL.md', import.meta.url), 'utf8')
+    expect(plugin).toBe(renderSkill())
+    expect(plugin).not.toMatch(/Written by hand/)
+  })
+
+  it('docs/ai.html carries the snippet that `skill install --print --agents-md` prints', () => {
+    const page = readFileSync(new URL('../site/docs/ai.html', import.meta.url), 'utf8')
+    const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+    expect(page).toContain(esc(renderAgentsMd().trimEnd()))
+    expect(page).toContain('id="agents-md"')
   })
 })
