@@ -22,6 +22,7 @@ import { diffFilesPage, fakeFilePatch } from './test/diff-fixtures.js'
 import { disarmPrefix } from './config/keymap.js'
 import { saveState } from './config.js'
 import { renderWithProviders, flush, cleanup, waitForExpectation } from './test/test-helpers.jsx'
+import { clear as clearDrafts } from './features/prs/drafts/store.js'
 import { timelinePage } from './test/timeline.js'
 
 const exitSpy = vi.hoisted(() => vi.fn())
@@ -173,9 +174,19 @@ const TASKS = [
     done: () => expect(executor.reviewPR).toHaveBeenCalledWith('owner/repo', 412, 'request-changes', 'please fix'),
   },
   {
+    // `c` saves a local draft (#800); the file under LAZYHUB_STATE_DIR is the proof, nothing reaches GitHub.
     name: 'comment on a diff line (3 + two j to reach the line)',
     budget: 5,
     steps: [key('d'), key('j'), key('j'), key('c'), text('nit'), CTRL_G],
+    done: (view) => {
+      expect(view.lastFrame()).toContain('1 draft')
+      expect(executor.addPRLineComment).not.toHaveBeenCalled()
+    },
+  },
+  {
+    name: 'post a diff comment now with g c (one more key than a draft)',
+    budget: 6,
+    steps: [key('d'), key('j'), key('j'), key('g'), key('c'), text('nit'), CTRL_G],
     done: () => expect(executor.addPRLineComment).toHaveBeenCalledWith('owner/repo', 412, expect.objectContaining({ body: 'nit' })),
   },
   {
@@ -243,7 +254,8 @@ let currentPR = PR
 let currentRows = null
 
 describe('keystroke budgets', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await clearDrafts('github.com', 'owner/repo', 412)
     vi.clearAllMocks()
     executor.getPRRow.mockResolvedValue({ ...PR })
     executor.getPRFilePatch.mockImplementation(fakeFilePatch(DIFF))

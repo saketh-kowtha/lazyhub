@@ -1200,8 +1200,16 @@ export const LEGACY_ACTION_VALUES = {
   "diff.comment": {
     keys: [["c"]],
     hint: ["c"],
-    label: ["comment"],
-    description: ["Comment on the cursor line, or reply when the line has a thread"],
+    label: ["draft", "comment"],
+    description: ["Add a local review draft on the cursor line (nothing is sent to GitHub)", "Comment on the cursor line, or reply when the line has a thread"],
+    scope: ["diff"],
+    group: ["action"],
+  },
+  "diff.post-comment": {
+    keys: [["g c"]],
+    hint: ["g c"],
+    label: ["post comment"],
+    description: ["Post a comment on the cursor line now, or reply when the line has a thread"],
     scope: ["diff"],
     group: ["action"],
   },

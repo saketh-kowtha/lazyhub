@@ -47,11 +47,11 @@ export function fitMiddle(text, width) {
  * @param {{ width: number, selected: boolean, focused: boolean, count?: number }} options
  * @returns {string} the row
  */
-export function treeRowText(row, { width, selected, focused, count }) {
+export function treeRowText(row, { width, selected, focused, count, drafts }) {
   const lead = `${selected && focused ? GLYPH.cursor : ' '}${'  '.repeat(row.depth)}`
   const marker = row.type === 'dir' ? `${row.collapsed ? GLYPH.closed : GLYPH.open} ` : '  '
   const name = sanitizePath(row.type === 'dir' ? `${row.name}/` : row.name)
-  const suffix = row.type === 'dir' && row.collapsed ? ` (${row.fileCount})` : (count ? ` C${count}` : '')
+  const suffix = row.type === 'dir' && row.collapsed ? ` (${row.fileCount})` : `${drafts ? ` D${drafts}` : ''}${count ? ` C${count}` : ''}`
   const room = Math.max(1, width - displayWidth(lead) - displayWidth(marker) - displayWidth(suffix))
   return fitCell(`${lead}${marker}${fitMiddle(name, room)}${suffix}`, width)
 }
@@ -82,8 +82,9 @@ export function treeStatusText(row, width) {
  * @param {number} props.fileCount files in the tree
  * @param {number} props.totalFiles files in the PR
  * @param {Map<string, number>} [props.annotationCounts] CI annotations per path
+ * @param {Map<string, number>} [props.draftCounts] local drafts per path (#800)
  */
-export function ExplorerTree({ window: view, cursor, focused, width, divider, height, selectedRow, fileCount, totalFiles, annotationCounts }) {
+export function ExplorerTree({ window: view, cursor, focused, width, divider, height, selectedRow, fileCount, totalFiles, annotationCounts, draftCounts }) {
   const { t } = useTheme()
   const rows = view?.rows || []
   const more = totalFiles > fileCount ? ` of ${totalFiles}` : ''
@@ -92,7 +93,7 @@ export function ExplorerTree({ window: view, cursor, focused, width, divider, he
     const row = rows[i]
     if (!row) return <Text key={`pad${i}`}>{' '.repeat(width)}</Text>
     const selected = row.index === cursor
-    const text = treeRowText(row, { width, selected, focused, count: annotationCounts?.get(row.path) })
+    const text = treeRowText(row, { width, selected, focused, count: annotationCounts?.get(row.path), drafts: draftCounts?.get(row.path) })
     if (selected && focused) return <Text key={row.index} color={t.ui.selected} backgroundColor={t.ui.headerBg} bold>{text}</Text>
     if (selected) return <Text key={row.index} color={t.ui.muted}>{text}</Text>
     return <Text key={row.index} color={focused ? (row.type === 'dir' ? t.ui.muted : t.diff.ctxFg) : t.ui.dim}>{text}</Text>

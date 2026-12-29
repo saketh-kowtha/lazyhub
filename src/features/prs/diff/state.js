@@ -31,6 +31,7 @@ async function loadDiffAnnotations(repo, head, signal) {
   return getDiffAnnotations(repo, head, signal)
 }
 import { openEditorSync } from './editor.js'
+import * as draftStore from '../drafts/store.js'
 
 const _cfg = loadConfig()
 const _diffCfg = _cfg.diff
@@ -109,6 +110,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   //   reply:       { mode: 'reply', rootCommentId, body }
   //   edit:        { mode: 'edit', commentId, body }
   //   delete:      { mode: 'delete', commentId, commentBody }
+  //   local draft: { mode: 'draft', body, path, line, side } (#800: saved to the draft store, never sent)
   const COMMENT_TYPES = ['comment', 'suggestion', 'request-changes']
   const [commentStatus, setCommentStatus] = useState(null)
   // One status timer: a new message cancels the previous timeout, so a stale timeout
@@ -127,6 +129,17 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     await pendingRun(label, async () => { ran = true; return fn() })
     return ran
   }
+  // Local review drafts (#799/#800): read once per PR, then kept in step with our own writes.
+  const draftHost = process.env.GH_HOST || 'github.com'
+  const [drafts, setDrafts] = useState([])
+  const savingDraft = useRef(false)
+  useEffect(() => {
+    let live = true
+    draftStore.list(draftHost, repo, prNumber)
+      .then(r => { if (live) { setDrafts(r.drafts); if (r.warning) flash(sanitize(r.warning), 5000) } })
+      .catch(err => { if (live) flash(`Drafts unavailable: ${sanitize(err.message)}`, 5000) })
+    return () => { live = false }
+  }, [draftHost, repo, prNumber]) // eslint-disable-line react-hooks/exhaustive-deps
   const [splitView, setSplitView] = useState(_diffCfg.defaultView === 'split')
   const resolveAction = useActionResolver(['global', 'diff'])
   const footerKeys = useMemo(
@@ -252,6 +265,21 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   const treeSelected = Math.max(0, Math.min(treeCursor, treeTotal - 1))
   const treeFirst = treeTop(treeSelected, treeScroll, treeViewport, treeTotal)
   const treeWindow = showTree && layout.showTree ? model.window(treeFirst, treeViewport) : null
+
+  const draftsByLine = useMemo(() => {
+    const map = new Map()
+    for (const d of drafts) {
+      const key = `${d.path}:${d.line}`
+      if (!map.has(key)) map.set(key, [])
+      map.get(key).push(d)
+    }
+    return map
+  }, [drafts])
+  const draftCounts = useMemo(() => {
+    const map = new Map()
+    for (const d of drafts) map.set(d.path, (map.get(d.path) || 0) + 1)
+    return map
+  }, [drafts])
 
   const commentsByLine = useMemo(() => {
     const map = new Map()
@@ -538,6 +566,23 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
               flash(`Failed: ${err.message}`, 3000)
             })
           }
+        } else if (compose.mode === 'draft') {
+          if (!body) { setCompose(null); return }
+          if (savingDraft.current) return
+          const commitId = diffFiles.displayedHead || headRefOid
+          if (!commitId) { flash('PR metadata still loading, try again in a moment', 3000); return }
+          const { path, line, side } = compose
+          savingDraft.current = true
+          // Local file write only. On any failure the composer stays open with its text.
+          draftStore.add({ host: draftHost, repo, pr: prNumber, body, path, line, side, headSha: commitId })
+            .then(r => {
+              setDrafts(prev => [...prev, r.draft])
+              setCompose(null)
+              flash(r.warning ? sanitize(r.warning) : 'Draft saved locally', 3000)
+            })
+            .catch(err => flash(`Draft not saved, your text is kept: ${sanitize(err.message)}`, 5000))
+            .finally(() => { savingDraft.current = false })
+          return
         } else if (compose.mode === 'reply') {
           if (body) {
             runWrite('Sending reply', () => {
@@ -686,7 +731,14 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     if (id === 'diff.goto-line') { setGotoActive(true); setGotoInput(''); return }
 
     // comment / reply / edit / delete act on the thread at the cursor line
-    if (id === 'diff.comment' || id === 'diff.edit-comment' || id === 'diff.delete-comment') {
+    if (id === 'diff.comment') {
+      const row = rows[cursor]
+      if (row && row.filename && row.type !== 'file-header' && row.type !== 'file-note' && (row.newLine || row.oldLine)) {
+        setCompose({ mode: 'draft', body: '', path: row.filename, line: row.newLine || row.oldLine, side: row.type === 'del' ? 'LEFT' : 'RIGHT' })
+      }
+      return
+    }
+    if (id === 'diff.post-comment' || id === 'diff.edit-comment' || id === 'diff.delete-comment') {
       const row = rows[cursor]
       const isCodeRow = row && row.type !== 'file-header' && row.type !== 'file-note' && row.filename
       const lineNum = isCodeRow ? (row.newLine ?? row.oldLine) : null
@@ -696,7 +748,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
         ? [...lineComments].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
         : []
       const lastComment = sorted[sorted.length - 1]
-      if (id === 'diff.comment') {
+      if (id === 'diff.post-comment') {
         const rootId = sorted.filter(c => !c.inReplyToId)[0]?.id
         if (rootId) setCompose({ mode: 'reply', rootCommentId: rootId, body: '' })
         else if (row && row.type !== 'file-header' && row.type !== 'file-note') setCompose({ mode: 'new', commentType: 'comment', body: '' })
@@ -824,7 +876,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
 
   return {
     stdout, visibleHeight, diffStats, focusFile, totalFiles: diffFiles.totalFiles, listComplete: diffFiles.listComplete, listError: diffFiles.listError,
-    annotationCounts: counts, annotationTotal: ci.data?.items?.length || 0,
+    annotationCounts: counts, drafts, draftsByLine, draftCounts, annotationTotal: ci.data?.items?.length || 0,
     ciLoading: ciHead && ci.loading, ciIncomplete: Boolean(ci.error || ci.data?.incomplete),
     commentsTruncated: !!commentsPage?.truncated,
     prMeta, repoInfo, mode, error: diffError, diffRefreshError, cursor, scrollOffset, dialog, setDialog,
