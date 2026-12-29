@@ -33,9 +33,13 @@ jobs:
   lint:
     name: Lint (stylua, selene)
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
-      # actions/checkout v7
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install stylua 2.7.0 and selene 0.33.0 (sha256-verified)
         run: |
@@ -62,6 +66,9 @@ jobs:
   test:
     name: Test (${{ matrix.name }})
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
     continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
@@ -81,8 +88,9 @@ jobs:
             sha256: ''
             experimental: true
     steps:
-      # actions/checkout v7
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Neovim ${{ matrix.tag }} (sha256-verified)
         env:
@@ -112,10 +120,14 @@ jobs:
 
   test-macos:
     name: Test (macOS, nvim stable)
-    runs-on: macos-14
+    runs-on: macos-15
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      # actions/checkout v7
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Neovim v0.13.0 (sha256-verified)
         run: |
@@ -131,11 +143,15 @@ jobs:
         run: bash scripts/test.sh all --fetch-deps
 
   vim:
-    name: Vim shim (stub until tests/vim lands)
+    name: Vim shim (tests/vim)
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
-      # actions/checkout v7
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Vim (Ubuntu 24.04 package, Vim 9.1)
         run: |
@@ -144,13 +160,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends vim
           vim --version | head -1
 
-      # P8 adds integrations/nvim/tests/vim/run.sh (vim -Nu NONE -es with a stub lazyhub on PATH).
-      - name: Run tests/vim if present
+      # tests/vim/run.sh exits nonzero if a test fails or vim is missing. It must exist: no skip path.
+      - name: Vim shim tests
         working-directory: integrations/nvim
         run: |
           set -euo pipefail
-          if [ -f tests/vim/run.sh ]; then
-            bash tests/vim/run.sh
-          else
-            echo "tests/vim/run.sh not present yet: skipping"
-          fi
+          test -f tests/vim/run.sh
+          ls tests/vim/test_*.vim
+          bash tests/vim/run.sh
