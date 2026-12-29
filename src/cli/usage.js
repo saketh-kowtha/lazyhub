@@ -11,6 +11,7 @@ export const USAGE = `lazyhub - keyboard-driven GitHub TUI
 Usage:
   lazyhub                         open the TUI for the current repository
   lazyhub --repo owner/name       open that repository instead of the detected one
+  lazyhub owner/name              open that repository (same as --repo)
   lazyhub <reference>             open a PR or issue directly
   lazyhub <command> [options]
 
@@ -53,6 +54,30 @@ Options:
 `
 
 /**
+ * @param {string|undefined} value
+ * @returns {string|null} why the --repo value is unusable, or null
+ */
+function repoValueError(value) {
+  if (!value || value.startsWith('-')) return '--repo needs owner/name'
+  // Same check onboarding applies to a typed repository (isOwnerName).
+  if (!isOwnerName(value)) return `invalid repository ${JSON.stringify(value.slice(0, 80))}: expected owner/name`
+  return null
+}
+
+const BARE_REPO_TWICE = 'repository may be given only once: use either --repo or a bare owner/name'
+
+/**
+ * A lone positional that is a repository name and not a PR/issue reference.
+ *
+ * @param {string[]} positional
+ * @param {{hosts?: string[]}} opts
+ * @returns {boolean}
+ */
+function isBareRepository(positional, opts) {
+  return positional.length === 1 && !parseItemReference(positional[0], opts).ok && isOwnerName(positional[0])
+}
+
+/**
  * Classify the TUI-mode arguments (everything after the node + script paths).
  *
  * @param {string[]} args
@@ -73,14 +98,18 @@ export function parseCliArgs(args, opts = {}) {
       if (repo !== undefined) return { error: '--repo may be given only once' }
       const value = arg === '--repo' ? args[i + 1] : arg.slice('--repo='.length)
       if (arg === '--repo') i += 1
-      if (!value || value.startsWith('-')) return { error: '--repo needs owner/name' }
-      // Same check onboarding applies to a typed repository (isOwnerName).
-      if (!isOwnerName(value)) return { error: `invalid repository ${JSON.stringify(value.slice(0, 80))}: expected owner/name` }
+      const bad = repoValueError(value)
+      if (bad) return { error: bad }
       repo = value
       continue
     }
     if (arg.startsWith('-')) return { error: `unknown option: ${arg}` }
     positional.push(arg)
+  }
+  // A lone `owner/name` that is not a reference is a repository, same as --repo.
+  if (isBareRepository(positional, opts)) {
+    if (repo !== undefined) return { error: BARE_REPO_TWICE }
+    repo = positional.pop()
   }
   if (onboarding && repo) return { error: '--onboarding and --repo cannot be combined: --repo already names the repository' }
   const withRepo = out => (repo ? { ...out, repo } : out)

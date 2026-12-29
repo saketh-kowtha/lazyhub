@@ -80,6 +80,7 @@
     <h2 id="usage">Usage</h2>
     <pre><code>lazyhub                              open the TUI for the current repository
 lazyhub --repo owner/name            open that repository instead of the detected one
+lazyhub owner/name                   open that repository (same as --repo)
 lazyhub &lt;reference&gt;                  open a PR or issue directly
 lazyhub &lt;command&gt; [options]</code></pre>
     <p>A reference is one of these forms:</p>
@@ -99,9 +100,9 @@ lazyhub &lt;command&gt; [options]</code></pre>
       <caption class="sr-only">Options</caption>
       <thead><tr><th scope="col">Flag</th><th scope="col">What it does</th></tr></thead>
       <tbody>
-        <tr><th scope="row"><code>--repo owner/name</code></th><td>Opens this repository for this launch only. It is not saved. On GitHub Enterprise Server, set <code>GH_HOST</code> as well.</td></tr>
+        <tr><th scope="row"><code>--repo owner/name</code></th><td>Opens this repository for this launch only. A bare <code>owner/name</code> does the same, and you can give only one of the two. It is not saved. On GitHub Enterprise Server, set <code>GH_HOST</code> as well.</td></tr>
         <tr><th scope="row"><code>--mouse</code></th><td>Enables mouse scrolling.</td></tr>
-        <tr><th scope="row"><code>--onboarding</code></th><td>Runs the first-run setup again. It cannot be combined with <code>--repo</code>.</td></tr>
+        <tr><th scope="row"><code>--onboarding</code></th><td>Runs the first-run setup again. It cannot be combined with <code>--repo</code> or a bare <code>owner/name</code>.</td></tr>
         <tr><th scope="row"><code>-v</code>, <code>--version</code></th><td>Prints the version and exits.</td></tr>
         <tr><th scope="row"><code>-h</code>, <code>--help</code></th><td>Prints the help and exits.</td></tr>
       </tbody>

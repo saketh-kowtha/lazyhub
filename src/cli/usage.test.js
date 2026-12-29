@@ -37,6 +37,32 @@ describe('parseCliArgs', () => {
     expect(USAGE).toContain('GH_HOST=host lazyhub --repo owner/name')
   })
 
+  it('treats a bare owner/name as --repo for this launch (cli-bare-repo)', () => {
+    expect(parseCliArgs(['cli/cli'])).toEqual({ ref: null, repo: 'cli/cli' })
+    expect(parseCliArgs(['--mouse', 'octo/cat.js'])).toEqual({ ref: null, repo: 'octo/cat.js' })
+    expect(USAGE).toContain('lazyhub owner/name')
+  })
+
+  it('rejects a bare repository beside --repo or --onboarding (cli-bare-repo)', () => {
+    expect(parseCliArgs(['--repo', 'a/b', 'c/d']).error).toMatch(/repository may be given only once/)
+    expect(parseCliArgs(['c/d', '--repo', 'a/b']).error).toMatch(/repository may be given only once/)
+    expect(parseCliArgs(['--onboarding', 'c/d']).error).toMatch(/cannot be combined/)
+    expect(parseCliArgs(['a/b', 'c/d']).error).toMatch(/at most one/)
+    expect(parseCliArgs(['a/b/c']).error).toMatch(/not a PR or issue reference/)
+    expect(parseCliArgs(['not a repo']).error).toMatch(/not a PR or issue reference/)
+  })
+
+  it('still parses references and leaves subcommand names alone (cli-bare-repo)', () => {
+    expect(parseCliArgs(['octo/cat#12']).ref).toMatchObject({ repo: 'octo/cat' })
+    expect(parseCliArgs(['#12']).ref).toBeTruthy()
+    expect(parseCliArgs(['12']).ref).toBeTruthy()
+    expect(parseCliArgs(['https://github.com/octo/cat/pull/12']).ref).toMatchObject({ repo: 'octo/cat' })
+    for (const name of ['queue', 'doctor', 'why-red', 'status']) {
+      expect(parseCliArgs([name]).repo).toBeUndefined()
+      expect(parseCliArgs([name]).error).toMatch(/not a PR or issue reference/)
+    }
+  })
+
   it('rejects unknown options and multiple references', () => {
     expect(parseCliArgs(['--nope']).error).toBe('unknown option: --nope')
     expect(parseCliArgs(['o/r#1', 'o/r#2']).error).toMatch(/at most one/)
