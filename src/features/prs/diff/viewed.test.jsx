@@ -272,6 +272,21 @@ describe('concurrent writes and reloads (#795 review)', () => {
     expect(currentState.viewedCount).toBe(2)
   })
 
+  it('five successful toggles cost no re-read of the marks and are saved to the disk cache', async () => {
+    await mount()
+    expect(listPRFileViewedStates).toHaveBeenCalledTimes(1)
+    for (const index of [0, 1, 2, 3, 0]) {
+      await focusFile(index)
+      const before = markFileAsViewed.mock.calls.length + unmarkFileAsViewed.mock.calls.length
+      await gv()
+      await waitForExpectation(() => expect(markFileAsViewed.mock.calls.length + unmarkFileAsViewed.mock.calls.length).toBe(before + 1))
+      await waitForExpectation(() => expect(currentState.savingViewedPaths.size).toBe(0))
+    }
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(listPRFileViewedStates).toHaveBeenCalledTimes(1)
+    expect(states()).toEqual({ 'src/a.js': 'VIEWED', 'src/b.js': 'VIEWED', 'docs/guide.md': 'VIEWED', 'README.md': 'VIEWED' })
+  })
+
   it('r reloads marks that failed to load', async () => {
     listPRFileViewedStates.mockRejectedValueOnce(new Error('boom'))
     renderWithProviders(<DiffSession repo="owner/repo" prNumber={4303} onBack={() => {}} onViewComments={() => {}} />)

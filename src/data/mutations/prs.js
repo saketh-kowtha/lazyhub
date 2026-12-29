@@ -18,14 +18,14 @@
  */
 
 import { defineMutation, runMutation } from './core.js'
-import { identityKey, queryClient } from '../queryClient.js'
+import { identityKey, queryClient, keyString } from '../queryClient.js'
 import {
   mergePR, closePR, markPRReady, convertPRToDraft, editPRBase, reviewPR,
   enableAutoMerge, disableAutoMerge, editPRMembers, createPR,
   addPRComment, addPRLineComment, replyToComment, editPRComment, deletePRComment, resolveThread,
   rerunCheckRun, markFileAsViewed, unmarkFileAsViewed,
 } from '../../executor.js'
-import { prViewedKey, withViewedState } from '../prViewed.js'
+import { prViewedKey, withViewedState, persistViewed } from '../prViewed.js'
 
 /**
  * Query functions (by name, as `useGh` keys them) whose deps start with `(repo, prNumber)`.
@@ -166,9 +166,9 @@ const setViewedMutation = defineMutation({
     return result
   },
   // No snapshot patch here (core.js would undo a whole-object snapshot, which a concurrent toggle of another
-  // file replaces): `setFileViewedDeclared` patches and reverts per path. A write also re-reads the marks, which
-  // drops any read that started before it, and does so on failure too (the remote outcome may be ambiguous).
-  invalidates: (_result, [repo, number]) => [prViewedKey(repo, number)],
+  // file replaces): `setFileViewedDeclared` patches and reverts per path. A failure re-reads the marks (the
+  // remote outcome may be ambiguous); a success never does, since a re-read is up to 30 pages per press.
+  invalidates: (result, [repo, number]) => (result ? [] : [prViewedKey(repo, number)]),
   invalidateOnError: true,
 })
 
@@ -189,7 +189,12 @@ export async function setFileViewedDeclared(repo, number, pullRequestId, path, v
   const before = new Map(queryClient.getQueryData(key)?.states || []).get(path) ?? 'UNVIEWED'
   queryClient.updateQueryData(key, prev => withViewedState(prev, path, viewed ? 'VIEWED' : 'UNVIEWED'))
   try {
-    return await runMutation(setViewedMutation, [repo, number, pullRequestId, path, viewed])
+    const result = await runMutation(setViewedMutation, [repo, number, pullRequestId, path, viewed])
+    // The cache already holds the confirmed mark: keep the disk copy in step. A read that started before this
+    // write could land with the old state, so only then (rare: first load, `r`) drop it and read once more.
+    persistViewed(repo, number, queryClient.getQueryData(key))
+    if (queryClient.isInflight(keyString(key))) queryClient.invalidate(key)
+    return result
   } catch (err) {
     queryClient.updateQueryData(key, prev => withViewedState(prev, path, before))
     throw err

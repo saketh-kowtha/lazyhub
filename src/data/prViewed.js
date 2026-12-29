@@ -8,6 +8,7 @@
  */
 import { listPRFileViewedStates } from '../executor.js'
 import { ghQueryKey } from './ghKeys.js'
+import { scopedCacheKey, cacheIdentity, writeCache } from '../cache.js'
 
 /**
  * Read every file's viewed state (all pages), at low priority so it never queues ahead of the diff.
@@ -43,4 +44,16 @@ export function withViewedState(prev, path, state) {
     ? prev.states.map(entry => (entry[0] === path ? [path, state] : entry))
     : [...prev.states, [path, state]]
   return { ...prev, states }
+}
+
+/**
+ * Write the marks now in the memory cache to the disk cache (a confirmed toggle), under the key
+ * `useGh(loadPRViewed, [repo, number])` reads.
+ * @param {string} repo
+ * @param {number} number
+ * @param {unknown} data
+ */
+export function persistViewed(repo, number, data) {
+  if (!data) return
+  writeCache(scopedCacheKey([repo, loadPRViewed.name, [repo, number]]), data, { repo, host: cacheIdentity().host, op: loadPRViewed.name })
 }
