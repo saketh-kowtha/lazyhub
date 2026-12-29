@@ -58,6 +58,8 @@ Commands:
   doctor [--json]                 check setup and auth (--coverage adds review-coverage evidence)
   ai status | login enable|disable <cli>
                                   AI providers; opt in to a CLI's own subscription login
+  skill install [--claude|--codex|--agy] [--print] [--force] [--project]
+                                  write a SKILL.md that tells agents when to use lazyhub
   feedback [--print]              open a pre-filled issue with redacted diagnostics
   status                          print ambient review/CI/notification counts
   watch-only [--repo owner/name]  read-only coverage report
@@ -75,7 +77,8 @@ For agents and scripts (non-interactive, read-only, never prompts):
   merge-readiness <pr> --json     what blocks the PR from merging, in one answer
   file-history <path> --json      who changed a file, when, and the PR behind each commit
   merged <since> --json           PRs merged since YYYY-MM-DD, with merger and approvers
-                                  (all take --repo owner/name; details: lazyhub queue --help)
+                                  (all take --repo owner/name; --fields a,b.c or --compact
+                                  for smaller output; details: lazyhub queue --help)
   doctor --json                   setup and coverage report as JSON
   status --format json            cached review/CI/notification counts as JSON
 

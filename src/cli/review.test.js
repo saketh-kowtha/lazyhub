@@ -195,3 +195,49 @@ describe('lazyhub review commands --json (#627)', () => {
     expect(parseReviewArgs('evidence', ['https://ghe.example.com/a/b/pull/3', '--json'], { hosts: ['ghe.example.com'] }).args).toEqual({ repo: 'a/b', number: 3 })
   })
 })
+
+describe('--fields and --compact (#826)', () => {
+  it('parses --fields (both spellings) and --compact into core inputs', () => {
+    expect(parseReviewArgs('why-red', ['7', '--fields', 'state, checks.name', '--compact', '--json']).args).toEqual({ number: 7, fields: ['state', 'checks.name'], compact: true })
+    expect(parseReviewArgs('queue', ['--fields=truncation', '--json']).args).toEqual({ fields: ['truncation'] })
+    expect(parseReviewArgs('queue', ['--compact', '--compact', '--json']).error).toMatch(/--compact may be given only once/)
+    expect(parseReviewArgs('queue', ['--fields', 'a', '--fields', 'b', '--json']).error).toMatch(/only once/)
+    expect(parseReviewArgs('queue', ['--fields', '--json']).error).toMatch(/--fields needs a value/)
+  })
+
+  it('--fields prints the selected data inside the full envelope', async () => {
+    const r = await cli('merge-readiness', ['7', '--repo', REPO, '--fields', 'ready,checks.state', '--json'])
+    expect(r.code).toBe(EXIT.OK)
+    const body = JSON.parse(r.stdout)
+    expect(Object.keys(body.data)).toEqual(['ready', 'checks'])
+    expect(Object.keys(body.data.checks)).toEqual(['state'])
+    expect(body).toMatchObject({ schema_version: 1, tool: 'merge_readiness', selection: { mode: 'fields', fields: ['ready', 'checks.state'] } })
+    expect(validateSchema(body, ENVELOPE_SCHEMA)).toEqual([])
+  })
+
+  it('--compact prints fewer bytes than the default, on one line', async () => {
+    const full = await cli('why-red', ['7', '--repo', REPO, '--json'])
+    const compact = await cli('why-red', ['7', '--repo', REPO, '--compact', '--json'])
+    expect(compact.code).toBe(EXIT.OK)
+    expect(compact.stdout.trim().split('\n')).toHaveLength(1)
+    expect(compact.stdout.length).toBeLessThan(full.stdout.length)
+    expect(JSON.parse(compact.stdout).selection).toEqual({ mode: 'compact' })
+  })
+
+  it('an unknown field is invalid_args, exit 2, listing the valid names, with no gh call', async () => {
+    gh.calls.length = 0
+    const r = await cli('why-red', ['7', '--repo', REPO, '--fields', 'state,bogus', '--json'])
+    expect(r.code).toBe(EXIT.USAGE)
+    expect(r.preflight).not.toHaveBeenCalled()
+    expect(gh.calls).toEqual([])
+    const body = JSON.parse(r.stdout)
+    expect(validateSchema(body, ERROR_SCHEMA)).toEqual([])
+    expect(body.error).toMatchObject({ code: 'INVALID_ARGUMENTS', class: 'invalid_args' })
+    expect(body.error.message).toMatch(/unknown field "bogus" for why_ci_red; valid top-level fields: state, base_branch, total_failing, pending, not_analysed, checks/)
+  })
+
+  it('the help text documents both flags', () => {
+    expect(REVIEW_USAGE).toMatch(/--fields a,b\.c/)
+    expect(REVIEW_USAGE).toMatch(/--compact/)
+  })
+})
