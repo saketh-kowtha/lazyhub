@@ -150,6 +150,39 @@ export function annotateDiff(diffText) {
 }
 
 /**
+ * Build the user message for a code review request and say how much of the diff it carries.
+ * Only the first MAX_DIFF_CHARS of the annotated diff are sent, so the caller must be able to
+ * tell the user when that cut something off (never a silent truncation).
+ * @param {object} opts
+ * @param {string} opts.diff      - Raw unified diff text
+ * @param {string} opts.prTitle   - PR title for context
+ * @param {string} opts.prBody    - PR description (+72% F1 improvement)
+ * @returns {{text: string, coverage: {truncated: boolean, shownChars: number, totalChars: number}}}
+ */
+export function buildReviewPrompt({ diff, prTitle, prBody }) {
+  const annotated = annotateDiff(diff || '')
+  const truncated = annotated.slice(0, MAX_DIFF_CHARS)
+
+  // PR description is the highest-value context (+72% F1 per research)
+  // Put it BEFORE the diff so the model reads intent before code
+  const text = [
+    `PR Title: ${prTitle || '(untitled)'}`,
+    prBody ? `PR Description:\n${prBody.slice(0, 500)}` : null,
+    '',
+    '--- Diff (line numbers shown inline as "NNNN: + code") ---',
+    truncated || '(empty diff)',
+  ].filter(s => s !== null).join('\n')
+  return {
+    text,
+    coverage: {
+      truncated: annotated.length > truncated.length,
+      shownChars: truncated.length,
+      totalChars: annotated.length,
+    },
+  }
+}
+
+/**
  * Build the user message for a code review request.
  * @param {object} opts
  * @param {string} opts.diff      - Raw unified diff text
@@ -157,17 +190,6 @@ export function annotateDiff(diffText) {
  * @param {string} opts.prBody    - PR description (+72% F1 improvement)
  * @returns {string} User message text
  */
-export function buildUserPrompt({ diff, prTitle, prBody }) {
-  const annotated = annotateDiff(diff || '')
-  const truncated = annotated.slice(0, MAX_DIFF_CHARS)
-
-  // PR description is the highest-value context (+72% F1 per research)
-  // Put it BEFORE the diff so the model reads intent before code
-  return [
-    `PR Title: ${prTitle || '(untitled)'}`,
-    prBody ? `PR Description:\n${prBody.slice(0, 500)}` : null,
-    '',
-    '--- Diff (line numbers shown inline as "NNNN: + code") ---',
-    truncated || '(empty diff)',
-  ].filter(s => s !== null).join('\n')
+export function buildUserPrompt(opts) {
+  return buildReviewPrompt(opts).text
 }

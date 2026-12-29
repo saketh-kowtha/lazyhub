@@ -125,10 +125,12 @@ ai_review_enabled = false   # default true</code></pre>
     <p>The first rule that applies wins:</p>
     <ol>
       <li><code>LAZYHUB_AI_PROVIDER</code> set to a provider id. If that provider is not available, lazyhub reports why and does not fall back.</li>
-      <li><code>[defaults].ai_provider = "openai-compatible"</code>. This is the only value of that key that changes the choice today.</li>
-      <li>Otherwise the first available provider in this order: <code>claude-code</code>, <code>codex</code>, <code>gemini-cli</code>, <code>anthropic-api</code>. The OpenAI-compatible provider is never picked automatically.</li>
+      <li><code>[ai.review].provider</code> set to a provider id (<code>claude-code</code>, <code>codex</code>, <code>gemini-cli</code>, <code>anthropic-api</code>, <code>openai-compatible</code>). If that provider is not ready, the review stops and says why and what to do next; it does not quietly use another one. Set <code>[ai.review].fallback = true</code> to try the automatic order instead.</li>
+      <li>The older <code>[defaults].ai_provider</code>, when your own file sets it. It works like <code>[ai.review].provider</code>; the setting above wins when both are set.</li>
+      <li>Otherwise (<code>provider = "auto"</code>, the default) the first available provider in this order: <code>claude-code</code>, <code>codex</code>, <code>gemini-cli</code>, <code>anthropic-api</code>. The OpenAI-compatible provider is never picked automatically.</li>
     </ol>
-    <p>When the PR author looks like an AI agent (a login that names Copilot, Claude, Codex or Gemini), lazyhub tries to use a provider from a different family. The pairs are set in <code>[ai.second_opinion.map]</code>, and <code>[ai.second_opinion].enabled = false</code> turns this off. It does not apply when a provider is forced as above.</p>
+    <p>When the PR author looks like an AI agent (a login that names Copilot, Claude, Codex or Gemini), lazyhub tries to use a provider from a different family. The pairs are set in <code>[ai.second_opinion.map]</code>, and <code>[ai.second_opinion].enabled = false</code> turns this off. It applies only when the provider is <code>auto</code>; a provider you chose is used as chosen.</p>
+    <p><code>[ai.review].timeout_ms</code> (10000 to 300000, default 120000) is how long a review may take, for every provider. The Anthropic API provider uses the key saved in <code>[ai].anthropic_api_key</code> first, then <code>ANTHROPIC_API_KEY</code>. A review sends the first 16,000 characters of the annotated diff; when a diff is longer, lazyhub tells you how much was reviewed.</p>
     <p>Check what is ready with <code>lazyhub ai status</code>, or <code>lazyhub doctor --ai</code>. The report shows each provider, its auth mode, and why one is unavailable. It never prints a credential.</p>
 
     <h2 id="setup">Setup</h2>
@@ -150,8 +152,8 @@ codex = false</code></pre>
     <p>Set <code>ANTHROPIC_API_KEY</code>. This provider is used when no CLI provider is available.</p>
     <h3 id="setup-compat">OpenAI-compatible endpoint</h3>
     <p>Point lazyhub at a server that implements the OpenAI Chat Completions API. Ollama at its default address is one example:</p>
-    <pre tabindex="0" role="group" aria-label="Code example"><code>[defaults]
-ai_provider = "openai-compatible"
+    <pre tabindex="0" role="group" aria-label="Code example"><code>[ai.review]
+provider = "openai-compatible"
 
 [ai.openai_compatible]
 base_url = "http://localhost:11434/v1"

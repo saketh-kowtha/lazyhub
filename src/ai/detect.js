@@ -6,7 +6,8 @@
  *
  * Override mechanisms (in order of precedence):
  *  1. LAZYHUB_AI_PROVIDER env var — hardest override, useful for CI
- *  2. Default priority list below
+ *  2. [ai.review].provider, then the legacy [defaults].ai_provider (#900)
+ *  3. Default priority list below ("auto")
  *
  * Detection results are cached in-module for the session lifetime.
  * Call clearDetectionCache() in tests to reset.
@@ -124,38 +125,96 @@ async function detectAll() {
   return results
 }
 
+// Choices the settings schema accepts that this build has no provider module for yet.
+const NOT_BUILT_IN = { agy: 'agy is not supported by this lazyhub build yet' }
+
+// One fixed next step per provider; CLI output never reaches these strings.
+const NEXT_STEP = {
+  'claude-code': 'Run `claude setup-token` and export CLAUDE_CODE_OAUTH_TOKEN, or set ANTHROPIC_API_KEY',
+  codex: 'Set CODEX_API_KEY, or run `lazyhub ai login enable codex` after `codex login`',
+  'gemini-cli': 'Set GEMINI_API_KEY, or run `lazyhub ai login enable gemini-cli`',
+  'anthropic-api': 'Save a key in [ai].anthropic_api_key or set ANTHROPIC_API_KEY',
+  'openai-compatible': 'Fill in [ai.openai_compatible] base_url and model',
+  agy: 'Pick another provider for now',
+}
+
 /**
- * Select the best available provider.
+ * Which provider the user asked for.
+ * Precedence: LAZYHUB_AI_PROVIDER, `[ai.review].provider`, then the legacy `[defaults].ai_provider`
+ * (set by the user's file; the old shipped value "claude-code" is not a choice, it is what auto picks).
  *
- * Honour LAZYHUB_AI_PROVIDER env override first.
- * Otherwise iterate the priority list and return the first available.
+ * @param {Record<string, any>} config
+ * @returns {{id: string|null, fallback: boolean}} id is null for "auto"
+ */
+function requestedReviewProvider(config) {
+  const review = config.ai?.review || {}
+  const fallback = review.fallback === true
+  if (process.env.LAZYHUB_AI_PROVIDER) return { id: process.env.LAZYHUB_AI_PROVIDER, fallback }
+  if (review.provider && review.provider !== 'auto') return { id: review.provider, fallback }
+  const legacy = config.defaults?.ai_provider
+  if (legacy && legacy !== 'claude-code') return { id: legacy, fallback }
+  return { id: null, fallback }
+}
+
+/**
+ * Providers that are ready now, for the "use X instead" part of an unavailable error.
+ * @returns {Promise<Array<{provider: string, displayName: string}>>}
+ */
+async function readyAlternatives() {
+  const all = await detectAll()
+  return all
+    .filter(({ provider, result }) => provider.id !== 'openai-compatible' && result.available)
+    .map(({ provider }) => ({ provider: provider.id, displayName: provider.displayName }))
+}
+
+/**
+ * The structured error for an explicit choice that cannot run.
+ * @param {string} id
+ * @param {string} displayName
+ * @param {string} reason
+ * @returns {Promise<AIError>}
+ */
+async function unavailable(id, displayName, reason) {
+  const alternatives = await readyAlternatives()
+  const ready = alternatives.length ? ` (ready now: ${alternatives.map(a => a.provider).join(', ')})` : ''
+  const nextStep = `${NEXT_STEP[id] || 'Fix it'}, or set [ai.review].provider = "auto"${ready}`
+  return new AIError(
+    `${displayName} is not ready: ${reason}. ${nextStep}`,
+    { code: 'provider-unavailable', provider: id, reason, nextStep, alternatives }
+  )
+}
+
+/**
+ * Select the provider for a review.
+ *
+ * An explicit choice (env, `[ai.review].provider`, legacy alias) is honoured or fails with the
+ * reason: no silent switch to another provider unless `[ai.review].fallback = true`. Only "auto"
+ * walks the priority list and applies second-opinion routing.
  *
  * @param {object} [root0]
  * @param {object|string} [root0.authorHint]
- * @returns {Promise<object>} The selected provider module
+ * @returns {Promise<{provider: object, secondOpinion: object|null}>}
+ * @throws {AIError} code 'no-provider' (nothing ready, or unknown id) or 'provider-unavailable'
+ *   (with reason, nextStep and alternatives)
  */
 export async function selectProvider({ authorHint } = {}) {
-  const envOverride = process.env.LAZYHUB_AI_PROVIDER
   const config = loadConfig()
-  const configOverride = config.defaults?.ai_provider === 'openai-compatible' ? 'openai-compatible' : null
-  const forced = envOverride || configOverride
+  const { id: forced, fallback } = requestedReviewProvider(config)
   if (forced) {
     const p = PROVIDERS.find(p => p.id === forced)
-    if (!p) {
+    if (!p && !NOT_BUILT_IN[forced]) {
       throw new AIError(
         `AI provider "${forced}" is not known (supported: ${PROVIDERS.map(p => p.id).join(', ')})`,
         { code: 'no-provider' }
       )
     }
-    const detection = await p.detect()
-    if (!detection.available) {
-      throw new AIError(
-        `Provider "${forced}" is not available: ${detection.reason || 'unknown reason'}`,
-        { code: 'provider-unavailable', provider: forced }
-      )
+    const detection = p ? await p.detect() : { available: false, reason: NOT_BUILT_IN[forced] }
+    if (p && detection.available) return { provider: p, secondOpinion: null }
+    if (!fallback) {
+      throw await unavailable(forced, p?.displayName || forced, detection.reason || 'unknown reason')
     }
-    return { provider: p, secondOpinion: null }
   }
+
 
   const allResults = await detectAll()
   const winner = allResults.find(({ provider, result }) => provider.id !== 'openai-compatible' && result.available)

@@ -34,7 +34,6 @@ name = "lazyhub-dark"    # lazyhub-dark | lazyhub-light | github-dark | github-l
 
 # ── Defaults ─────────────────────────────────────────────────────────────
 [defaults]
-ai_provider = "claude-code"   # claude-code | codex | gemini-cli | anthropic-api | openai-compatible
 repo        = ""              # owner/name saved by first-run onboarding; used only when no repo is detected from the current directory
 repo_host   = ""              # host that repo belongs to; the saved repo is ignored under a different GH_HOST
 
@@ -1739,6 +1738,12 @@ base_url   = "http://localhost:11434/v1"
 api_key    = ""
 model      = "qwen2.5-coder:32b"
 timeout_ms = 60000
+
+# #900: which provider reviews a PR. [ai].provider above is for the assistant (chat) only.
+[ai.review]
+provider   = "auto"   # auto | claude-code | codex | agy | gemini-cli | anthropic-api | openai-compatible
+timeout_ms = 120000   # 10000..300000, one value for every provider
+fallback   = false    # true: if the chosen provider is not ready, try the auto order instead of failing
 
 # #364: opt in per CLI to use its own subscription login in place (real HOME, tools off).
 # Needs a CLI version whose --help proves the hardening flags; otherwise it stays unavailable.

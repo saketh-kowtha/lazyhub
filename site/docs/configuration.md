@@ -96,7 +96,6 @@ Built from `src/config/defaultConfig.toml` (panes: prs, issues, branches, action
 
 | Key | Default | Notes |
 | --- | --- | --- |
-| `ai_provider` | `"claude-code"` | claude-code \| codex \| gemini-cli \| anthropic-api \| openai-compatible |
 | `repo` | `""` | owner/name saved by first-run onboarding; used only when no repo is detected from the current directory |
 | `repo_host` | `""` | host that repo belongs to; the saved repo is ignored under a different GH_HOST |
 
@@ -236,6 +235,14 @@ Built from `src/config/defaultConfig.toml` (panes: prs, issues, branches, action
 | `api_key` | `""` |  |
 | `model` | `"qwen2.5-coder:32b"` |  |
 | `timeout_ms` | `60000` |  |
+
+### `[ai.review]`
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `provider` | `"auto"` | auto \| claude-code \| codex \| agy \| gemini-cli \| anthropic-api \| openai-compatible |
+| `timeout_ms` | `120000` | 10000..300000, one value for every provider |
+| `fallback` | `false` | true: if the chosen provider is not ready, try the auto order instead of failing |
 
 ### `[ai.login]`
 
