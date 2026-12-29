@@ -1,0 +1,14 @@
+{
+  "blocking": ["CI gate"],
+  "informational": ["PTY E2E (macos-latest)"],
+  "mainOnly": [
+    "Check (Node 22, coverage)",
+    "Test (Node 20)",
+    "PTY E2E (macos-latest)",
+    "TUI memory budget (512 MB)",
+    "TUI vitals",
+    "TERM=linux PTY smoke",
+    "Alpine (musl) smoke",
+    "Windows smoke"
+  ]
+}
