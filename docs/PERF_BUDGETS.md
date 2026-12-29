@@ -32,6 +32,7 @@ download) costs far more than that or fails an exact assertion.
 | Each further list page, G to the footer count growing | 1,800 ms | ~490 ms |
 | `d` on a PR to the first diff file | 1,800 ms (2 round trips + 1,200) | ~0 ms prefetched, ~380 ms cold |
 | Conversation first comments | 1,200 ms | ~415 ms |
+| File-tree model, 3,000 files in one folder (#789): build / one 40-row window / fold + window (best of 5) | 15 ms / 1 ms / 2 ms | ~1.7 ms / 0.01 ms / 0.04 ms |
 | Peak RSS across the whole run | 186 MB (`LAZYHUB_PERF_RSS_MB`, #621) | 157 to 161 MB (was 200 to 239 MB uncapped) |
 
 Exact assertions (no tolerance):

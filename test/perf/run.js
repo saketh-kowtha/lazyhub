@@ -28,6 +28,7 @@ import pty from 'node-pty'
 import { nodePtyProblem, skipOrFail, TerminalScreen } from '../pty/fixtures.js'
 import { installShim } from '../support/gh-shim/shim.mjs'
 import { removeTempDir } from './vitals-lib.js'
+import { measureTree } from './tree-budget.js'
 import { SEARCH_CAP, SIZES } from '../support/gh-shim/perf.mjs'
 
 const ROOT = new URL('../..', import.meta.url).pathname
@@ -52,6 +53,10 @@ export const BUDGETS = {
   rssMb: Number(process.env.LAZYHUB_PERF_RSS_MB || 186),
   // Each further page of a list: one call (G to the footer count growing).
   perPageMs: DELAY_MS + 1500,
+  // File-tree model on the 3,000-file diff (#789, test/perf/tree-budget.js): best of 5, slowest local run x ~2.5.
+  treeBuildMs: 15,
+  treeWindowMs: 1,
+  treeToggleMs: 2,
 }
 
 const ptyProblem = nodePtyProblem(pty, ROOT)
@@ -194,6 +199,17 @@ async function scenario(name, run) {
     process.stdout.write(`FAIL ${name}: ${error.message}\n  last gh calls: ${calls().slice(-5).map(c => c.args.filter(a => !a.startsWith('query=')).join(' ').slice(0, 140)).join(' | ')}\n`)
   }
 }
+
+// The explorer's tree model on the 3,000-file diff: pure CPU, best of 5 so one cold JIT run cannot fail it.
+await scenario('tree', async () => {
+  const runs = Array.from({ length: 5 }, measureTree)
+  const best = key => Math.min(...runs.map(r => r[key]))
+  const tree = { rows: runs[0].rows, buildMs: best('buildMs'), windowMs: best('windowMs'), toggleMs: best('toggleMs') }
+  record('tree', { rows: tree.rows, buildMs: +tree.buildMs.toFixed(2), windowMs: +tree.windowMs.toFixed(3), toggleMs: +tree.toggleMs.toFixed(3) })
+  assert.ok(tree.buildMs <= BUDGETS.treeBuildMs, `building the ${SIZES.files}-file tree took ${tree.buildMs.toFixed(1)} ms (budget ${BUDGETS.treeBuildMs} ms)`)
+  assert.ok(tree.windowMs <= BUDGETS.treeWindowMs, `one 40-row tree window took ${tree.windowMs.toFixed(2)} ms (budget ${BUDGETS.treeWindowMs} ms)`)
+  assert.ok(tree.toggleMs <= BUDGETS.treeToggleMs, `folding a folder took ${tree.toggleMs.toFixed(2)} ms (budget ${BUDGETS.treeToggleMs} ms)`)
+})
 
 try {
   await waitFor('My open PRs', 0, 'the Focus screen')
