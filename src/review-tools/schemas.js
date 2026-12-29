@@ -37,6 +37,8 @@ export const ENVELOPE_SCHEMA = obj({
   notices: arr(str),
   // Present only for a partial read (then `complete` is false); at most 50 entries, a cut is a notice.
   partial: arr(PARTIAL_ENTRY),
+  // Present only when `--fields` or `--compact` was used (#826): `data` then holds only those fields.
+  selection: obj({ mode: { enum: ['fields', 'compact'] }, fields: arr(str) }, ['mode']),
   untrusted: obj({ note: str, fields: arr(str) }),
   data: { type: 'object' },
 }, ['schema_version', 'tool', 'repo', 'generated_at', 'complete', 'notices', 'untrusted', 'data'])
