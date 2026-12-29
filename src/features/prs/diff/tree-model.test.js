@@ -92,6 +92,17 @@ describe('tree model', () => {
     expect(same.oldPath).toBe(null)
   })
 
+  it('shows both rows when a file and a folder share a name', () => {
+    const model = createTreeModel([file('docs', { changeType: 'DELETED' }), file('docs/x.md', { changeType: 'ADDED' })])
+    expect(model.window(0, 10).rows.map(r => [r.type, r.name, r.path])).toEqual([
+      ['file', 'docs', 'docs'],
+      ['dir', 'docs', 'docs'],
+      ['file', 'x.md', 'docs/x.md'],
+    ])
+    const rows = buildTreeRows([{ filename: 'docs', addCount: 0, delCount: 3 }, { filename: 'docs/x.md', addCount: 3, delCount: 0 }])
+    expect(rows.map(r => [r.type, r.name])).toEqual([['file', 'docs'], ['dir', 'docs'], ['file', 'x.md']])
+  })
+
   it('handles an empty list', () => {
     const model = createTreeModel([])
     expect(model.total).toBe(0)

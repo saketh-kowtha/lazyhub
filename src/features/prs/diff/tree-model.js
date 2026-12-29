@@ -55,12 +55,14 @@ export function createTreeModel(files, options = {}) {
     let node = root
     for (let i = 0; i < parts.length; i++) {
       const isFile = i === parts.length - 1
-      let child = node.index.get(parts[i])
+      // A file and a folder can share a name (delete `docs`, add `docs/x.md`): key them apart.
+      const key = (isFile ? 'f:' : 'd:') + parts[i]
+      let child = node.index.get(key)
       if (!child) {
         child = isFile
           ? { dir: false, name: parts[i], parent: node, count: 1, ...file }
           : newDir(parts[i], parts.slice(0, i + 1).join('/'), node)
-        node.index.set(parts[i], child)
+        node.index.set(key, child)
         node.children.push(child)
       }
       node = child
@@ -116,7 +118,7 @@ export function createTreeModel(files, options = {}) {
         type: 'file', name: node.name, depth, prefix, index, path: node.path, filename: node.path,
         oldPath: node.oldPath, changeType: node.changeType, addCount: node.addCount, delCount: node.delCount,
         threadCount: node.threadCount,
-        // Filled by later lanes: viewed (#790), drafts, checks.
+        // Filled by later lanes: viewed (#795), drafts, checks.
         viewed: null, drafts: null, checks: null,
       }
 
