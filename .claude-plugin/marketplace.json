@@ -1,0 +1,12 @@
+{
+  "name": "lazyhub",
+  "description": "lazyhub plugins for Claude Code",
+  "owner": { "name": "saketh-kowtha" },
+  "plugins": [
+    {
+      "name": "lazyhub",
+      "source": "./integrations/claude-code",
+      "description": "Read-only GitHub review tools: review queue, why CI is red, PR claims check"
+    }
+  ]
+}
