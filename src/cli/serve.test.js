@@ -38,7 +38,7 @@ describe('lazyhub serve CLI', () => {
   it('--status exits 1 with machine-readable JSON when the daemon is unavailable', async () => {
     requestDaemon.mockRejectedValue(new Error('ECONNREFUSED'))
     expect(await runServe(['--status', '--json'])).toBe(1)
-    expect(JSON.parse(out.join(''))).toEqual({ running: false, socketPath: '/tmp/lh-test.sock', error: 'ECONNREFUSED' })
+    expect(JSON.parse(out.join(''))).toEqual({ schema_version: 1, running: false, socketPath: '/tmp/lh-test.sock', error: 'ECONNREFUSED' })
   })
 
   it('--status without JSON prints a human not-running line', async () => {
@@ -59,6 +59,6 @@ describe('lazyhub serve CLI', () => {
     expect(await runServe(['--stop'])).toBe(0)
     expect(await runServe(['--stop', '--json'])).toBe(0)
     expect(out.join('')).toContain('daemon stopped')
-    expect(out.join('')).toContain('{"ok":true}')
+    expect(out.join('')).toContain('{"schema_version":1,"ok":true}')
   })
 })

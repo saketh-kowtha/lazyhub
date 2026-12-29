@@ -76,7 +76,7 @@ export function checkConfig(opts = {}) {
  * @param {boolean} [root0.json]
  */
 export function formatConfigReport(report, { json = false } = {}) {
-  if (json) return `${JSON.stringify(report, null, 2)}\n`
+  if (json) return `${JSON.stringify({ schema_version: 1, ...report }, null, 2)}\n`
   const mark = ok => (ok ? '✓' : '✗')
   const lines = [
     `Config file: ${report.configPath}`,

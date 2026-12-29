@@ -49,6 +49,7 @@
           <li><a href="cli.html" aria-current="page">CLI</a></li>
           <li><a href="security.html">Security and privacy</a></li>
           <li><a href="performance.html">Performance</a></li>
+          <li><a href="compare.html">lazyhub vs other tools</a></li>
           <li><a href="troubleshooting.html">Troubleshooting</a></li>
       </ul>
     </nav>
@@ -158,6 +159,7 @@ lazyhub story 123 --json</code></pre>
         <tr><th scope="row">3</th><td><code>gh</code> is missing or not signed in.</td></tr>
       </tbody>
     </table>
+    <p>An error document looks like <code>{"schema_version":1,"tool":"evidence","error":{"code":"GITHUB_ERROR","class":"not_found","message":"..."}}</code>. Branch on <code>error.class</code>, which is one of <code>invalid_args</code>, <code>auth</code>, <code>forbidden</code>, <code>not_found</code>, <code>rate_limited</code>, <code>network</code> or <code>internal</code>. <code>error.code</code> is the finer detail. The other <code>--json</code> commands (<code>status</code>, <code>watch-only</code>, <code>doctor</code>, <code>serve</code>) also carry <code>schema_version</code>, and on failure print <code>{"schema_version":1,"error":{"code","class","message"}}</code> on stdout with the exit code they already use. JSON mode never prompts or colors output.</p>
     <p>The JSON format is versioned (<code>schema_version</code>). See the <a href="https://github.com/saketh-kowtha/lazyhub/blob/main/docs/CONTRACT.md">contract</a>.</p>
 
     <h2 id="doctor">doctor</h2>

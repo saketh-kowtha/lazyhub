@@ -18,6 +18,7 @@ import { isOwnerName } from '../config/schema.js'
 import { isPositiveId, isRepoSlug } from '../input-validation.js'
 import { sanitizeRaw } from '../utils-core.js'
 import { cleanDeep } from './clean.js'
+import { errorClass } from './error-class.js'
 import { claimsCheck, collisions, defaultReads, prEvidence, reviewQueue, reviewStory, whyCiRed } from './tools.js'
 
 /** Version of the envelope and of every tool's `data` shape. Additive changes keep 1. */
@@ -317,6 +318,6 @@ export function errorEnvelope(tool, err) {
   return cleanDeep({
     schema_version: REVIEW_SCHEMA_VERSION,
     tool,
-    error: { code: err.code, message: err.message, ...(err.extra || {}) },
+    error: { code: err.code, class: errorClass(err.code, err.extra?.kind), message: err.message, ...(err.extra || {}) },
   })
 }

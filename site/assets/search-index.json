@@ -142,6 +142,47 @@
   ]
  },
  {
+  "title": "lazyhub vs other tools",
+  "url": "docs/compare.html",
+  "sections": [
+   {
+    "heading": "lazyhub vs other tools",
+    "anchor": "",
+    "text": "lazyhub vs other tools tuicr reviews a diff. lazyhub runs your review workload: what to review, why CI is red, what conflicts, and the diff, for you and your agent. These are good tools, and several of them are better than lazyhub at the jo"
+   },
+   {
+    "heading": "When this was checked",
+    "anchor": "checked",
+    "text": "Checked on 2026-12-29 against lazyhub 27.0.3 and the current public README of each project. Tools change quickly. If a row is out of date, please open an issue and it will be fixed."
+   },
+   {
+    "heading": "Side by side",
+    "anchor": "table",
+    "text": "Tool Best at Pick it over lazyhub when What lazyhub adds tuicr Reviewing any diff like a pull request, in the terminal, with vim keys. It reads uncommitted changes, commit ranges and pull requests, keeps reviewed marks between sessions, tak"
+   },
+   {
+    "heading": "What lazyhub is for",
+    "anchor": "adds",
+    "text": "lazyhub is a keyboard-driven view of the review work that lands on you, and it works on GitHub only. A review queue with reasons. Each row says why the PR needs you. See the review queue . Evidence you can check. Why CI is red, the claims i"
+   },
+   {
+    "heading": "Where the others are ahead",
+    "anchor": "others-win",
+    "text": "Depth of diff review. tuicr, hunk and lumen are built around the diff. tuicr and lumen keep viewed or reviewed marks and take annotations or comments on local changes, and both can hand them to an agent. lazyhub is adding review mode ( #769"
+   },
+   {
+    "heading": "Agents",
+    "anchor": "agents",
+    "text": "lazyhub gives an agent read-only access: the MCP server and the --json commands return the queue, evidence, why-red, claims, collisions and story as versioned JSON. A write call from an agent is refused. This page makes no speed or cost cla"
+   },
+   {
+    "heading": "Sources",
+    "anchor": "sources",
+    "text": "The tool descriptions above come from these pages, read on 2026-12-29: tuicr , hunk , lumen , gh-dash , gh and lazygit . Previous Performance Next Troubleshooting"
+   }
+  ]
+ },
+ {
   "title": "Configuration",
   "url": "docs/configuration.html",
   "sections": [
@@ -533,7 +574,7 @@
    {
     "heading": "Check the numbers yourself",
     "anchor": "contributors",
-    "text": "In a clone, npm run build && npm run test:perf runs the budget tests, and npm run vitals prints the key-to-frame measures. The method and the history of each number are in docs/PERF_BUDGETS.md . Previous Security and privacy Next Troublesho"
+    "text": "In a clone, npm run build && npm run test:perf runs the budget tests, and npm run vitals prints the key-to-frame measures. The method and the history of each number are in docs/PERF_BUDGETS.md . Previous Security and privacy Next lazyhub vs"
    }
   ]
  },

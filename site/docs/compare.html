@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>lazyhub vs other tools · lazyhub</title>
+  <meta name="description" content="A fair comparison of lazyhub with tuicr, hunk, lumen, gh-dash, gh and lazygit: what each tool is best at, when to pick it, and what lazyhub adds.">
+  <link rel="canonical" href="https://lazyhub.dev/docs/compare.html">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1117'/%3E%3Cpath d='M9 8v14h9' fill='none' stroke='%237ee787' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<!-- gen:layout:header:start -->
+<header class="site-header">
+    <div class="bar">
+      <a class="brand" href="../index.html">lazyhub</a>
+      <nav class="top-nav" aria-label="Main">
+        <a href="index.html" aria-current="page">Docs</a>
+        <a href="keybindings.html">Keys</a>
+        <a href="editors.html">Neovim</a>
+        <a href="https://github.com/saketh-kowtha/lazyhub">GitHub</a>
+      </nav>
+      <div class="bar-tools">
+        <div class="search js-only" data-root="../" role="search">
+          <label class="sr-only" for="site-search">Search the site</label>
+          <input id="site-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search" aria-controls="site-results" data-search-input>
+          <ul id="site-results" class="results" data-search-results hidden></ul>
+        </div>
+        <button type="button" class="theme-toggle js-only" data-theme-toggle>Theme</button>
+      </div>
+    </div>
+  </header>
+    <!-- gen:layout:header:end -->
+<div class="shell">
+  <!-- gen:layout:nav:start -->
+<nav class="side" aria-label="Documentation">
+      <ul class="side-list">
+          <li><a href="index.html">Docs home</a></li>
+          <li><a href="install.html">Install</a></li>
+          <li><a href="quickstart.html">Quickstart</a></li>
+          <li><a href="views.html">Views</a></li>
+          <li><a href="review.html">Review journey</a></li>
+          <li><a href="keybindings.html">Keybindings</a></li>
+          <li><a href="configuration.html">Configuration</a></li>
+          <li><a href="editors.html">Editors</a></li>
+          <li><a href="ai.html">AI and MCP</a></li>
+          <li><a href="cli.html">CLI</a></li>
+          <li><a href="security.html">Security and privacy</a></li>
+          <li><a href="performance.html">Performance</a></li>
+          <li><a href="compare.html" aria-current="page">lazyhub vs other tools</a></li>
+          <li><a href="troubleshooting.html">Troubleshooting</a></li>
+      </ul>
+    </nav>
+    <aside class="onpage" aria-label="On this page">
+      <p class="onpage-title">On this page</p>
+      <ul>
+          <li><a href="#checked">When this was checked</a></li>
+          <li><a href="#table">Side by side</a></li>
+          <li><a href="#adds">What lazyhub is for</a></li>
+          <li><a href="#others-win">Where the others are ahead</a></li>
+          <li><a href="#agents">Agents</a></li>
+          <li><a href="#sources">Sources</a></li>
+      </ul>
+    </aside>
+    <!-- gen:layout:nav:end -->
+  <main id="main">
+<h1>lazyhub vs other tools</h1>
+    <p class="lede">tuicr reviews a diff. lazyhub runs your review workload: what to review, why CI is red, what conflicts, and the diff, for you and your agent.</p>
+
+    <p>These are good tools, and several of them are better than lazyhub at the job they were made for. Many people will use lazyhub next to them. Each row below starts with what the tool does best and when to pick it, then says what lazyhub adds. Descriptions come from each project's own README.</p>
+
+    <h2 id="checked">When this was checked</h2>
+    <p>Checked on 2026-12-29 against lazyhub 27.0.3 and the current public README of each project. Tools change quickly. If a row is out of date, please <a href="https://github.com/saketh-kowtha/lazyhub/issues">open an issue</a> and it will be fixed.</p>
+
+    <h2 id="table">Side by side</h2>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Tool</th><th scope="col">Best at</th><th scope="col">Pick it over lazyhub when</th><th scope="col">What lazyhub adds</th></tr></thead>
+      <tbody>
+        <tr id="tuicr"><th scope="row"><a href="https://github.com/agavra/tuicr">tuicr</a></th><td>Reviewing any diff like a pull request, in the terminal, with vim keys. It reads uncommitted changes, commit ranges and pull requests, keeps reviewed marks between sessions, takes line, file and review comments, and copies them as markdown for an agent. It can submit to GitHub, GitLab, Gitea, Bitbucket Cloud, Azure DevOps and Gerrit, and works with git, jj and Mercurial.</td><td>You want to review local or uncommitted changes, including what an agent just wrote, or you work on a forge other than GitHub.</td><td>A queue of the PRs that wait on you, each with the reason, and read-only views for why CI is red, the claims in the description, collisions with other open PRs and the review story. The same results are available to an agent.</td></tr>
+        <tr id="hunk"><th scope="row"><a href="https://github.com/modem-dev/hunk">hunk</a></th><td>A review-first terminal diff viewer for working-tree changes, commits, stashes and patches, with split and unified layouts, a file sidebar, a browser mode, and inline notes from an agent that you reveal with a key. It also reads GitHub PRs and works with jj and Sapling.</td><td>You review local changes and want agent annotations shown next to the code.</td><td>The workload around the diff: which PR to open next and why, CI evidence, claims and collisions, plus the rest of the GitHub workflow in one app.</td></tr>
+        <tr id="lumen"><th scope="row"><a href="https://github.com/jnsahaj/lumen">lumen</a></th><td>A side-by-side diff viewer with syntax highlighting for diffs, commits, branch ranges and GitHub PRs, with annotations, viewed marks that sync with GitHub, and stacked-commit review. It also drafts commit messages and explains changes through an AI provider you configure.</td><td>You want AI commit messages, explanations of a change, or a diff viewer that also covers your local work.</td><td>The queue and evidence around the PR, and AI that stays optional and off until you start an action. See <a href="ai.html">AI and MCP</a>.</td></tr>
+        <tr id="gh-dash"><th scope="row"><a href="https://github.com/dlvhdr/gh-dash">gh-dash</a></th><td>A configurable dashboard of pull requests and issues. You define sections, per repository if you like, with vim-style keys you can override and custom actions for your own workflow. It is a mature, widely used project.</td><td>You want a dashboard you shape yourself with YAML sections and your own actions.</td><td>A ranking by what needs you, with the reason on each row, and the read-only evidence views, a Neovim plugin, and a read-only MCP server and <code>--json</code> commands.</td></tr>
+        <tr id="gh"><th scope="row"><a href="https://github.com/cli/cli"><code>gh</code></a></th><td>GitHub's official command line tool: pull requests, issues and the rest of GitHub from the terminal, on GitHub.com and supported GitHub Enterprise Server versions. lazyhub itself runs on <code>gh</code>.</td><td>You are scripting, or you need any GitHub operation, including ones lazyhub does not cover. It is GitHub's own tool.</td><td>An interactive, paged view over what <code>gh</code> reaches: a review queue, a diff reader, why-red, claims and collisions. lazyhub uses your <code>gh</code> login and stores no credentials.</td></tr>
+        <tr id="lazygit"><th scope="row"><a href="https://github.com/jesseduffield/lazygit">lazygit</a></th><td>A terminal UI for git itself: staging by hunk or line, interactive rebase, cherry-pick, bisect, worktrees and undo through the reflog. It is very widely used and long established.</td><td>You are working on commits and branches in your clone. lazygit is for local git, and lazyhub does not try to replace it.</td><td>The GitHub side: the pull requests, checks and reviews that wait on you. The two work well together.</td></tr>
+      </tbody>
+    </table>
+    </div>
+
+    <h2 id="adds">What lazyhub is for</h2>
+    <p>lazyhub is a keyboard-driven view of the review work that lands on you, and it works on GitHub only.</p>
+    <ul>
+      <li><strong>A review queue with reasons.</strong> Each row says why the PR needs you. See <a href="review.html#queue">the review queue</a>.</li>
+      <li><strong>Evidence you can check.</strong> Why CI is red, the claims in the description checked against the diff, other open PRs that touch the same files, and a review story. Each shows its source and how fresh it is. See <a href="views.html">Views</a>.</li>
+      <li><strong>For you and your agent.</strong> <code>lazyhub --mcp</code> serves read-only tools over MCP, and the review commands print the same results as JSON with <code>--json</code>. See <a href="ai.html#mcp">MCP server</a> and <a href="cli.html">CLI</a>.</li>
+      <li><strong>The wider GitHub workflow.</strong> Pull requests, issues, branches, Actions runs and notifications in one app, and a Neovim plugin. See <a href="editors.html">Editors</a>.</li>
+      <li><strong>Large repositories.</strong> Lists, diffs and threads are paged and windowed, with budgets checked in CI. See <a href="performance.html">Performance</a>.</li>
+      <li><strong>GitHub Enterprise Server and privacy.</strong> It works with your configured Enterprise host, sends no telemetry, and has no account of its own. See <a href="security.html">Security and privacy</a>.</li>
+    </ul>
+
+    <h2 id="others-win">Where the others are ahead</h2>
+    <ul>
+      <li><strong>Depth of diff review.</strong> tuicr, hunk and lumen are built around the diff. tuicr and lumen keep viewed or reviewed marks and take annotations or comments on local changes, and both can hand them to an agent. lazyhub is adding review mode (<a href="https://github.com/saketh-kowtha/lazyhub/issues/769">#769</a>) to close part of that gap, and until it ships, treat those tools as the stronger diff readers.</li>
+      <li><strong>Local and uncommitted changes.</strong> lazyhub sees only what GitHub shows. It cannot review work that was never pushed, and it does not aim to. Use tuicr, hunk or lumen for that.</li>
+      <li><strong>Maturity.</strong> lazygit, gh-dash and <code>gh</code> are long established, with large user bases. lazyhub is in its Review Alpha stage, and its keys, views and config may still change between releases.</li>
+      <li><strong>Other forges.</strong> lazyhub is GitHub only. tuicr lists several other forges.</li>
+    </ul>
+
+    <h2 id="agents">Agents</h2>
+    <p>lazyhub gives an agent read-only access: the MCP server and the <code>--json</code> commands return the queue, evidence, why-red, claims, collisions and story as versioned JSON. A write call from an agent is refused. This page makes no speed or cost claims about agents.</p>
+
+    <h2 id="sources">Sources</h2>
+    <p>The tool descriptions above come from these pages, read on 2026-12-29: <a href="https://github.com/agavra/tuicr">tuicr</a>, <a href="https://github.com/modem-dev/hunk">hunk</a>, <a href="https://github.com/jnsahaj/lumen">lumen</a>, <a href="https://github.com/dlvhdr/gh-dash">gh-dash</a>, <a href="https://github.com/cli/cli">gh</a> and <a href="https://github.com/jesseduffield/lazygit">lazygit</a>.</p>
+    <!-- gen:layout:pager:start -->
+<nav class="pager" aria-label="Previous and next page"><a rel="prev" href="performance.html"><span class="pager-label">Previous</span><span class="pager-title">Performance</span></a><a rel="next" href="troubleshooting.html"><span class="pager-label">Next</span><span class="pager-title">Troubleshooting</span></a></nav>
+    <!-- gen:layout:pager:end -->
+  </main>
+</div>
+<!-- gen:layout:footer:start -->
+<footer class="site-footer">
+    <div class="foot">
+      <p>lazyhub is MIT licensed, by <a href="https://github.com/saketh-kowtha">Saketh Kowtha</a>. lazyhub is an independent open-source project, not affiliated with GitHub, Inc.</p>
+      <nav class="foot-links" aria-label="Project links">
+        <a href="https://github.com/saketh-kowtha/lazyhub">GitHub</a>
+        <a href="https://www.npmjs.com/package/lazyhub">npm</a>
+        <a href="https://github.com/saketh-kowtha/lazyhub/releases">Changelog</a>
+        <a href="https://github.com/saketh-kowtha/lazyhub/edit/main/site/docs/compare.html">Edit this page</a>
+      </nav>
+      <p class="muted">This site loads no third-party scripts, fonts or trackers.</p>
+    </div>
+  </footer>
+    <!-- gen:layout:footer:end -->
+</body>
+</html>

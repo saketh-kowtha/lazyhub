@@ -57,6 +57,7 @@ Full docs are at [lazyhub.dev](https://lazyhub.dev):
 - [Neovim](https://lazyhub.dev/docs/editors.html)
 - [AI and MCP](https://lazyhub.dev/docs/ai.html)
 - [Security](https://lazyhub.dev/docs/security.html)
+- [How lazyhub compares with tuicr, hunk, lumen, gh-dash, gh and lazygit](https://lazyhub.dev/docs/compare.html)
 
 Settings live in `~/.config/lazyhub/lazyhub.toml`. For example, to start on the review queue instead of Focus:
 

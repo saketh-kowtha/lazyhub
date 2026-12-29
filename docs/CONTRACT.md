@@ -41,7 +41,7 @@ Example:
 }
 ```
 
-Known gaps: no `schema_version` field and no stable error code catalog.
+Known gaps: no `schema_version` field and no stable error code catalog (`--debug-state` is not a `--json` command).
 
 ### `lazyhub status --format json`
 
@@ -300,6 +300,26 @@ Errors. Codes: `INVALID_ARGUMENTS`, `INVALID_REPO` (bad `repo`, or none resolved
 `executor/classify.js`, such as `not_found`, `rate_limit` or `not_signed_in`, and an optional
 `fix` and `hint`). Over MCP they are `Error [MCP_<code>]: message` with `isError: true`.
 Arguments are validated before any `gh` call; undeclared fields are ignored and grant nothing.
+
+`error.class` (#825) is the stable agent-facing classifier, added to every CLI error document
+(`{"schema_version":1,"tool":...,"error":{"code","class","message",...}}`). One of
+`invalid_args`, `auth`, `forbidden`, `not_found`, `rate_limited`, `network`, `internal`. A client
+branches on `class`; `code` stays the finer, older vocabulary and is unchanged. The class comes
+from the `kind` of a failed GitHub read (`not_signed_in` and `sso` are `auth`; `scope` and
+`forbidden` are `forbidden`; `not_found` and `repo_not_found` are `not_found`; `rate_limit` and
+`secondary_limit` are `rate_limited`; `offline` is `network`; `wrong_host` is `invalid_args`;
+the rest is `internal`), or from the code when there is no kind (`SETUP` is `auth`, `INVALID_*`
+and `UNKNOWN_TOOL` are `invalid_args`, anything else `internal`). It is computed in one module,
+`src/review-tools/error-class.js`. Exit codes do not change.
+
+Other `--json` commands (`status --format json`, `watch-only`, `doctor`, `serve --status` and
+`--stop`) carry `schema_version` 1 on every document. In `--json` mode a failure also prints
+`{"schema_version":1,"error":{"code","class","message"}}` on stdout, with the exit code the
+command already used (watch-only and doctor: 1 a GitHub read failed, 2 invalid arguments;
+status: 2; serve: 1) and the one plain line on stderr. Codes are the review vocabulary
+(`INVALID_ARGUMENTS`, `GITHUB_ERROR`). `serve --status` with no daemon running is a state, not an
+error: it keeps `{running:false, socketPath, error:<string>}` and exit 1. JSON mode never prompts,
+draws a spinner or colors output.
 
 Read-only: the registry has no write tool, the core imports only executor reads, and
 `src/review-tools/review-tools.test.js` checks that every `gh` argv each tool produces is
