@@ -14,7 +14,7 @@
 import { sanitize } from '../utils-core.js'
 
 /**
- * @typedef {'gh_missing'|'gh_too_old'|'schema'|'not_signed_in'|'wrong_host'|'sso'|'scope'|'rate_limit'|'secondary_limit'|'repo_not_found'|'not_found'|'offline'|'forbidden'|'unknown'} FailureKind
+ * @typedef {'gh_missing'|'gh_too_old'|'schema'|'not_signed_in'|'wrong_host'|'sso'|'scope'|'rate_limit'|'secondary_limit'|'repo_not_found'|'not_found'|'offline'|'forbidden'|'unknown'|'invalid'|'validation'|'blocked'} FailureKind
  * @typedef {'blocked'|'degraded'|'waiting'|'offline'} FailureTone
  * @typedef {Record<string, any>} Failure
  * @property {FailureKind} kind
