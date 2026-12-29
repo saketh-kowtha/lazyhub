@@ -147,7 +147,7 @@ const UNSUPPORTED = {
  */
 export const REVIEW_READ_ONLY_BLOCKED = Object.freeze(new Set([
   'pr.merge', 'pr.approve', 'pr.request-changes',
-  'diff.comment', 'diff.post-comment', 'diff.edit-comment', 'diff.delete-comment',
+  'diff.comment', 'diff.post-comment', 'diff.drafts', 'diff.edit-comment', 'diff.delete-comment',
   'diff.ai-review', 'pr.comments',
 ]))
 

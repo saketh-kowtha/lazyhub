@@ -192,6 +192,7 @@ const NOT_REACHABLE = {
   'src/features/prs/ConflictView.jsx': 'needs a local merge in progress',
   'src/features/prs/comments.jsx': 'needs a review thread in the fixture',
   'src/features/prs/diff/render.jsx': 'find, go-to-line and compose run under the diff dialog claim (diff/state.test.jsx)',
+  'src/features/prs/diff/drafts-view.jsx': 'the draft edit field opens from the diff drafts list (drafts-view.test.jsx asserts the input claim)',
   'src/features/logs/index.jsx': 'debug-only view (LAZYHUB_DEBUG=1)',
   'src/features/branches/index.jsx': 'new-branch needs a local checkout',
   'src/components/AIReviewPane.jsx': 'needs an AI provider',

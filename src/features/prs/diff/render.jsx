@@ -24,6 +24,7 @@ import { syntaxHighlight, expandTabs } from './highlight.js'
 import { openEditorSync } from './editor.js'
 import { useClock } from '../../../ui/clock.js'
 import { ExplorerTree, PatchHeader } from './explorer.jsx'
+import { DraftsSheet } from './drafts-view.jsx'
 // Pure helper, imported from its module so a test that mocks the executor barrel keeps it real.
 import { evidenceStrip } from '../../../executor/evidence-detail.js'
 
@@ -271,7 +272,7 @@ export function DiffView({ prNumber, state, evidence }) {
     findMatches, gotoActive, gotoInput, setGotoInput, fileJumpActive, setFileJumpActive,
     aiReview, setAiReview, aiReviewLoading, aiReviewError, setAiReviewError,
     aiPostStatus, setAiPostStatus, files, rows, langCache,
-    commentsByLine, drafts, draftsByLine, draftCounts, handleAiJumpTo, handleAiPost,
+    commentsByLine, drafts, setDrafts, draftsOpen, setDraftsOpen, jumpToDraft, draftsByLine, draftCounts, handleAiJumpTo, handleAiPost,
     repo, submitMerge, confirmMerge, submitApproval, submitChanges, readOnly
   } = state
 
@@ -481,6 +482,14 @@ export function DiffView({ prNumber, state, evidence }) {
           />
           <Text color={t.ui.dim}>  go to line — [Enter] jump  [Esc] cancel</Text>
         </Box>
+      )}
+
+      {draftsOpen && (
+        <DraftsSheet
+          drafts={drafts} rows={rows} files={files} listComplete={listComplete} cursorRow={rows[cursor]}
+          host={process.env.GH_HOST || 'github.com'} repo={repo} prNumber={prNumber}
+          onDraftsChange={setDrafts} onJump={jumpToDraft} onClose={() => setDraftsOpen(false)}
+        />
       )}
 
       {compose && (() => {

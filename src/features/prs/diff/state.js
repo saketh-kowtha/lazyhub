@@ -140,6 +140,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
       .catch(err => { if (live) flash(`Drafts unavailable: ${sanitize(err.message)}`, 5000) })
     return () => { live = false }
   }, [draftHost, repo, prNumber]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [draftsOpen, setDraftsOpen] = useState(false)
   const [splitView, setSplitView] = useState(_diffCfg.defaultView === 'split')
   const resolveAction = useActionResolver(['global', 'diff'])
   const footerKeys = useMemo(
@@ -496,6 +497,10 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     // aiReview overlay — captured by AIReviewPane component
     if (aiReview) return
 
+    // Drafts list (#801): the sheet owns every key while open; `g d` opens it from the patch or the tree.
+    if (draftsOpen) return
+    if (id === 'diff.drafts' && !compose && !dialog && !readOnly) { setDraftsOpen(true); return }
+
     // Explorer focused: the tree owns j/k and its fold keys, so the patch behind it never moves.
     if (showTree && explorerFocus === 'tree' && !compose && !dialog && treeKey(id, key)) return
 
@@ -788,6 +793,23 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     }
   })
 
+  // Enter in the drafts list (#801): move to the draft's row; a file whose patch is not placed yet is
+  // opened at its header and the cursor follows the draft once the rows arrive.
+  const pendingDraft = useRef(null)
+  const jumpToDraft = (target) => {
+    setDraftsOpen(false)
+    if (target.index != null) { pendingDraft.current = null; jumpTo(target.index); if (showTree) { setExplorerFocus('patch'); revealInTree(target.path) } return }
+    pendingDraft.current = target
+    jumpToFile(target.path)
+  }
+  useEffect(() => {
+    const want = pendingDraft.current
+    if (!want) return
+    if (rows[cursor]?.filename !== want.path) { pendingDraft.current = null; return }
+    const i = rows.findIndex(r => r.filename === want.path && (want.side === 'LEFT' ? r.type === 'del' && r.oldLine === want.line : r.type !== 'del' && r.newLine === want.line))
+    if (i >= 0) { pendingDraft.current = null; jumpTo(i) }
+  }, [rows]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleAiJumpTo = (file, line) => {
     if (!file) return
     const idx = line != null
@@ -876,7 +898,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
 
   return {
     stdout, visibleHeight, diffStats, focusFile, totalFiles: diffFiles.totalFiles, listComplete: diffFiles.listComplete, listError: diffFiles.listError,
-    annotationCounts: counts, drafts, draftsByLine, draftCounts, annotationTotal: ci.data?.items?.length || 0,
+    annotationCounts: counts, drafts, setDrafts, draftsOpen, setDraftsOpen, jumpToDraft, draftsByLine, draftCounts, annotationTotal: ci.data?.items?.length || 0,
     ciLoading: ciHead && ci.loading, ciIncomplete: Boolean(ci.error || ci.data?.incomplete),
     commentsTruncated: !!commentsPage?.truncated,
     prMeta, repoInfo, mode, error: diffError, diffRefreshError, cursor, scrollOffset, dialog, setDialog,
