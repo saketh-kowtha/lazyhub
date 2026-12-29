@@ -78,3 +78,27 @@ describe('llms.txt and llms-full.txt (#831)', () => {
     for (const t of canonical) if (!readsMergeState.has(t.name)) expect(t.name).not.toMatch(/approve|merge|comment|review_line|close/)
   })
 })
+
+describe('For agents page (#833)', () => {
+  const page = () => readFileSync(new URL('../site/docs/agents.html', import.meta.url), 'utf8').replace(/&quot;/g, '"')
+  const site = rel => readFileSync(new URL(`../site/${rel}`, import.meta.url), 'utf8')
+
+  it('is registered, searchable and listed in llms.txt', () => {
+    expect(DOCS.map(d => d.path)).toContain('docs/agents.html')
+    expect(site('assets/search-index.json')).toContain('"docs/agents.html"')
+    expect(renderLlmsTxt()).toContain('https://lazyhub.dev/docs/agents.html')
+  })
+
+  it('shows the same MCP setup the generator owns', () => {
+    for (const s of MCP_SNIPPETS) expect(page(), s.code).toContain(s.code)
+  })
+
+  it('is linked from the landing page, the docs home and the AI page', () => {
+    for (const rel of ['index.html', 'docs/index.html', 'docs/ai.html']) expect(site(rel), rel).toContain('agents.html')
+  })
+
+  it('makes no speed, token or cost claim and offers no write', () => {
+    expect(page()).not.toMatch(/\d+\s*x\b|\d+\s*%|faster|fewer tokens|cheaper/i)
+    expect(page()).toMatch(/Writes are never offered to agents/)
+  })
+})
