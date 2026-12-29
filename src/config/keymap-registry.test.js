@@ -21,7 +21,16 @@ const CONTEXTS = ['pr-list', 'issue-list', 'branch-list', 'workflow-list', 'noti
 
 // Known pre-existing collisions, each a separate follow-up. Do not add to this
 // list: fix the binding instead.
-const KNOWN_COLLISIONS = {}
+// The one exception is chosen by the maintainer in docs/mockups/review-mode.md (explorer layout A, #790):
+// inside the diff the explorer owns Tab (switch side) and Space (fold) before the global pane-cycle and
+// leader keys. The generated guard below proves they never compete: a full-screen view's global handler
+// keeps only help, the palette and the always-on keys.
+const KNOWN_COLLISIONS = {
+  diff: {
+    Tab: ['app.next-pane', 'diff.explorer-focus'],
+    Space: ['app.leader', 'diff.tree-toggle'],
+  },
+}
 
 function bindingsFor(scope) {
   const byToken = new Map()

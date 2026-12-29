@@ -85,7 +85,7 @@ describe('diff state and render contracts', () => {
     await sendInput('['); await sendInput('e')
     await waitForExpectation(() => expect(view.lastFrame()).toContain('docs check'))
     await sendInput('T')
-    expect(view.lastFrame()).toContain('C2 code.js')
+    expect(view.lastFrame()).toContain('code.js C2')
   })
 
   it.each([
@@ -136,17 +136,19 @@ describe('diff state and render contracts', () => {
     await waitForExpectation(() => expect(view.lastFrame()).toContain('inline comments incomplete'))
   })
 
-  it('maps the file tree back to diff rows and releases overlay scope on selection', async () => {
+  it('maps the file tree back to diff rows without claiming a modal scope, and keeps tree focus on Enter', async () => {
     const { view } = mountSession()
     await waitForExpectation(() => expect(currentState?.rows).toHaveLength(7))
     await sendInput(firstActionKey('diff.tree'))
     await waitForExpectation(() => expect(view.lastFrame()).toContain('Files'))
-    expect(liveScope()).toBe('dialog')
+    // The explorer is a split, not an overlay: the Ctrl+W chords and Tab must still reach it.
+    expect(liveScope()).toBe('view')
     for (let i = 0; i < 3; i++) await sendInput('j')
     await sendInput('', { return: true })
     await waitForExpectation(() => expect(currentState.cursor).toBe(4))
     expect(currentState.rows[currentState.cursor].filename).toBe('docs/guide.md')
-    expect(currentState.showTree).toBe(false)
+    expect(currentState.showTree).toBe(true)
+    expect(currentState.explorerFocus).toBe('tree')
     expect(liveScope()).toBe('view')
   })
 

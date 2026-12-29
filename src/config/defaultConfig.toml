@@ -1193,6 +1193,54 @@ description = "Toggle the file tree"
 scope = "diff"
 group = "nav"
 
+[actions."diff.explorer-focus"]
+keys = ["Tab"]
+hint = "Tab"
+label = "switch side"
+description = "Switch focus between the file tree and the patch"
+scope = "diff"
+group = "nav"
+
+[actions."diff.tree-open"]
+keys = ["Enter", "l"]
+hint = "Enter / l"
+label = "open"
+description = "In the tree: open the file, or expand the folder"
+scope = "diff"
+group = "nav"
+
+[actions."diff.tree-close"]
+keys = ["h"]
+hint = "h"
+label = "fold"
+description = "In the tree: fold the folder, or move to its parent"
+scope = "diff"
+group = "nav"
+
+[actions."diff.tree-toggle"]
+keys = ["Space"]
+hint = "Space"
+label = "toggle folder"
+description = "In the tree: fold or unfold the folder"
+scope = "diff"
+group = "nav"
+
+[actions."diff.tree-collapse-all"]
+keys = ["z"]
+hint = "z"
+label = "fold all"
+description = "In the tree: fold every folder"
+scope = "diff"
+group = "nav"
+
+[actions."diff.tree-expand-all"]
+keys = ["Z"]
+hint = "Z"
+label = "unfold all"
+description = "In the tree: unfold every folder"
+scope = "diff"
+group = "nav"
+
 [actions."diff.next-file"]
 keys = ["]"]
 hint = "[ ]"

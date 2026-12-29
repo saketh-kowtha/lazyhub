@@ -151,3 +151,18 @@ describe('tree model at 3,000 files', () => {
     expect(toggle).toBeLessThan(25)
   })
 })
+
+describe('tree model lookups (#790)', () => {
+  it('finds a row by path, lists ancestors and hides rows inside a fold', () => {
+    const model = createTreeModel([file('a/b/x.js'), file('a/b/y.js'), file('a/c.js'), file('d.js')])
+    const rows = model.window(0, model.total).rows
+    for (const row of rows) expect(model.indexOf(row.path, row.type === 'dir')).toBe(row.index)
+    expect(model.ancestors('a/b/y.js')).toEqual(['a', 'a/b'])
+    expect(model.ancestors('a/b', true)).toEqual(['a'])
+    expect([...model.dirPaths].sort()).toEqual(['a', 'a/b'])
+    model.toggle('a/b')
+    expect(model.indexOf('a/b/x.js')).toBe(-1)
+    expect(model.indexOf('a/b', true)).toBe(1)
+    expect(model.indexOf('nope')).toBe(-1)
+  })
+})
