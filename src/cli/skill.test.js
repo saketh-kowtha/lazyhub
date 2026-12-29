@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, statSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runSkill } from './skill.js'
-import { renderSkill, SKILL_COMMANDS } from '../skill/skill.js'
+import { renderAgentsMd, renderSkill, SKILL_COMMANDS } from '../skill/skill.js'
 import { USAGE } from './usage.js'
 
 let tmp, home, repo, outBuf, errBuf, io
@@ -109,6 +109,39 @@ describe('SKILL.md content', () => {
     }
     for (const m of text.matchAll(/`lazyhub ([a-z-]+)/g)) {
       expect(SKILL_COMMANDS.map(c => c.name)).toContain(m[1])
+    }
+  })
+})
+
+describe('lazyhub skill install --print --agents-md (#830)', () => {
+  it('prints the AGENTS.md block with every command, and writes nothing', async () => {
+    expect(await runSkill(['install', '--print', '--agents-md'], io)).toBe(0)
+    const text = outBuf.join('')
+    expect(text).toBe(renderAgentsMd())
+    expect(text.startsWith('## GitHub reviews with lazyhub\n')).toBe(true)
+    expect(text.trimEnd().split('\n').length).toBeLessThanOrEqual(25)
+    expect(SKILL_COMMANDS).toHaveLength(9)
+    for (const c of SKILL_COMMANDS) {
+      expect(text).toContain(c.sample)
+      expect(USAGE).toMatch(new RegExp(`^ {2}${c.name}\\b`, 'm'))
+    }
+    expect(text).toMatch(/read-only/)
+    expect(text).toMatch(/untrusted/)
+    expect(text).toContain('schema_version')
+    expect(readdirSync(home)).toEqual([])
+  })
+
+  it('--agents-md without --print is an error (exit 2) and writes nothing', async () => {
+    expect(await runSkill(['install', '--claude', '--agents-md'], io)).toBe(2)
+    expect(errBuf.join('')).toContain('--agents-md only works with --print')
+    expect(outBuf.join('')).toBe('')
+    expect(readdirSync(home)).toEqual([])
+  })
+
+  it('SKILL.md lists all nine commands, including merge-readiness, file-history and merged', () => {
+    const text = renderSkill()
+    for (const name of ['queue', 'evidence', 'why-red', 'claims', 'collisions', 'story', 'merge-readiness', 'file-history', 'merged']) {
+      expect(text).toContain(`lazyhub ${name}`)
     }
   })
 })
