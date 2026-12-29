@@ -18,8 +18,8 @@ import { fitCell } from '../../../ui/row-layout.js'
 
 const _ascii = terminalPrefs(loadConfig().ui || {}).ascii
 const GLYPH = _ascii
-  ? { open: 'v', closed: '>', cursor: '>', VIEWED: '+', DISMISSED: '!', UNVIEWED: '.', unknown: '?', saving: '~' }
-  : { open: '▾', closed: '▸', cursor: '▶', VIEWED: '✓', DISMISSED: '↻', UNVIEWED: '·', unknown: '?', saving: '…' }
+  ? { open: 'v', closed: '>', cursor: '>', cursorIdle: '-', VIEWED: '+', DISMISSED: '!', UNVIEWED: '.', unknown: '?', saving: '~' }
+  : { open: '▾', closed: '▸', cursor: '▶', cursorIdle: '▷', VIEWED: '✓', DISMISSED: '↻', UNVIEWED: '·', unknown: '?', saving: '…' }
 
 /**
  * The V cell of a file row: viewed, changed since viewed, unviewed, unknown, or a write in flight.
@@ -53,14 +53,25 @@ export function fitMiddle(text, width) {
 }
 
 /**
+ * A pane title with a focus cue that survives without colour: `[Title]` when focused, ` Title ` when not.
+ * The cursor glyph is never used for focus.
+ * @param {string} title pane title
+ * @param {boolean} focused whether the pane owns the keyboard
+ * @returns {string} bracketed or padded title
+ */
+function paneTitle(title, focused) {
+  return focused ? `[${title}]` : ` ${title} `
+}
+
+/**
  * The text of one tree row, exactly `width` cells wide.
  * @param {object} row a `model.window` row
  * @param {{ width: number, selected: boolean, count?: number, viewed?: { states: Map<string, string>, saving: Set<string> } }} options
  *   `viewed` adds the V column (right-aligned, two cells); without it the row has none
  * @returns {string} the row
  */
-export function treeRowText(row, { width, selected, count, drafts, viewed }) {
-  const lead = `${selected ? GLYPH.cursor : ' '}${'  '.repeat(row.depth)}`
+export function treeRowText(row, { width, selected, focused, count, drafts, viewed }) {
+  const lead = `${selected ? (focused ? GLYPH.cursor : GLYPH.cursorIdle) : ' '}${'  '.repeat(row.depth)}`
   const marker = row.type === 'dir' ? `${row.collapsed ? GLYPH.closed : GLYPH.open} ` : '  '
   const name = sanitizePath(row.type === 'dir' ? `${row.name}/` : row.name)
   const suffix = row.type === 'dir' && row.collapsed ? ` (${row.fileCount})` : `${drafts ? ` D${drafts}` : ''}${count ? ` C${count}` : ''}`
@@ -107,7 +118,7 @@ export function ExplorerTree({ window: view, cursor, focused, width, divider, he
     const row = rows[i]
     if (!row) return <Text key={`pad${i}`}>{' '.repeat(width)}</Text>
     const selected = row.index === cursor
-    const text = treeRowText(row, { width, selected, count: annotationCounts?.get(row.path), drafts: draftCounts?.get(row.path), viewed })
+    const text = treeRowText(row, { width, selected, focused, count: annotationCounts?.get(row.path), drafts: draftCounts?.get(row.path), viewed })
     if (selected && focused) return <Text key={row.index} color={t.ui.selected} backgroundColor={t.ui.headerBg} bold>{text}</Text>
     if (selected) return <Text key={row.index} color={t.ui.muted}>{text}</Text>
     return <Text key={row.index} color={focused ? (row.type === 'dir' ? t.ui.muted : t.diff.ctxFg) : t.ui.dim}>{text}</Text>
@@ -118,7 +129,7 @@ export function ExplorerTree({ window: view, cursor, focused, width, divider, he
       borderStyle={divider ? 'single' : undefined} borderTop={false} borderBottom={false} borderLeft={false}
       borderColor={focused ? t.ui.selected : t.ui.border}
     >
-      <Text color={focused ? t.ui.selected : t.ui.dim} bold={focused}>{fitCell(`${focused ? GLYPH.cursor : ' '} Files ${fileCount}${more}${empty ? '  loading…' : ''}${viewed?.ready ? `  ${viewed.count}/${totalFiles || fileCount} viewed` : ''}`, width)}</Text>
+      <Text color={focused ? t.ui.selected : t.ui.dim} bold={focused}>{fitCell(`${paneTitle(`Files ${fileCount}${more}`, focused)}${empty ? '  loading…' : ''}${viewed?.ready ? `  ${viewed.count}/${totalFiles || fileCount} viewed` : ''}`, width)}</Text>
       {body}
       <Text color={focused ? t.ui.muted : t.ui.dim}>{treeStatusText(selectedRow, width)}</Text>
     </Box>
@@ -132,5 +143,5 @@ export function ExplorerTree({ window: view, cursor, focused, width, divider, he
  */
 export function PatchHeader({ focused, width }) {
   const { t } = useTheme()
-  return <Text color={focused ? t.ui.selected : t.ui.dim} bold={focused}>{fitCell(`${focused ? GLYPH.cursor : ' '} Diff`, width)}</Text>
+  return <Text color={focused ? t.ui.selected : t.ui.dim} bold={focused}>{fitCell(paneTitle('Diff', focused), width)}</Text>
 }

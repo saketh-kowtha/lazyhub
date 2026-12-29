@@ -357,11 +357,12 @@ describe('explorer open by default', () => {
     await waitForExpectation(() => expect(currentState?.showTree).toBe(true))
     const lines = () => view.lastFrame().split('\n')
     expect(currentState.explorerFocus).toBe('patch')
-    expect(lines().some(l => l.includes('▶ Diff'))).toBe(true)
-    expect(lines().some(l => l.includes('▶ Files'))).toBe(false)
-    expect(lines().some(l => l.startsWith('▶') && l.includes('a.js'))).toBe(true) // tree cursor row keeps its marker while unfocused
+    expect(lines().some(l => l.includes('[Diff]'))).toBe(true)
+    expect(lines().some(l => l.includes('[Files'))).toBe(false)
+    expect(lines().some(l => l.startsWith('▷') && l.includes('a.js'))).toBe(true) // idle cursor glyph, so ▶ means only the active cursor
     await tab()
-    await waitForExpectation(() => expect(lines().some(l => l.includes('▶ Files'))).toBe(true))
-    expect(lines().some(l => l.includes('▶ Diff'))).toBe(false)
+    await waitForExpectation(() => expect(lines().some(l => l.includes('[Files'))).toBe(true))
+    expect(lines().some(l => l.startsWith('▶') && l.includes('a.js'))).toBe(true)
+    expect(lines().some(l => l.includes('[Diff]'))).toBe(false)
   })
 })
