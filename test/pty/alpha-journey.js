@@ -285,6 +285,12 @@ async function runJourney({ cols, rows, label, ascii = false, firstRun = false }
     // The evidence footer's own keys do what it says (#127, #175): Enter is labelled as the way into
     // management, 1-4 jump to the GitHub-named sections, r reads every fact again with the rows kept.
     await s.waitFor(/\[Enter\] manage/, `${label}: the footer labels Enter as the way into management`)
+    // Every key's wait must be one the key itself can satisfy. scrollTo stops as soon as "Not read" is visible, which can
+    // be with the cursor already on a Checks row: waiting for "3 Checks" is then true before `3` is handled, `2` follows
+    // at once and a busy app reads "32" as one chunk that Ink drops (#872). Leave Checks first, so each wait is for a change.
+    const leave = s.sectionOfSelection() === '1 Conversation' ? ['2', '2 Commits'] : ['1', '1 Conversation']
+    s.write(leave[0])
+    await waitUntil(() => (s.sectionOfSelection() === leave[1] ? true : `${s.sectionOfSelection() || 'no section'}\n${s.text()}`), `${label}: ${leave[0]} leaves the section the scroll stopped in`)
     for (const [key, section] of [['3', '3 Checks'], ['2', '2 Commits'], ['1', '1 Conversation']]) {
       s.write(key)
       await waitUntil(() => (s.sectionOfSelection() === section ? true : `${s.sectionOfSelection() || 'no section'}\n${s.text()}`), `${label}: ${key} jumps to ${section}`)
