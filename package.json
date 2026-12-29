@@ -1,6 +1,6 @@
 {
   "name": "lazyhub",
-  "version": "27.0.3",
+  "version": "27.0.4",
   "mcpName": "io.github.saketh-kowtha/lazyhub",
   "description": "A lazygit-style GitHub TUI for reviewing pull requests, issues and CI from your terminal",
   "type": "module",

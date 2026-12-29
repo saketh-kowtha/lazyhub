@@ -2,10 +2,55 @@
 
 ## Unreleased
 
-- **Design proposal:** [Review mode](docs/mockups/review-mode.md) shows a persistent file tree and GitHub viewed progress at 80 and 120 columns (#769).
-- **Design proposal:** The [draft review mockup](docs/mockups/review-mode.md) covers labels, one review submission and the next PR (#798).
-- The review queue and PR header now estimate review time locally, excluding generated files and lockfiles and showing their counts separately (#770).
-- The PR diff now marks CI annotations, shows messages and file counts, and jumps between them with `]e` and `[e` (#770).
+## v27.0.4
+
+# lazyhub v27.0.4
+
+Review mode starts here: a file explorer beside the diff, GitHub's Viewed marks, and local draft comments. Agents get three new read-only tools, a stable JSON contract, a skill and a Claude Code plugin. lazyhub now says when a new version is out.
+
+### Review mode
+
+- **File explorer:** `T` opens a persistent file tree beside the diff, with folding, compacted folders and windowed rows. Tab or `Ctrl+W h/l` switches sides, and `Ctrl+W <`/`>` resizes it (#788, #789, #790).
+- **Viewed:** `g v` marks the file under the cursor viewed on GitHub. The tree shows a V column and the header shows `N/M viewed`. Marks come with the diff's own file list, so they cost no extra requests. A failure reverts only that file (#794, #795).
+- **Local drafts:** `c` on a diff line saves a draft comment locally; nothing is sent. `g c` still posts at once. Drafts show under their line and as `D<n>` in the tree. `g d` lists them to jump, edit or delete, and drafts whose line changed stay listed as outdated (#799, #800, #801).
+- **Submit, groundwork:** one review with every inline comment can now be sent in a single request; the submit picker that uses it comes next (#803).
+- **CI annotations** are marked in the diff and `]e`/`[e` jump between them (#770).
+- **Review size:** the queue and PR header estimate review time, excluding generated files and lockfiles (#770).
+- **Merge readiness:** the PR header says "Ready to merge" or "Blocked by …". `w` expands the full list of blockers (#834, #838).
+
+### For agents
+
+- **New tools:** `merge-readiness`, `file-history` and `merged`, as CLI commands with `--json` and as MCP tools (#834–#837).
+- **JSON contract:** every `--json` document carries `schema_version`, and every JSON error carries a stable `error.class`. Existing codes and exit codes are unchanged (#825).
+- **Smaller output:** `--fields a,b.c` and `--compact` (MCP: `fields`, `compact`) return less data. The default output is unchanged (#826).
+- **No silent truncation:** a cut list is reported in `truncation` with a ready-to-run `next` command, or says how to narrow it when GitHub caps it (#827).
+- **`lazyhub help agents`** prints when to use each command instead of `gh`. Each review command's `--help` ends with a worked example (#828).
+- **`lazyhub skill install`** writes a SKILL.md for Claude Code, Codex or agy, and `--print --agents-md` prints a block for your repo's AGENTS.md. Nothing is written without the command or overwritten without `--force` (#829, #830).
+- **Claude Code plugin:** `/plugin marketplace add saketh-kowtha/lazyhub` adds the MCP server and `/lazyhub:review-queue`, `why-red`, `claims` and `fix-ci` (#604).
+- **MCP registry metadata:** `server.json` (#832).
+
+### Updates
+
+- lazyhub checks once a day, through your own `gh` login, whether a newer release is out, and shows one quiet line with the right upgrade command for how you installed it. `lazyhub update` runs it after you confirm. It sends nothing about you or your usage. It is off in CI, in piped and JSON/MCP modes, and with `[updates] check = false` or `LAZYHUB_NO_UPDATE_CHECK=1` (#892).
+
+### Fixed
+
+- A bare `owner/name` argument is treated as `--repo` (#855).
+- Digits switch panes from the review queue (#767).
+
+### Look and docs
+
+- **New logo:** two commits joined by a sagging branch line. The terminal header now reads `o‿o lazyhub`, or `o_o lazyhub` in ASCII mode.
+- **lazyhub.dev:**
+  - `/` focuses search.
+  - Accessibility fixes to WCAG 2.2 AA.
+  - A sitemap, structured data, a Markdown copy of every page, `/llms.txt` and `/llms-full.txt`.
+  - New "For agents" and "lazyhub vs other tools" pages.
+  - Self-hosted Martian Mono and Figtree (#778, #831, #833, #889).
+
+**Full Changelog:** [`v27.0.3...v27.0.4`](https://github.com/saketh-kowtha/lazyhub/compare/v27.0.3...v27.0.4)
+
+---
 
 ## v27.0.3
 
