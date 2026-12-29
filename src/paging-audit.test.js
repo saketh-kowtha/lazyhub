@@ -32,6 +32,7 @@ const COVERED = {
   'src/executor/claims.js': [1, 'claims check: the REST file list is read with --paginate to the end; GitHub caps a PR at 3000 files and the view says so'],
   'src/executor/pr-files.js': [2, 'per-file patch lookup: the page a file is on, else --paginate to the end; the file list itself walks after: cursors'],
   'src/executor/pr-viewed.js': [1, 'files(first: 100) walked by after: cursors until hasNextPage is false; a cursor that does not advance throws instead of returning a partial map'],
+  'src/executor/merged-prs.js': [3, 'search pages by after: cursor (first: $first, up to 50) to the caller limit, with nextCursor and a visible limit notice; GitHub caps search at 1000 and truncation.capped says so; latestReviews(first: 50) is one row per reviewer and approversComplete flags a longer list; files(first: 100) pages by cursor via node(id) and an unreadable list marks pathUnverified'],
   'src/executor/ci-why.js': [3, 'PR file paths walk pages up to a ceiling and report truncated, which the view shows; base-branch history is a bounded sample (N commits, shown as N of N) and flags partial'],
   'src/executor/pr-story.js': [1, 'compare call for "since your last review": per_page=1 only trims the commit list; the file list is GitHub\'s own (capped at 300) and `capped` is reported to the user'],
   'src/executor/prs.js': [8, 'PR list pages by cursor; nested label/reviewer/context previews have totalCount or pageInfo'],
