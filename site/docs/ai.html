@@ -63,6 +63,7 @@
           <li><a href="#review">AI review</a></li>
           <li><a href="#sent">What is sent to a provider</a></li>
           <li><a href="#mcp">MCP server</a></li>
+          <li><a href="#plugin">Claude Code plugin</a></li>
           <li><a href="#json">The --json commands</a></li>
           <li><a href="#env">Environment variables</a></li>
           <li><a href="#more">Related</a></li>
@@ -166,6 +167,24 @@ timeout_ms = 60000</code></pre>
     <p>Or add it to VS Code with <code>.vscode/mcp.json</code>:</p>
     <pre><code>{"servers": {"lazyhub": {"type": "stdio", "command": "lazyhub", "args": ["--mcp"]}}}</code></pre>
     <p>Any client that starts a stdio server can use the same command and arguments: <code>lazyhub</code> with <code>--mcp</code>.</p>
+
+    <h2 id="plugin">Claude Code plugin</h2>
+    <p>The plugin bundles the MCP server with four commands and a short skill that tells Claude when to use lazyhub instead of hand-written <code>gh</code> calls. It has no credentials of its own: it uses your <code>gh</code> login, and everything it does is read-only.</p>
+    <pre><code>/plugin marketplace add saketh-kowtha/lazyhub
+/plugin install lazyhub@lazyhub</code></pre>
+    <p>You need Node 20 or later and a signed-in <code>gh</code>. The MCP server starts with <code>npx -y lazyhub --mcp</code>, so you do not have to install lazyhub first. Then run:</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Command</th><th scope="col">Does</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>/lazyhub:review-queue</code></th><td>Lists the pull requests that need your review, with the reason for each.</td></tr>
+        <tr><th scope="row"><code>/lazyhub:why-red &lt;pr&gt;</code></th><td>Explains the failing CI step, the error and the changed lines.</td></tr>
+        <tr><th scope="row"><code>/lazyhub:claims &lt;pr&gt;</code></th><td>Checks the PR description against the diff.</td></tr>
+        <tr><th scope="row"><code>/lazyhub:fix-ci &lt;pr&gt;</code></th><td>Hands the why-red result to Claude and asks for a fix in your checkout. Claude does not push; any push goes through its normal approval prompt.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>To try it from a clone without installing, run <code>claude --plugin-dir integrations/claude-code</code>. The plugin is not listed in any public marketplace.</p>
 
     <h2 id="json">The --json commands</h2>
     <p>Shell scripts and agents that cannot speak MCP can use the same review data from the command line. These commands are read-only, never prompt, and print JSON. On failure they exit non-zero with a structured error.</p>
