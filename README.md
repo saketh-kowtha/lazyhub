@@ -1,4 +1,10 @@
-# lazyhub
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/saketh-kowtha/lazyhub/main/assets/brand/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/saketh-kowtha/lazyhub/main/assets/brand/logo-light.svg">
+    <img alt="lazyhub" src="https://raw.githubusercontent.com/saketh-kowtha/lazyhub/main/assets/brand/logo-light.svg" height="48">
+  </picture>
+</h1>
 
 > This is `saketh-kowtha/lazyhub`, installed with `npm i -g lazyhub`. It is not the unrelated Go project `ryo-ma/lazyhub`.
 

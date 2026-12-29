@@ -14,6 +14,7 @@ import { useInput } from '../../hooks/useSafeInput.js'
 import { matchesAction } from '../../config/actions.js'
 import { ThemeProvider, useTheme, readRawThemeCfg } from '../../theme.js'
 import { FooterKeys } from '../../components/FooterKeys.jsx'
+import { Brand } from '../../components/Brand.jsx'
 import { Spinner } from '../../components/Spinner.jsx'
 import { sanitize } from '../../utils.js'
 import { selectGhHost } from '../../bootstrap.js'
@@ -167,7 +168,7 @@ export function Onboarding({ onDone, embedded = false, loadSessionFn = loadSessi
     <Box flexDirection="column" width={Math.min(stdout?.columns || 80, 100)}>
       <Box flexDirection="column" borderStyle="round" borderColor={t.ui.border} paddingX={1}>
         <Box justifyContent="space-between">
-          <Text bold color={t.ui.selected} wrap="truncate-end">{`lazyhub · ${embedded ? 'switch repository' : 'first run'}${session?.login ? ` · ${sanitize(session.login)}` : ''}`}</Text>
+          <Box><Brand /><Text bold color={t.ui.selected} wrap="truncate-end">{` · ${embedded ? 'switch repository' : 'first run'}${session?.login ? ` · ${sanitize(session.login)}` : ''}`}</Text></Box>
           {!embedded && <Text color={t.ui.muted}>watch-only · read-only</Text>}
         </Box>
         {phase === 'session' && <Spinner label="Checking your gh login..." />}
