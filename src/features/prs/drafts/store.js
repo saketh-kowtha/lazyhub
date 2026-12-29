@@ -8,8 +8,8 @@
  * never contend and one corrupt file cannot hide the drafts of another PR.
  * Each operation is a read-modify-write under a per-file lock (`<file>.lock`,
  * created with O_EXCL), so two lazyhub processes editing the same PR cannot
- * lose each other's draft. A lock older than STALE_LOCK_MS is treated as left
- * by a crashed process and removed. Writes go through writePrivateFile
+ * lose each other's draft. A lock whose owner pid is dead is broken by an atomic
+ * rename (see breakStale); release removes only our own token. Writes go through writePrivateFile
  * (0600 temp file, fsync, rename); the directory is 0700.
  *
  * A file that does not parse, or has an unknown schemaVersion, is renamed to
@@ -17,7 +17,7 @@
  * never deleted or overwritten.
  */
 
-import { closeSync, constants, openSync, readFileSync, renameSync, rmSync, statSync, writeSync } from 'fs'
+import { closeSync, constants, linkSync, openSync, readFileSync, renameSync, rmSync, statSync, writeSync } from 'fs'
 import { homedir } from 'os'
 import { join } from 'path'
 import { createHash, randomUUID } from 'crypto'
@@ -28,9 +28,10 @@ const STALE_LOCK_MS = 10_000
 const LOCK_WAIT_MS = 5_000
 const LOCK_POLL_MS = 10
 
-/** State dir for drafts. LAZYHUB_STATE_DIR overrides it; tests pass `dir` or set it. */
+/** State dir for drafts: LAZYHUB_STATE_DIR, else $XDG_STATE_HOME/lazyhub, else ~/.local/state/lazyhub. */
 export function draftsDir() {
-  const base = process.env.LAZYHUB_STATE_DIR || join(homedir(), '.local', 'state', 'lazyhub')
+  const xdg = process.env.XDG_STATE_HOME
+  const base = process.env.LAZYHUB_STATE_DIR || (xdg ? join(xdg, 'lazyhub') : join(homedir(), '.local', 'state', 'lazyhub'))
   return join(base, 'drafts')
 }
 
@@ -42,10 +43,34 @@ function fileFor(dir, host, repo, pr) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 /**
- * True when the lock file is older than STALE_LOCK_MS. A lock that vanished is not stale.
+ * Read a lock file's owner token ("<pid>:<nonce>"), or null when it is gone.
  * @param {string} lock
  */
-function isStale(lock) {
+function readOwner(lock) {
+  try {
+    return readFileSync(lock, 'utf8')
+  } catch (err) {
+    if (err.code === 'ENOENT') return null
+    throw err
+  }
+}
+
+/**
+ * A lock is stale when its owner pid is dead, or (owner unreadable, e.g. the
+ * holder is between create and write) when it is older than STALE_LOCK_MS.
+ * @param {string} lock
+ * @param {string} owner
+ */
+function isStale(lock, owner) {
+  const pid = Number.parseInt(owner, 10)
+  if (Number.isInteger(pid) && pid > 0) {
+    try {
+      process.kill(pid, 0)
+      return false
+    } catch (err) {
+      return err.code === 'ESRCH'
+    }
+  }
   try {
     return Date.now() - statSync(lock).mtimeMs > STALE_LOCK_MS
   } catch (err) {
@@ -54,18 +79,48 @@ function isStale(lock) {
   }
 }
 
+/**
+ * Break a stale lock so that only one breaker wins: rename it to a unique name
+ * (atomic, so a second breaker's rename fails with ENOENT), re-read what we
+ * actually moved, and only delete it if it is still the stale lock we checked.
+ * If a live lock was moved instead, link it back.
+ * @param {string} lock
+ * @param {string} seen owner token read before the stale check
+ */
+function breakStale(lock, seen) {
+  const moved = `${lock}.break-${randomUUID().slice(0, 8)}`
+  try {
+    renameSync(lock, moved)
+  } catch (err) {
+    if (err.code === 'ENOENT') return
+    throw err
+  }
+  if (readOwner(moved) === seen) {
+    rmSync(moved, { force: true })
+    return
+  }
+  try {
+    linkSync(moved, lock)
+  } catch (err) {
+    if (err.code !== 'EEXIST') throw err
+  }
+  rmSync(moved, { force: true })
+}
+
 async function withLock(file, fn) {
   const lock = `${file}.lock`
+  const token = `${process.pid}:${randomUUID()}`
   const deadline = Date.now() + LOCK_WAIT_MS
   for (;;) {
     try {
       const fd = openSync(lock, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600)
-      writeSync(fd, String(process.pid))
+      writeSync(fd, token)
       closeSync(fd)
       break
     } catch (err) {
       if (err.code !== 'EEXIST') throw err
-      if (isStale(lock)) rmSync(lock, { force: true })
+      const owner = readOwner(lock)
+      if (owner !== null && isStale(lock, owner)) breakStale(lock, owner)
       if (Date.now() > deadline) throw new Error('draft store is locked by another lazyhub process')
       await sleep(LOCK_POLL_MS)
     }
@@ -73,7 +128,7 @@ async function withLock(file, fn) {
   try {
     return await fn()
   } finally {
-    rmSync(lock, { force: true })
+    if (readOwner(lock) === token) rmSync(lock, { force: true })
   }
 }
 

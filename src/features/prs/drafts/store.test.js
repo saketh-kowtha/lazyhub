@@ -73,6 +73,30 @@ describe('draft store', () => {
     expect((await list(H, R, 7, { dir })).drafts.map((d) => d.body)).toEqual(['two'])
   })
 
+  it('breaks a stale lock from a dead pid once, with no overlap between acquirers', async () => {
+    await add(mk('seed'), { dir })
+    const [f] = jsonFiles()
+    writeFileSync(join(dir, `${f}.lock`), '2147483646:dead')
+    const results = await Promise.all([add(mk('a'), { dir }), add(mk('b'), { dir }), add(mk('c'), { dir })])
+    expect(results.every((r) => r.draft)).toBe(true)
+    expect((await list(H, R, 7, { dir })).drafts.map((d) => d.body).sort()).toEqual(['a', 'b', 'c', 'seed'])
+    expect(readdirSync(dir).filter((x) => x.includes('.lock'))).toEqual([])
+  })
+
+  it('never removes a live holder lock', async () => {
+    await add(mk('seed'), { dir })
+    const [f] = jsonFiles()
+    const lock = join(dir, `${f}.lock`)
+    writeFileSync(lock, `${process.pid}:other`)
+    let done = false
+    const p = add(mk('late'), { dir }).then(() => { done = true })
+    await new Promise((r) => setTimeout(r, 200))
+    expect(done).toBe(false)
+    rmSync(lock)
+    await p
+    expect(done).toBe(true)
+  })
+
   it('does not lose drafts when two processes write the same PR concurrently', async () => {
     const worker = fileURLToPath(new URL('./store.concurrency-worker.js', import.meta.url))
     const N = 15
