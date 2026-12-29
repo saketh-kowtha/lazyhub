@@ -75,6 +75,11 @@
     <h2 id="queue">1. Find the PR in the review queue</h2>
     <p>Press <kbd>g</kbd> then <kbd>q</kbd>. The queue lists open PRs that request your review or that you opened. It starts on <strong>Start here</strong>. That view ranks the PRs into needs you, waiting on others and stale. Each row says why it is there.</p>
     <p>Use <kbd>]</kbd> and <kbd>[</kbd> to change the group, and <kbd>/</kbd> to find a PR among the rows loaded. <kbd>+</kbd> loads more rows. <kbd>s</kbd> changes the scope: the repository you started in, your account, an organization or a repository set from your config.</p>
+    <h3 id="estimate">Estimate review time</h3>
+    <p>Each queue row and the PR detail header show a local estimate, for example <code>estimate 412 lines · 18 files · ~25 min</code>. On narrow screens, <code>L</code>, <code>F</code> and <code>m</code> mean lines, files and minutes. The size badge and GitHub totals still describe the whole change.</p>
+    <p>Count additions plus deletions at 20 lines per minute, then add 15 seconds per file. Round the sum to the nearest minute, with a minimum of one minute if any files remain. The estimate stays on your machine.</p>
+    <p>Generated or vendored output and lockfiles are counted separately and add no time. lazyhub recognizes paths such as <code>dist/</code>, <code>*.pb.go</code>, <code>docs/FILE_MAP.md</code> and <code>yarn.lock</code>. Add patterns with <code>generated_files</code> under <code>[features.prs]</code>. Paths are a heuristic, so check the diff before deciding what to skip.</p>
+    <p>Pause on a large PR to load the remaining file pages. If GitHub caps the list, the head changes or a read fails, the estimate says <strong>incomplete</strong>. Refresh with <kbd>r</kbd> to try again.</p>
     <p>Press <kbd>Enter</kbd> on a row to open its evidence.</p>
 
     <h2 id="evidence">2. Read the evidence</h2>
@@ -104,6 +109,7 @@
 
     <h2 id="diff">5. Read the diff</h2>
     <p>Press <kbd>d</kbd> to open the diff. From the evidence view, the diff opens read-only with the evidence beside it. Move between files with <kbd>]</kbd> and <kbd>[</kbd>, and between comment threads with <kbd>}</kbd> and <kbd>{</kbd>. Press <kbd>w</kbd> to switch between split and unified views.</p>
+    <p>Press <kbd>t</kbd> to find a file by name or <kbd>T</kbd> to browse the file tree. Today, <kbd>Enter</kbd> on a file jumps to it and closes the tree. A <a href="https://github.com/saketh-kowtha/lazyhub/issues/769">review mode proposal</a> would keep the tree open and show which files you have viewed on GitHub.</p>
     <p>For a guided order through the same change, press <kbd>s</kbd> in the PR to open the <a href="views.html#story">story</a>. Press <kbd>K</kbd> to see the <a href="views.html#collisions">collisions</a> with other open PRs that touch the same files.</p>
 
     <h2 id="comment-review">6. Comment or review on GitHub</h2>

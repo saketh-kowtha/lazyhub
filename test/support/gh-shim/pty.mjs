@@ -99,7 +99,10 @@ export default function handle(args, out) {
   if (a0 === 'api' && a1?.startsWith('user/repos')) out([{ full_name: 'saketh-kowtha/lazyhub' }])
   if (a0 === 'repo' && a1 === 'list') out([{ name: 'lazyhub', nameWithOwner: 'saketh-kowtha/lazyhub' }])
   if (a0 === 'pr' && a1 === 'list') out([PR])
-  if (a0 === 'pr' && a1 === 'view') out({ ...PR, reviews: [], files: [], additions: 1, deletions: 0, changedFiles: 1, mergeStateStatus: 'CLEAN', headRefOid: 'abc123' })
+  if (a0 === 'pr' && a1 === 'view') {
+    const files = ['a', 'b', 'c'].map(path => ({ path, additions: 1, deletions: 1 }))
+    out({ ...PR, reviews: [], files, additions: 3, deletions: 3, changedFiles: files.length, mergeStateStatus: 'CLEAN', headRefOid: 'abc123' })
+  }
   if (a0 === 'issue' && a1 === 'list') out([ISSUE])
   if (a0 === 'issue' && a1 === 'view') out(ISSUE)
   if (a0 === 'run' && a1 === 'list') out([RUN])

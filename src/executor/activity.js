@@ -187,19 +187,24 @@ fragment EvidenceFields on PullRequest {
   }
 }`
 
-const EVIDENCE_QUEUE_QUERY = `
+// Only the interactive queue needs paths to distinguish generated output from review work.
+const QUEUE_FILES = `files(first: 100) {
+  pageInfo { hasNextPage endCursor }
+  nodes { path additions deletions }
+}`
+const evidenceQueueQuery = (includeFiles = false) => `
 query($reviewQuery: String!, $authoredQuery: String!, $limit: Int!, $reviewAfter: String, $authoredAfter: String) {
   viewer { login }
   rateLimit { cost remaining resetAt }
   reviewRequested: search(type: ISSUE, query: $reviewQuery, first: $limit, after: $reviewAfter) {
     issueCount
     pageInfo { hasNextPage endCursor }
-    nodes { __typename ... on PullRequest { ...EvidenceFields } }
+    nodes { __typename ... on PullRequest { ...EvidenceFields ${includeFiles ? QUEUE_FILES : ''} } }
   }
   authored: search(type: ISSUE, query: $authoredQuery, first: $limit, after: $authoredAfter) {
     issueCount
     pageInfo { hasNextPage endCursor }
-    nodes { __typename ... on PullRequest { ...EvidenceFields } }
+    nodes { __typename ... on PullRequest { ...EvidenceFields ${includeFiles ? QUEUE_FILES : ''} } }
   }
 }
 ${EVIDENCE_FIELDS}`
@@ -327,6 +332,7 @@ function scopeQualifiers(/** @type {Record<string, any>} */ scope = {}) {
  * results are reported under `truncation`, with cursors to continue.
  *
  * @param {object} [opts]
+ * @param {boolean} [opts.includeFiles] include the first file page for the TUI only
  * @param {number} [opts.limit=30]   PRs per group (max 50)
  * @param {{org?: string, repos?: string[]}} [opts.scope] narrow to an org or repositories
  * @param {{reviewRequested?: string, authored?: string}} [opts.after] cursors from a previous `truncation`
@@ -334,13 +340,13 @@ function scopeQualifiers(/** @type {Record<string, any>} */ scope = {}) {
  * @param {() => number} [opts.now]
  * @returns {Promise<object>} `{schema_version, kind, host, account, fetched_at, items, group_counts, truncation, rate_limit}`
  */
-export async function fetchReviewQueueEvidence({ limit = QUEUE_DEFAULT_LIMIT, scope, after = {}, cache, now = Date.now } = {}) {
+export async function fetchReviewQueueEvidence({ includeFiles = false, limit = QUEUE_DEFAULT_LIMIT, scope, after = {}, cache, now = Date.now } = {}) {
   const host = evidenceHost()
   const bound = Math.max(1, Math.min(Math.trunc(Number(limit)) || QUEUE_DEFAULT_LIMIT, QUEUE_MAX_LIMIT))
   const base = `is:pr is:open archived:false sort:updated-desc ${scopeQualifiers(scope)}`.trim()
   const args = [
     'api', 'graphql',
-    '-f', `query=${EVIDENCE_QUEUE_QUERY}`,
+    '-f', `query=${evidenceQueueQuery(includeFiles)}`,
     '-f', `reviewQuery=${base} review-requested:@me`,
     '-f', `authoredQuery=${base} author:@me`,
     '-F', `limit=${bound}`,
@@ -360,6 +366,7 @@ export async function fetchReviewQueueEvidence({ limit = QUEUE_DEFAULT_LIMIT, sc
   const fetchedAt = new Date(now()).toISOString()
   const account = data.viewer?.login || null
   const byKey = new Map()
+  const filePages = new Map()
   /** @type {{where: string, reason: string}[]} */
   const partial = [...placed.meta]
   /** @type {Record<string, number>} */
@@ -385,6 +392,7 @@ export async function fetchReviewQueueEvidence({ limit = QUEUE_DEFAULT_LIMIT, sc
       if (existing && !(existing.unreadable && !hit)) { existing.membership.push(membership); continue }
       const requested = membership === 'review_requested' || Boolean(existing?.membership.includes('review_requested'))
       const item = normalizePullRequestEvidence(node, { host, account, fetchedAt, reviewRequestedOfMe: requested, source, unreadable })
+      if (includeFiles) filePages.set(key, unreadable.files ? null : node.files || null)
       byKey.set(key, { ...item, membership: existing ? [...existing.membership, membership] : [membership] })
     }
   }
@@ -417,7 +425,8 @@ export async function fetchReviewQueueEvidence({ limit = QUEUE_DEFAULT_LIMIT, sc
     host,
     account: account || UNKNOWN,
     fetched_at: fetchedAt,
-    items,
+    // Keep file paths out of the evidence cache and the CLI/MCP schema.
+    items: includeFiles ? items.map(item => ({ ...item, filePage: filePages.get(`${item.identity.repo}#${item.identity.number}`) })) : items,
     group_counts: Object.fromEntries(QUEUE_GROUPS.map(g => [g, items.filter(i => i.group.group === g).length])),
     truncation: { review_requested: truncation('reviewRequested'), authored: truncation('authored') },
     rate_limit: normalizeRateLimit(data.rateLimit),

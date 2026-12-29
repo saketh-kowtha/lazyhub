@@ -75,7 +75,7 @@ description = "Review GitHub notifications"
 default_filter = "open"
 default_scope  = "mine"
 page_size      = 100
-# Extra generated files for the collision radar (glob; no slash matches the file name anywhere). Added to the
+# Extra generated files for review estimates and the collision radar (glob; no slash matches the file name anywhere). Added to the
 # built-in list (docs/FILE_MAP.md and common lockfiles); PRs sharing them are told to merge one at a time.
 generated_files = []
 

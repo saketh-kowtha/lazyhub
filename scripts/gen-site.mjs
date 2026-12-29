@@ -27,7 +27,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 /** Action scope -> page section, in display order. A scope missing here makes the generator fail on purpose. */
 export const SECTIONS = [
   { scope: 'global', id: 'global', title: 'Everywhere', blurb: 'Work in every view that is not typing into a field.' },
-  { scope: 'queue-list', id: 'queue', title: 'Review queue', blurb: 'Open it with g q. Each row says why the PR is there.' },
+  { scope: 'queue-list', id: 'queue', title: 'Review queue', blurb: 'Open it with g q. Each row shows why the PR is there and a local review time estimate. Pause on a large PR to finish loading its files.' },
   { scope: 'tab-list', id: 'focus', title: 'Focus and custom tabs', blurb: 'The Focus dashboard and any tab declared in your config.' },
   { scope: 'list', id: 'lists', title: 'Lists', blurb: 'Movement and search in every list.' },
   { scope: 'pr-list', id: 'pr-list', title: 'Pull request list', blurb: '' },

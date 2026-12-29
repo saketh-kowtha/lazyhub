@@ -81,7 +81,12 @@ export default function handle(args, out) {
       const all = mode === 'empty' ? [] : prs().filter(p => !only || p.repository.nameWithOwner === only)
       // The review-requested search has a second page (cursor c1) holding one more PR, so `+` has something to load.
       const second = field(args, 'reviewAfter') === 'c1'
-      const group = (list, more) => ({ issueCount: list.length + (more ? 1 : 0), pageInfo: { hasNextPage: more, endCursor: more ? 'c1' : null }, nodes: list })
+      const group = (list, more) => ({
+        issueCount: list.length + (more ? 1 : 0), pageInfo: { hasNextPage: more, endCursor: more ? 'c1' : null },
+        nodes: list.map(p => ({ ...p, files: { pageInfo: { hasNextPage: false }, nodes: [
+          { path: h('src/retry.js'), additions: 2, deletions: 1 }, { path: 'yarn.lock', additions: 1, deletions: 0 },
+        ] } })),
+      })
       const requested = second
         ? [{ __typename: 'PullRequest', ...node({ number: 77, title: h('Second page PR'), updatedAt: '2026-11-05T12:00:00Z', repository: { nameWithOwner: 'acme/platform' }, headRefOid: SHA(77), reviewRequests: requestedUser('octocat') }) }]
         : all.filter(p => p.number !== 409)
