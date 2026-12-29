@@ -59,8 +59,9 @@ export async function listPRFileViewedStates(repo, number, { priority } = {}) {
       if (!n || typeof n.path !== 'string' || !n.path) continue
       states.set(n.path, VIEWED_STATES.includes(n.viewerViewedState) ? n.viewerViewedState : 'UNVIEWED')
     }
-    const next = conn.pageInfo?.hasNextPage ? conn.pageInfo.endCursor : null
-    if (!next) return { pullRequestId, states }
+    if (!conn.pageInfo?.hasNextPage) return { pullRequestId, states }
+    const next = conn.pageInfo.endCursor
+    if (!next) break
     if (next === after) break
     after = next
   }

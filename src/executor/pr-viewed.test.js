@@ -1,6 +1,6 @@
 // #794: viewed state through the real runGh() and the fixture gh shim (test/support/gh-shim/viewed.mjs).
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -30,12 +30,14 @@ afterAll(() => {
   for (const [k, v] of [['PATH', saved.PATH], ['LAZYHUB_GH_LOG', saved.LOG], ['LAZYHUB_GH_VIEWED_FAIL', saved.FAIL], ['LAZYHUB_GH_VIEWED_STUCK', saved.STUCK], ['LAZYHUB_DAEMON_SOCKET', saved.SOCK]]) {
     if (v === undefined) delete process.env[k]; else process.env[k] = v
   }
+  delete process.env.LAZYHUB_GH_VIEWED_NOCURSOR
   rmSync(dir, { recursive: true, force: true })
 })
 beforeEach(() => {
   writeFileSync(log, '')
   delete process.env.LAZYHUB_GH_VIEWED_FAIL
   delete process.env.LAZYHUB_GH_VIEWED_STUCK
+  delete process.env.LAZYHUB_GH_VIEWED_NOCURSOR
   vi.mocked(writeAuditEntry).mockClear()
 })
 
@@ -58,6 +60,14 @@ describe('listPRFileViewedStates', () => {
   it('throws instead of returning a partial map when the cursor never advances', async () => {
     process.env.LAZYHUB_GH_VIEWED_STUCK = '1'
     await expect(listPRFileViewedStates('o/r', 7)).rejects.toThrow(/could not be read to the end/)
+    // Stopped by the next === after check on the second page, not by the MAX_PAGES cap.
+    expect(calls()).toHaveLength(2)
+  })
+
+  it('throws when GitHub says there is a next page but gives no cursor', async () => {
+    process.env.LAZYHUB_GH_VIEWED_NOCURSOR = '1'
+    await expect(listPRFileViewedStates('o/r', 7)).rejects.toThrow(/could not be read to the end/)
+    expect(calls()).toHaveLength(1)
   })
 })
 
@@ -94,18 +104,17 @@ describe('markFileAsViewed / unmarkFileAsViewed', () => {
 })
 
 describe('private per-user write: not on any agent or IPC surface (#794)', () => {
-  it('is not an IPC method, in the write allow-list, or imported by src/ipc, src/daemon or src/cli', () => {
+  it('is not an IPC method, in the write allow-list, or referenced by any agent-facing surface', () => {
     expect([...REGISTRY.keys()].filter(n => /viewed/i.test(n))).toEqual([])
     expect(effectiveWriteMethods(REGISTRY, true).filter(n => /viewed/i.test(n))).toEqual([])
+    const surfaces = ['src/mcp.js', 'src/ipc.js', 'src/ipc-bridge.js', 'src/review-tools', 'src/ai-assistant.js', 'src/approval', 'src/ipc', 'src/daemon', 'src/cli']
+    expect(surfaces.filter(p => !existsSync(p)), 'agent-facing surface no longer exists: update this list').toEqual([])
     const offenders = []
-    const walk = d => {
-      for (const f of readdirSync(d)) {
-        const p = join(d, f)
-        if (statSync(p).isDirectory()) walk(p)
-        else if (/\.js$/.test(f) && !/\.test\.js$/.test(f) && /pr-viewed|markFileAsViewed|unmarkFileAsViewed/.test(readFileSync(p, 'utf8'))) offenders.push(p)
-      }
+    const scan = p => {
+      if (statSync(p).isDirectory()) { for (const f of readdirSync(p)) scan(join(p, f)); return }
+      if (/\.js$/.test(p) && !/\.test\.js$/.test(p) && /pr-viewed|markFileAsViewed|unmarkFileAsViewed/.test(readFileSync(p, 'utf8'))) offenders.push(p)
     }
-    for (const d of ['src/ipc', 'src/daemon', 'src/cli', 'src/gateway', 'src/mcp']) { try { walk(d) } catch { /* directory absent */ } }
+    surfaces.forEach(scan)
     expect(offenders).toEqual([])
   })
 })

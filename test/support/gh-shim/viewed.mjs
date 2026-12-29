@@ -3,6 +3,7 @@
 // Env hooks (all optional):
 //   LAZYHUB_GH_LOG            the argv of every call, one JSON array per line
 //   LAZYHUB_GH_VIEWED_FAIL    name of a GH_STDERR entry; the mutations fail with that stderr and exit code
+//   LAZYHUB_GH_VIEWED_NOCURSOR=1 every page reports hasNextPage with a null endCursor
 //   LAZYHUB_GH_VIEWED_STUCK=1 every page reports hasNextPage with the same cursor (a broken server)
 import { appendFileSync } from 'node:fs'
 import { GH_STDERR } from '../../../src/executor/gh-stderr-fixtures.js'
@@ -33,8 +34,9 @@ export default function handle(args, out) {
   const idx = after ? PAGES.findIndex(p => p.endCursor === after) + 1 : 0
   const page = PAGES[Math.max(0, idx)]
   const stuck = process.env.LAZYHUB_GH_VIEWED_STUCK === '1'
+  const noCursor = process.env.LAZYHUB_GH_VIEWED_NOCURSOR === '1'
   out({ data: { repository: { pullRequest: {
     id: PR_NODE_ID,
-    files: { nodes: page.nodes, pageInfo: { hasNextPage: stuck || page.endCursor !== null, endCursor: stuck ? 'same' : page.endCursor } },
+    files: { nodes: page.nodes, pageInfo: { hasNextPage: stuck || noCursor || page.endCursor !== null, endCursor: noCursor ? null : stuck ? 'same' : page.endCursor } },
   } } } })
 }
