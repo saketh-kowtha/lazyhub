@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
 
+# Least privilege: every job declares what it needs.
+permissions: {}
+
 # One run per PR / ref: a newer push cancels the stale PR run, but pushes to main
 # always run to completion.
 concurrency:
@@ -17,15 +20,17 @@ jobs:
   # unreported and the PR BLOCKED, so the gate lives here.
   changes:
     name: Detect changes
+    timeout-minutes: 5
     runs-on: ubuntu-latest
     permissions:
       contents: read
     outputs:
       code: ${{ steps.diff.outputs.code }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Does the change touch anything besides Markdown?
         id: diff
@@ -34,13 +39,14 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.sha }}
         run: |
+          set -euo pipefail
           code=true
           if [ "$EVENT" = "pull_request" ]; then
             # Whole PR (merge-base to head), not just the last commit. A failed
             # diff or an empty file list leaves code=true.
             if files=$(git diff --name-only "$BASE...$HEAD") && [ -n "$files" ]; then
               echo "$files"
-              if ! echo "$files" | grep -q -v -E '\.md$'; then code=false; fi
+              if ! grep -q -v -E '\.md$' <<<"$files"; then code=false; fi
             fi
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
@@ -50,14 +56,16 @@ jobs:
     name: Check
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    timeout-minutes: 25
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -87,17 +95,18 @@ jobs:
 
       - name: Upload coverage artifact
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-report
           path: coverage/
 
       - name: Checkout base branch for coverage diff
         if: github.event_name == 'pull_request'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: .base-coverage
+          persist-credentials: false
 
       - name: Install base branch dependencies (locked)
         if: github.event_name == 'pull_request'
@@ -110,9 +119,60 @@ jobs:
         continue-on-error: true
         run: npx vitest run --coverage.enabled true --coverage.provider v8 --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=json --coverage.reporter=html --coverage.reportsDirectory=coverage
 
+      # The PR comment is posted by `coverage-report` below, so no PR code runs
+      # with a write token.
+      - name: Upload base branch coverage artifact
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: base-coverage-report
+          path: .base-coverage/coverage/
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+  # Posts the coverage comment. It runs no PR code: it downloads the coverage
+  # artifacts and loads vite.config.js from the trusted base commit (the action
+  # needs it for thresholds). Dependencies install with --ignore-scripts. This is
+  # the only job with `pull-requests: write`.
+  coverage-report:
+    name: Coverage report
+    needs: [changes, check]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.check.result != 'skipped' }}
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (locked, no scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Download coverage
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-report
+          path: coverage
+
+      - name: Download base branch coverage
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: base-coverage-report
+          path: .base-coverage/coverage
+
       - name: Report coverage in PR
-        if: always() && github.event_name == 'pull_request' && hashFiles('.base-coverage/coverage/coverage-summary.json') != ''
-        uses: davelosert/vitest-coverage-report-action@v2
+        if: hashFiles('.base-coverage/coverage/coverage-summary.json') != ''
+        uses: davelosert/vitest-coverage-report-action@74c2d9210b4fc44c84d8213f61d7ec99837b7aa0 # v2.13.2
         with:
           json-summary-path: coverage/coverage-summary.json
           json-final-path: coverage/coverage-final.json
@@ -120,8 +180,8 @@ jobs:
           file-coverage-mode: changes-affected
 
       - name: Report coverage in PR (no base compare)
-        if: always() && github.event_name == 'pull_request' && hashFiles('.base-coverage/coverage/coverage-summary.json') == ''
-        uses: davelosert/vitest-coverage-report-action@v2
+        if: hashFiles('.base-coverage/coverage/coverage-summary.json') == ''
+        uses: davelosert/vitest-coverage-report-action@74c2d9210b4fc44c84d8213f61d7ec99837b7aa0 # v2.13.2
         with:
           json-summary-path: coverage/coverage-summary.json
           json-final-path: coverage/coverage-final.json
@@ -133,13 +193,16 @@ jobs:
     name: Test (Node 20)
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 20
           cache: npm
@@ -154,13 +217,16 @@ jobs:
     name: Dependency audit
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    timeout-minutes: 5
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
@@ -177,13 +243,16 @@ jobs:
     name: PTY E2E (ubuntu-latest)
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -210,13 +279,16 @@ jobs:
     name: PTY E2E (macos-latest)
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    timeout-minutes: 20
     runs-on: macos-latest
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -246,23 +318,24 @@ jobs:
     name: TUI memory budget (512 MB)
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      NODE_IMAGE: node:22-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
 
-      - name: Install dependencies (lockfile-free)
-        # npm 11, the version the lockfile is written with: npm 10's arborist crashes resolving
-        # Vitest 4's peer set without a lockfile ("Cannot read properties of null (reading 'edgesOut')").
-        run: |
-          rm -f package-lock.json
-          npx -y npm@11 install --no-audit --no-fund
+      - name: Install dependencies (locked)
+        run: npm ci --no-audit --no-fund
 
       - name: Build
         run: npm run build
@@ -273,19 +346,22 @@ jobs:
         # container (#358). Rebuild it inside the same image, without the
         # memory cap (node-gyp needs more than 512 MB).
         run: |
-          docker run --rm -v "$PWD:/app" -w /app node:22-bookworm \
+          set -euo pipefail
+          docker run --rm -v "$PWD:/app" -w /app "$NODE_IMAGE" \
             npm rebuild node-pty
 
       - name: Journey under a 512 MB limit
         run: |
+          set -euo pipefail
           docker run --rm -m 512m --memory-swap 512m \
-            -v "$PWD:/app" -w /app node:22-bookworm \
+            -v "$PWD:/app" -w /app "$NODE_IMAGE" \
             node test/pty/memory.js
 
       - name: Scale journey under a 512 MB limit
         run: |
+          set -euo pipefail
           docker run --rm -m 512m --memory-swap 512m -e LAZYHUB_SCALE=1 \
-            -v "$PWD:/app" -w /app node:22-bookworm \
+            -v "$PWD:/app" -w /app "$NODE_IMAGE" \
             node test/pty/memory.js
 
   # Large-repo budgets (#510): the built TUI against a generated fake gh (5,000 open PRs, 2,000
@@ -297,13 +373,16 @@ jobs:
     name: Performance budget
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -327,13 +406,16 @@ jobs:
     name: TERM=linux PTY smoke
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -353,16 +435,22 @@ jobs:
     name: Alpine (musl) smoke
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      NODE_IMAGE: node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Build and packed-install smoke on node:20-alpine
         run: |
-          docker run --rm -v "$PWD:/app" -w /app node:20-alpine sh -c '
-            set -e
+          set -euo pipefail
+          docker run --rm -v "$PWD:/app" -w /app "$NODE_IMAGE" sh -c '
+            set -eu
             npm ci --ignore-scripts --no-audit --no-fund
             npm run build
             node scripts/packed-install-smoke.mjs
@@ -372,13 +460,16 @@ jobs:
     name: Windows smoke
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    timeout-minutes: 15
     runs-on: windows-latest
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
