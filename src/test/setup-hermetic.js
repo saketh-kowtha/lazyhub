@@ -31,6 +31,7 @@ process.env.HOME = home
 process.env.USERPROFILE = home
 process.env.XDG_CONFIG_HOME = join(home, '.config')
 process.env.XDG_CACHE_HOME = join(home, '.cache')
+process.env.XDG_STATE_HOME = join(home, '.local', 'state')
 delete process.env.XDG_RUNTIME_DIR
 
 // Each test file gets its own home; remove it so runs don't leak temp dirs. Best effort:
