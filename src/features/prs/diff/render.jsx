@@ -14,7 +14,7 @@ import { ReviewDialog } from '../../../components/dialogs/ReviewDialog.jsx'
 import { FooterKeys } from '../../../components/FooterKeys.jsx'
 import { AIReviewPane } from '../../../components/AIReviewPane.jsx'
 import { useTheme } from '../../../theme.js'
-import { TextInput, colorChalk, applyThemeStyle, sanitize, sanitizeRaw, sanitizePath } from '../../../utils.js'
+import { TextInput, colorChalk, applyThemeStyle, sanitize, sanitizeBlock, sanitizeRaw, sanitizePath } from '../../../utils.js'
 import { annotationText } from './annotations.js'
 import { CommentThread } from '../../../components/CommentThread.jsx'
 import { DiffSkeleton } from '../../../components/Skeleton.jsx'
@@ -226,6 +226,34 @@ function renderSplitView(rows, scrollOffset, visibleHeight, cursor, langCache, c
   return result
 }
 
+const DRAFT_BODY_LINES = 4
+const DRAFTS_PER_LINE = 3
+
+/**
+ * Local drafts under their line (draft layout A, #800). A long body or a crowd of drafts on one line is
+ * windowed, never unbounded: each draft shows at most DRAFT_BODY_LINES lines, each truncated to the pane.
+ * @param {{ drafts: object[], t: object }} props
+ */
+export function DraftNotes({ drafts, t }) {
+  const shown = drafts.slice(0, DRAFTS_PER_LINE)
+  return (
+    <Box paddingX={1} flexDirection="column" borderStyle="single" borderColor={t.ci.pending}>
+      {shown.map((d, i) => {
+        const lines = sanitizeBlock(d.body || '').split('\n')
+        const more = lines.length - DRAFT_BODY_LINES
+        return (
+          <Box key={d.id || i} flexDirection="column">
+            <Text wrap="truncate"><Text color={t.ci.pending} bold>draft</Text><Text color={t.ui.dim}> local, not sent</Text></Text>
+            {lines.slice(0, DRAFT_BODY_LINES).map((l, j) => <Text key={j} color={t.ui.muted} wrap="truncate">{l}</Text>)}
+            {more > 0 && <Text color={t.ui.dim}>… {more} more {more === 1 ? 'line' : 'lines'}</Text>}
+          </Box>
+        )
+      })}
+      {drafts.length > shown.length && <Text color={t.ui.dim}>… {drafts.length - shown.length} more drafts on this line</Text>}
+    </Box>
+  )
+}
+
 /** Render the current diff session without fetching or mutating GitHub data.
  * @param {object} props
  * @param {number} props.prNumber
@@ -243,7 +271,7 @@ export function DiffView({ prNumber, state, evidence }) {
     findMatches, gotoActive, gotoInput, setGotoInput, fileJumpActive, setFileJumpActive,
     aiReview, setAiReview, aiReviewLoading, aiReviewError, setAiReviewError,
     aiPostStatus, setAiPostStatus, files, rows, langCache,
-    commentsByLine, handleAiJumpTo, handleAiPost,
+    commentsByLine, drafts, draftsByLine, draftCounts, handleAiJumpTo, handleAiPost,
     viewedStates, viewedCount, viewedReady, viewedLoading, viewedError, savingViewedPaths,
     repo, submitMerge, confirmMerge, submitApproval, submitChanges, readOnly
   } = state
@@ -319,6 +347,7 @@ export function DiffView({ prNumber, state, evidence }) {
         {diffRefreshError && <Text color={t.ci.pending}>⚠ showing cached diff, refresh failed [{firstActionKey('list.refresh', 'r')}] retry</Text>}
         {commentsTruncated && <Text color={t.ci.pending}>⚠ inline comments incomplete: open comments ({firstActionKey('pr.comments', 'v')}) for all</Text>}
         {commentStatus && <Text color={t.ci.pass}>{commentStatus}</Text>}
+        {drafts.length > 0 && <Text color={t.ci.pending}>{drafts.length} {drafts.length === 1 ? 'draft' : 'drafts'}</Text>}
         {splitView && <Text color={t.ui.muted}>[split]</Text>}
         {viewedReady && totalFiles > 0 && (
           <Text color={viewedCount === totalFiles ? t.ci.pass : t.ui.dim}>
@@ -352,7 +381,7 @@ export function DiffView({ prNumber, state, evidence }) {
             window={treeWindow} cursor={treeCursor} focused={explorerFocus === 'tree'}
             width={layout.treeWidth} divider={layout.split} height={treeViewport}
             selectedRow={treeSelectedRow} fileCount={treeFileCount} totalFiles={totalFiles || 0}
-            annotationCounts={annotationCounts}
+            annotationCounts={annotationCounts} draftCounts={draftCounts}
             viewed={{ states: viewedStates, saving: savingViewedPaths, ready: viewedReady, count: viewedCount }}
           />
         )}
@@ -371,9 +400,11 @@ export function DiffView({ prNumber, state, evidence }) {
                 const lineKey = `${row.filename}:${lineNum}`
                 const hasComment = row.filename && lineNum != null &&
                   commentsByLine.has(lineKey)
+                const lineDrafts = row.filename && lineNum != null ? draftsByLine.get(lineKey) : null
                 return (
                   <Box key={idx} flexDirection="column">
                     <DiffLine row={row} isSelected={isSelected} lang={lang} isMatch={isMatch} t={t} />
+                    {lineDrafts && <DraftNotes drafts={lineDrafts} t={t} />}
                     {hasComment && (
                       <Box paddingX={1} flexDirection="column" borderStyle="single" borderColor={t.diff.threadBorder}>
                         <CommentThread comments={commentsByLine.get(lineKey)} t={t} />
@@ -468,6 +499,21 @@ export function DiffView({ prNumber, state, evidence }) {
               <Text color={t.ci.fail} bold>Delete comment?</Text>
               <Text color={t.ui.dim} wrap="truncate">  "{sanitizeRaw(compose.commentBody).slice(0, 70)}"</Text>
               <Text color={t.ui.dim}>[y] confirm  [n / Esc] cancel</Text>
+            </Box>
+          )
+        }
+        if (compose.mode === 'draft') {
+          return (
+            <Box flexDirection="column" borderStyle="round" borderColor={t.ci.pending} paddingX={1} marginX={1}>
+              <Box gap={1}>
+                <Text color={t.ci.pending} bold>Local draft</Text>
+                <Text color={t.ui.dim} wrap="truncate">{sanitizePath(compose.path)}:{compose.line} {compose.side}</Text>
+              </Box>
+              <Box>
+                {!compose.body && <Text color={t.ui.dim} italic>Type your note. Saved on this machine, not sent.</Text>}
+                <TextInput value={compose.body} onChange={(v) => setCompose(c => ({ ...c, body: v }))} focus={true} />
+              </Box>
+              <Text color={t.ui.dim} wrap="truncate">Ctrl+G save locally  ·  Ctrl+E editor  ·  Esc cancel</Text>
             </Box>
           )
         }
