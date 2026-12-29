@@ -123,6 +123,57 @@ function graphql(args) {
   const query = flag(args, 'query') || ''
   const number = Number(flag(args, 'number'))
   if (Number.isInteger(number) && number === MISSING) return prMissing(number)
+  if (query.includes('mergeQueueEntry')) {
+    return { out: json({ data: { repository: { pullRequest: {
+      state: 'OPEN',
+      merged: false,
+      isDraft: false,
+      mergeable: 'CONFLICTING',
+      mergeStateStatus: 'DIRTY',
+      reviewDecision: 'CHANGES_REQUESTED',
+      baseRefName: 'main',
+      headRefOid: HEAD,
+      mergeQueueEntry: null,
+      latestReviews: { totalCount: 1, nodes: [{ state: 'CHANGES_REQUESTED', author: { login: 'rev\u001b[31mred\u001b[0m' } }] },
+      reviewRequests: { totalCount: 0, nodes: [] },
+      commits: { nodes: [{ commit: { statusCheckRollup: { state: 'FAILURE', contexts: {
+        pageInfo: { hasNextPage: false, endCursor: null },
+        nodes: [{ __typename: 'CheckRun', name: HOSTILE_TITLE, status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: null, isRequired: true }],
+      } } } }] },
+    } } } }) }
+  }
+  if (query.includes('history(path:')) {
+    const path = flag(args, 'path')
+    const node = (/** @type {string} */ oid, /** @type {number} */ day) => ({
+      oid: oid.repeat(40),
+      committedDate: `2026-11-${String(day).padStart(2, '0')}T10:00:00Z`,
+      messageHeadline: HOSTILE_TITLE,
+      author: { name: 'Dev \u001b[2Jone', user: { login: 'dev-one' } },
+      associatedPullRequests: { totalCount: 1, nodes: [{ number: 7, title: HOSTILE_TITLE }] },
+    })
+    const more = path === 'src/big.js' && !flag(args, 'after')
+    return { out: json({ data: { repository: { object: { history: {
+      pageInfo: { hasNextPage: more, endCursor: more ? 'Y3Vyc29yOjI=' : null },
+      nodes: [node('a', 12), node('b', 3)],
+    } } } } }) }
+  }
+  if (query.includes('search(query: $q')) {
+    const first = Number(flag(args, 'first')) || 50
+    const row = (/** @type {number} */ n) => ({
+      id: `PR_${n}`,
+      number: n,
+      title: HOSTILE_TITLE,
+      url: `https://github.com/${REPO}/pull/${n}`,
+      mergedAt: '2026-11-18T09:00:00Z',
+      mergedBy: { login: 'merger' },
+      author: { login: 'agent-bot' },
+      latestReviews: { pageInfo: { hasNextPage: false }, nodes: [{ state: 'APPROVED', author: { login: 'rev-one' } }] },
+      files: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ path: n === 7 ? 'src/app.js' : 'docs/readme.md' }] },
+    })
+    const nodes = [row(7), row(8)].slice(0, first)
+    const more = nodes.length < 2
+    return { out: json({ data: { search: { issueCount: 2, pageInfo: { hasNextPage: more, endCursor: more ? 'Y3Vyc29yOjE=' : null }, nodes } } }) }
+  }
   if (query.includes('reviewRequested: search') && String(flag(args, 'reviewQuery')).includes(`org:${SAML_ORG}`)) {
     const rateLimit = { cost: 1, remaining: 4999, resetAt: '2026-11-20T11:00:00Z' }
     return partialAnswer({

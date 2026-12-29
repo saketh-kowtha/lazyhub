@@ -87,7 +87,7 @@ describe('USAGE agent section (#626)', () => {
     expect(section).toMatch(/^ {2}--mcp {2,}MCP server on stdio/m)
     expect(section).toContain('{"command": "lazyhub", "args": ["--mcp"]}')
     expect(section).toContain('doctor --json')
-    for (const cmd of ['queue --json', 'evidence <pr> --json', 'why-red <pr> --json', 'claims <pr> --json', 'collisions [<pr>] --json', 'story <pr> --json']) {
+    for (const cmd of ['queue --json', 'evidence <pr> --json', 'why-red <pr> --json', 'claims <pr> --json', 'collisions [<pr>] --json', 'story <pr> --json', 'merge-readiness <pr> --json', 'file-history <path> --json', 'merged <since> --json']) {
       expect(section).toContain(cmd)
     }
   })

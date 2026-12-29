@@ -156,7 +156,7 @@ timeout_ms = 60000</code></pre>
       <thead><tr><th scope="col">Group</th><th scope="col">Tools</th></tr></thead>
       <tbody>
         <tr><th scope="row">Reads</th><td><code>lazyhub_pr_list</code> (alias <code>list_prs</code>), <code>lazyhub_pr_view</code> (<code>get_pr</code>), <code>lazyhub_pr_diff</code> (<code>get_pr_diff</code>), <code>lazyhub_watch_ci</code> (<code>get_checks</code>), <code>lazyhub_issue_list</code> (<code>list_issues</code>), <code>lazyhub_issue_view</code> (<code>get_issue</code>), <code>list_notifications</code>, <code>list_branches</code></td></tr>
-        <tr><th scope="row">Review</th><td><code>review_queue</code>, <code>pr_evidence</code>, <code>why_ci_red</code>, <code>claims_check</code>, <code>collisions</code>, <code>review_story</code>. Each returns versioned JSON.</td></tr>
+        <tr><th scope="row">Review</th><td><code>review_queue</code>, <code>pr_evidence</code>, <code>why_ci_red</code>, <code>claims_check</code>, <code>collisions</code>, <code>review_story</code>, <code>merge_readiness</code>, <code>file_history</code>, <code>merged_prs</code>. Each returns versioned JSON.</td></tr>
       </tbody>
     </table>
     </div>
@@ -179,6 +179,9 @@ timeout_ms = 60000</code></pre>
         <tr><td><code>lazyhub claims &lt;pr&gt; --json</code></td><td>Claims in the description, checked against the diff</td></tr>
         <tr><td><code>lazyhub collisions [&lt;pr&gt;] --json</code></td><td>Open PRs that touch the same files, and a suggested merge order</td></tr>
         <tr><td><code>lazyhub story &lt;pr&gt; --json</code></td><td>The diff as an ordered walkthrough</td></tr>
+        <tr><td><code>lazyhub merge-readiness &lt;pr&gt; --json</code></td><td>What blocks the PR from merging, in one answer</td></tr>
+        <tr><td><code>lazyhub file-history &lt;path&gt; --json</code></td><td>Who changed a file, when, and the PR behind each commit</td></tr>
+        <tr><td><code>lazyhub merged &lt;since&gt; --json</code></td><td>PRs merged since a date, with merger and approvers</td></tr>
         <tr><td><code>lazyhub doctor --json</code></td><td>Setup and coverage report</td></tr>
         <tr><td><code>lazyhub status --format json</code></td><td>Cached review, CI and notification counts</td></tr>
       </tbody>

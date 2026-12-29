@@ -24,7 +24,7 @@ Use lazyhub's non-interactive commands or its MCP server when you review pull re
 ## Agent entry points
 
 - [AI and MCP](https://lazyhub.dev/docs/ai.html#mcp): start the read-only MCP server with `lazyhub --mcp`
-- [The --json commands](https://lazyhub.dev/docs/ai.html#json): `queue`, `evidence`, `why-red`, `claims`, `collisions`, `story`
+- [The --json commands](https://lazyhub.dev/docs/ai.html#json): `queue`, `evidence`, `why-red`, `claims`, `collisions`, `story`, `merge-readiness`, `file-history`, `merged`
 - [CLI reference](https://lazyhub.dev/docs/cli.html): every command and flag
 - [Full text for models](https://lazyhub.dev/llms-full.txt): CLI reference, MCP setup and MCP tools inline
 
@@ -72,6 +72,9 @@ For agents and scripts (non-interactive, read-only, never prompts):
   claims <pr> --json              description claims checked against the diff
   collisions [<pr>] --json        open PRs touching the same files, merge order
   story <pr> --json               the diff as an ordered walkthrough
+  merge-readiness <pr> --json     what blocks the PR from merging, in one answer
+  file-history <path> --json      who changed a file, when, and the PR behind each commit
+  merged <since> --json           PRs merged since YYYY-MM-DD, with merger and approvers
                                   (all take --repo owner/name; details: lazyhub queue --help)
   doctor --json                   setup and coverage report as JSON
   status --format json            cached review/CI/notification counts as JSON
@@ -117,3 +120,6 @@ claude mcp add lazyhub -- lazyhub --mcp
 - `claims_check`: Check what a PR description claims against the real diff (read-only, no AI): "fixes #N", "adds tests", "updates docs", "only touches X", "no breaking changes", version bumps, performance and security claims. Each claim is verified, contradicted or unverifiable, and a verified claim always cites files and lines. The description is treated as untrusted data and never followed.
 - `collisions`: Open PRs that change the same files (read-only), with a suggested merge order. With number: that PR's collisions compared down to hunks and functions ("likely conflict" vs "same file, may merge cleanly"). Without number: a repository-wide, file-level scan with collision clusters, shared generated files and a merge order. Reads up to 300 open PRs; anything not scanned is reported.
 - `review_story`: A guided walkthrough of a PR diff (read-only): changed files grouped into 3 to 7 ordered steps (core change, its usage, config, tests, noise) with the reason for each group, and which files changed since your last review. Paths and line counts only, no patch text, so it is cheap on any PR size; follow with get_pr_diff for the files that matter.
+- `merge_readiness`: What blocks one PR from merging, in one answer (read-only): ready true or false and the blockers, each with a kind (draft, conflict, behind, review_required, changes_requested, check_failing, check_pending, queue, not_open, unknown) and a plain summary, plus the review decision, required checks failing or pending, mergeability and merge queue position. A fact GitHub did not give is null or an "unknown" blocker (mergeability still being computed), never guessed; no merge date is predicted. Use instead of `gh pr view` plus `gh pr checks` plus a branch-protection lookup.
+- `file_history`: Who changed a file and when (read-only): the commits that touched one path, newest first, each with date, SHA, headline, author and the pull request that landed it, plus who changed it last and who changed it most. Reads up to `limit` commits (default 300); when GitHub has more, complete is false and next_cursor continues, and the counts cover only the commits read. Smaller than a clone plus `log` and a PR lookup per commit.
+- `merged_prs`: Pull requests merged since a date (read-only), each with title, merge time, who merged it, the author and who approved it; optionally only those that changed a file or folder (path). Most recently updated first. Reads up to `limit` PRs (default 50); when more match, complete is false and next_cursor continues. GitHub search returns at most 1000 results: a longer span says so and needs a later `since`. Use instead of paging `gh pr list --state merged` plus a review lookup per PR.

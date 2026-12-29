@@ -53,6 +53,9 @@ describe('lazyhub review commands --json (#627)', () => {
     ['collisions', ['--json', '--repo', REPO]],
     ['collisions', [`https://github.com/${REPO}/pull/7`, '--json']],
     ['story', ['7', '--repo', REPO, '--json']],
+    ['merge-readiness', ['7', '--repo', REPO, '--json']],
+    ['file-history', ['src/app.js', '--repo', REPO, '--since', '2026-11-01', '--limit', '5', '--json']],
+    ['merged', ['2026-11-01', '--repo', REPO, '--path', 'src', '--json']],
   ])('%s %j prints one envelope on stdout and exits 0', async (command, argv) => {
     gh.calls.length = 0
     const r = await cli(command, argv)
@@ -86,6 +89,17 @@ describe('lazyhub review commands --json (#627)', () => {
     ['queue', ['--limit', '99', '--json'], /between 1 and 50/],
     ['queue', ['--limit', 'many', '--json'], /between 1 and 50/],
     ['evidence', ['7', '--repo', 'not a repo', '--json'], /owner\/name/],
+    ['merge-readiness', ['--json'], /needs a PR number/],
+    ['file-history', ['--json'], /needs a file path/],
+    ['file-history', ['a.js', 'b.js', '--json'], /at most one/],
+    ['file-history', ['a.js', '--since', 'yesterday', '--json'], /YYYY-MM-DD/],
+    ['file-history', ['a.js', '--path', 'x', '--json'], /does not apply to file-history/],
+    ['file-history', ['a.js', '--limit', '0', '--json'], /between 1 and 1000/],
+    ['merged', ['--json'], /needs a date/],
+    ['merged', ['2026-13-01', '--json'], /YYYY-MM-DD/],
+    ['merged', ['2026-11-01', '--since', '2026-11-02', '--json'], /does not apply to merged/],
+    ['merged', ['2026-11-01', '--cursor', 'a b', '--json'], /next_cursor/],
+    ['queue', ['--cursor', 'QQ==', '--json'], /does not apply to queue/],
   ])('%s %j: exit 2, structured error, no gh call', async (command, argv, msg) => {
     gh.calls.length = 0
     const r = await cli(command, argv)
@@ -96,6 +110,20 @@ describe('lazyhub review commands --json (#627)', () => {
     expect(r.stderr).toMatch(/^lazyhub: /)
     expect(r.preflight).not.toHaveBeenCalled()
     expect(gh.calls).toEqual([])
+  })
+
+  it('a cut list: complete false, next_cursor and a notice with the exact next command (D16, #837)', async () => {
+    const r = await cli('file-history', ['src/big.js', '--repo', REPO, '--limit', '2', '--json'])
+    expect(r.code).toBe(EXIT.OK)
+    const body = JSON.parse(r.stdout)
+    expect(body).toMatchObject({ tool: 'file_history', complete: false, data: { next_cursor: 'Y3Vyc29yOjI=' } })
+    expect(body.notices.join(' ')).toContain("lazyhub file-history 'src/big.js' --cursor Y3Vyc29yOjI= --json")
+  })
+
+  it('a missing PR is a not_found error with exit 1', async () => {
+    const r = await cli('merge-readiness', ['999', '--repo', REPO, '--json'])
+    expect(r.code).toBe(EXIT.GITHUB)
+    expect(JSON.parse(r.stdout)).toMatchObject({ tool: 'merge_readiness', error: { code: 'GITHUB_ERROR', class: 'not_found' } })
   })
 
   it('without --json: exit 2 with a hint, nothing on stdout', async () => {
@@ -160,6 +188,9 @@ describe('lazyhub review commands --json (#627)', () => {
       json: true, args: { org: 'octo', limit: 5, after_authored: 'Y3Vy', after_review_requested: 'QQ==' },
     })
     expect(parseReviewArgs('collisions', ['--json']).args).toEqual({})
+    expect(parseReviewArgs('file-history', ['src/a b.js', '--since=2026-11-01', '--limit', '7', '--cursor', 'QQ==', '--json']).args).toEqual({ path: 'src/a b.js', since: '2026-11-01', limit: 7, cursor: 'QQ==' })
+    expect(parseReviewArgs('merged', ['2026-11-01', '--path', 'src', '--json']).args).toEqual({ since: '2026-11-01', path: 'src' })
+    expect(parseReviewArgs('merge-readiness', ['#7', '--json']).args).toEqual({ number: 7 })
     expect(parseReviewArgs('evidence', ['https://ghe.example.com/a/b/pull/3', '--json'], { hosts: ['ghe.example.com'] }).args).toEqual({ repo: 'a/b', number: 3 })
   })
 })

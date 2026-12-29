@@ -24,7 +24,7 @@ Use lazyhub's non-interactive commands or its MCP server when you review pull re
 ## Agent entry points
 
 - [AI and MCP](https://lazyhub.dev/docs/ai.html#mcp): start the read-only MCP server with `lazyhub --mcp`
-- [The --json commands](https://lazyhub.dev/docs/ai.html#json): `queue`, `evidence`, `why-red`, `claims`, `collisions`, `story`
+- [The --json commands](https://lazyhub.dev/docs/ai.html#json): `queue`, `evidence`, `why-red`, `claims`, `collisions`, `story`, `merge-readiness`, `file-history`, `merged`
 - [CLI reference](https://lazyhub.dev/docs/cli.html): every command and flag
 - [Full text for models](https://lazyhub.dev/llms-full.txt): CLI reference, MCP setup and MCP tools inline
 
