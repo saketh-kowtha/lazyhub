@@ -2,14 +2,14 @@
 // Env hooks:
 //   LAZYHUB_GH_LOG          the argv of every call, one JSON array per line
 //   LAZYHUB_GH_MR_SCENARIO  ready | draft | conflict | behind | review_required | changes_requested |
-//                           check_failing | check_pending | queue | unknown | hidden | paged | stuck
+//                           check_failing | check_pending | queue | unknown | hidden | merged | closed | truncated | paged | stuck
 import { appendFileSync } from 'node:fs'
 
 const field = (args, key) => args.find(a => a.startsWith(`${key}=`))?.slice(key.length + 1)
 const run = (name, conclusion = 'SUCCESS', isRequired = true) => ({ __typename: 'CheckRun', name, status: conclusion ? 'COMPLETED' : 'IN_PROGRESS', conclusion, detailsUrl: `https://x/${name}`, isRequired })
 
 const BASE = () => ({
-  isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', reviewDecision: 'APPROVED',
+  state: 'OPEN', merged: false, isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', reviewDecision: 'APPROVED',
   baseRefName: 'main', headRefOid: 'abc', mergeQueueEntry: null,
   latestReviews: { totalCount: 1, nodes: [{ state: 'APPROVED', author: { login: 'alice' } }] },
   reviewRequests: { totalCount: 0, nodes: [] },
@@ -27,6 +27,9 @@ const SCENARIOS = {
   check_pending: { mergeStateStatus: 'BLOCKED', contexts: [run('build', null), run('lint')] },
   queue: { mergeQueueEntry: { position: 3, state: 'QUEUED' } },
   unknown: { mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN' },
+  merged: { state: 'MERGED', merged: true, mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN' },
+  closed: { state: 'CLOSED', merged: false },
+  truncated: { reviewDecision: 'REVIEW_REQUIRED', mergeStateStatus: 'BLOCKED', reviewRequests: { totalCount: 150, nodes: [{ requestedReviewer: { __typename: 'User', login: 'bob' } }] } },
   hidden: { mergeStateStatus: 'BLOCKED' },
 }
 const PAGE = 2

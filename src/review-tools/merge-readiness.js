@@ -6,7 +6,7 @@
  * a date, and a fact GitHub did not give stays null rather than becoming false.
  *
  * Result: `{ ready, blockers: [{ kind, summary, detail? }], reviews, checks, mergeable, queue }`.
- * kinds: draft, conflict, behind, review_required, changes_requested, check_failing,
+ * kinds: not_open, draft, conflict, behind, review_required, changes_requested, check_failing,
  * check_pending, queue, unknown.
  */
 import { getMergeReadinessFacts } from '../executor.js'
@@ -53,11 +53,13 @@ function mergeStateBlockers(facts) {
  * @param {string|null} decision reviewDecision
  * @param {string[]} changesBy reviewers who asked for changes
  * @param {string[]} requested reviewers still asked
+ * @param {{shown: number, total: number}|null} truncated set when GitHub has more than was read
  */
-function reviewBlockers(decision, changesBy, requested) {
+function reviewBlockers(decision, changesBy, requested, truncated) {
   const out = []
-  if (decision === 'CHANGES_REQUESTED') out.push(blocker('changes_requested', 'A reviewer requested changes.', changesBy.length ? `Requested by ${changesBy.join(', ')}.` : undefined))
-  if (decision === 'REVIEW_REQUIRED') out.push(blocker('review_required', 'Required reviews are missing.', requested.length ? `Review requested from ${requested.join(', ')}.` : undefined))
+  const more = truncated ? ` Only ${truncated.shown} of ${truncated.total} reviews or requests were read.` : ''
+  if (decision === 'CHANGES_REQUESTED') out.push(blocker('changes_requested', 'A reviewer requested changes.', changesBy.length ? `Requested by ${changesBy.join(', ')}.${more}` : more.trim() || undefined))
+  if (decision === 'REVIEW_REQUIRED') out.push(blocker('review_required', 'Required reviews are missing.', requested.length ? `Review requested from ${requested.join(', ')}.${more}` : more.trim() || undefined))
   return out
 }
 
@@ -76,6 +78,17 @@ function checkBlockers(failing, pending) {
  * @param {any} facts from getMergeReadinessFacts()
  */
 export function assessMergeReadiness(facts) {
+  if (facts.state && facts.state !== 'OPEN') {
+    const word = facts.merged === true || facts.state === 'MERGED' ? 'merged' : 'closed'
+    return {
+      ready: false,
+      blockers: [blocker('not_open', `The pull request is ${word}.`)],
+      reviews: { decision: facts.reviewDecision ?? null, given: [], requested: [] },
+      checks: { state: null, required: 0, failing: [], pending: [] },
+      mergeable: { state: facts.mergeable ?? null, status: facts.mergeStateStatus ?? null },
+      queue: null,
+    }
+  }
   const contexts = (facts.contexts || []).map(normalizeContext)
   const required = contexts.filter(c => c.required === true)
   const failing = required.filter(c => c.state === 'failing')
@@ -88,9 +101,12 @@ export function assessMergeReadiness(facts) {
     ? { position: facts.mergeQueueEntry.position ?? null, state: facts.mergeQueueEntry.state ?? null }
     : null
 
+  const truncated = ['latestReviews', 'reviewRequests']
+    .map(k => ({ shown: (facts[k]?.nodes || []).length, total: facts[k]?.totalCount }))
+    .find(c => Number.isFinite(c.total) && c.total > c.shown) || null
   const blockers = [
     ...mergeStateBlockers(facts),
-    ...reviewBlockers(facts.reviewDecision, changesBy, requested),
+    ...reviewBlockers(facts.reviewDecision, changesBy, requested, truncated),
     ...checkBlockers(failing, pending),
   ]
   if (queue) blockers.push(blocker('queue', queue.position != null ? `In the merge queue at position ${queue.position}.` : 'In the merge queue.', queue.state || undefined))
@@ -100,7 +116,7 @@ export function assessMergeReadiness(facts) {
   return {
     ready: blockers.length === 0,
     blockers,
-    reviews: { decision: facts.reviewDecision ?? null, given: reviewsGiven, requested },
+    reviews: { decision: facts.reviewDecision ?? null, given: reviewsGiven, requested, ...(truncated ? { truncated } : {}) },
     checks: { state: facts.rollupState ?? null, required: required.length, failing: failing.map(c => c.name), pending: pending.map(c => c.name) },
     mergeable: { state: facts.mergeable ?? null, status: facts.mergeStateStatus ?? null },
     queue,

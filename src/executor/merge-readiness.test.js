@@ -57,10 +57,24 @@ describe('merge readiness', () => {
     ['queue', ['queue']],
     ['unknown', ['unknown']],
     ['hidden', ['unknown']],
+    ['merged', ['not_open']],
+    ['closed', ['not_open']],
   ])('%s blocks with %j', async (scenario, expected) => {
     const r = await check(scenario)
     expect(kinds(r)).toEqual(expected)
     expect(r.ready).toBe(false)
+  })
+
+  it('says merged or closed, and skips every other blocker', async () => {
+    expect((await check('merged')).blockers).toEqual([{ kind: 'not_open', summary: 'The pull request is merged.' }])
+    expect((await check('closed')).blockers).toEqual([{ kind: 'not_open', summary: 'The pull request is closed.' }])
+  })
+
+  it('never hides that reviews were cut off', async () => {
+    const r = await check('truncated')
+    expect(r.reviews.truncated).toEqual({ shown: 1, total: 150 })
+    expect(r.blockers[0].detail).toBe('Review requested from bob. Only 1 of 150 reviews or requests were read.')
+    expect((await check('ready')).reviews.truncated).toBeUndefined()
   })
 
   it('names who and what blocks', async () => {

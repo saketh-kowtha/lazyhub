@@ -16,6 +16,8 @@ const QUERY = `
   query($owner: String!, $name: String!, $number: Int!, $after: String) {
     repository(owner: $owner, name: $name) {
       pullRequest(number: $number) {
+        state
+        merged
         isDraft
         mergeable
         mergeStateStatus
