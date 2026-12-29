@@ -36,6 +36,8 @@ jobs:
     name: e2e (${{ matrix.name }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
     continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
@@ -55,13 +57,12 @@ jobs:
             sha256: ''
             experimental: true
     steps:
-      # actions/checkout v7
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # actions/setup-node v7 (same major as ci.yml; the app supports node >= 20, CI runs 22)
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      # same major as ci.yml; the app supports node >= 20, CI runs 22
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
