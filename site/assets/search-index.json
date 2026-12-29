@@ -44,6 +44,11 @@
     "text": "lazyhub --mcp serves GitHub reads to MCP clients over stdio (JSON-RPC). lazyhub mcp-server is the same command. The server is read-only. It offers these tools: Group Tools Reads lazyhub_pr_list (alias list_prs ), lazyhub_pr_view ( get_pr ),"
    },
    {
+    "heading": "Claude Code plugin",
+    "anchor": "plugin",
+    "text": "The plugin bundles the MCP server with four commands and a short skill that tells Claude when to use lazyhub instead of hand-written gh calls. It has no credentials of its own: it uses your gh login, and everything it does is read-only. /pl"
+   },
+   {
     "heading": "The --json commands",
     "anchor": "json",
     "text": "Shell scripts and agents that cannot speak MCP can use the same review data from the command line. These commands are read-only, never prompt, and print JSON. On failure they exit non-zero with a structured error. Command Prints lazyhub que"
