@@ -4,6 +4,8 @@ import { AppContext } from '../context.js'
 import { ConfigProvider } from '../config/index.js'
 import { KeyScopeProvider } from '../keyscope.js'
 import { ThemeProvider } from '../theme.js'
+import { flushCache, resetCacheState } from '../cache.js'
+import { rmSync } from 'node:fs'
 
 const defaultAppContext = {
   openHelp: () => {},
@@ -77,6 +79,19 @@ export async function waitForInputReady(view) {
     if (view.stdin.listenerCount('readable') === 0) throw new Error('Ink input handler not attached yet')
   })
   for (let i = 0; i < 2; i += 1) await new Promise(resolve => setImmediate(resolve))
+}
+
+/**
+ * Empty the disk cache directory safely (#779). `writeCache` is fire-and-forget: it flushes
+ * on a 250 ms timer, creating a temp file, then renaming it. A bare `rmSync` while a flush is
+ * running fails with ENOTEMPTY, or the flush recreates the directory afterwards. Wait for the
+ * pending writes, reset the cache's memory state (it forgets the directory exists), then remove.
+ * @param {string} [dir] defaults to LAZYHUB_CACHE_DIR
+ */
+export async function resetCacheDir(dir = process.env.LAZYHUB_CACHE_DIR) {
+  await flushCache()
+  resetCacheState()
+  rmSync(dir, { recursive: true, force: true })
 }
 
 export { cleanup }
