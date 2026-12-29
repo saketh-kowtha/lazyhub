@@ -32,6 +32,7 @@ async function loadDiffAnnotations(repo, head, signal) {
 }
 import { openEditorSync } from './editor.js'
 import * as draftStore from '../drafts/store.js'
+import { draftHost as currentDraftHost } from './drafts-view.js'
 
 const _cfg = loadConfig()
 const _diffCfg = _cfg.diff
@@ -130,7 +131,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     return ran
   }
   // Local review drafts (#799/#800): read once per PR, then kept in step with our own writes.
-  const draftHost = process.env.GH_HOST || 'github.com'
+  const draftHost = currentDraftHost()
   const [drafts, setDrafts] = useState([])
   const savingDraft = useRef(false)
   useEffect(() => {

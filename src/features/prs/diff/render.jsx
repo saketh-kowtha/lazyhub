@@ -25,6 +25,7 @@ import { openEditorSync } from './editor.js'
 import { useClock } from '../../../ui/clock.js'
 import { ExplorerTree, PatchHeader } from './explorer.jsx'
 import { DraftsSheet } from './drafts-view.jsx'
+import { draftHost } from './drafts-view.js'
 // Pure helper, imported from its module so a test that mocks the executor barrel keeps it real.
 import { evidenceStrip } from '../../../executor/evidence-detail.js'
 
@@ -487,7 +488,7 @@ export function DiffView({ prNumber, state, evidence }) {
       {draftsOpen && (
         <DraftsSheet
           drafts={drafts} rows={rows} files={files} listComplete={listComplete} cursorRow={rows[cursor]}
-          host={process.env.GH_HOST || 'github.com'} repo={repo} prNumber={prNumber}
+          host={draftHost()} repo={repo} prNumber={prNumber}
           onDraftsChange={setDrafts} onJump={jumpToDraft} onClose={() => setDraftsOpen(false)}
         />
       )}

@@ -10,7 +10,7 @@
  */
 
 import { NOTES } from './files.js'
-import { sanitizeBlock, sanitizePath } from '../../../utils.js'
+import { sanitizeRaw, sanitizePath, stripAnsi } from '../../../utils.js'
 
 /** Draft rows the sheet shows at once; the rest is reached by scrolling (D16, any count). */
 export const LIST_ROWS = 3
@@ -85,11 +85,26 @@ export function shortAge(iso, now = Date.now()) {
 }
 
 /**
- * First non-empty line of a draft body, cleaned for display.
+ * First non-empty line of a draft body, cleaned for display (control characters out, entities left alone).
  * @param {string} body
  */
 export function firstLine(body) {
-  return sanitizeBlock(body).split('\n').find(l => l.trim()) || ''
+  const line = String(body ?? '').split('\n').find(l => l.trim()) || ''
+  return sanitizeRaw(line) // no entity decoding: a draft is the user's own text, shown as typed
+}
+
+/**
+ * The stored body for the editor: byte-identical except C0/C1 control characters other than newline and
+ * tab, which the shared cleanup removes so stored text can never drive the terminal.
+ * @param {string} body
+ */
+export function editableBody(body) {
+  return stripAnsi(String(body ?? ''))
+}
+
+/** The GitHub host drafts are stored under. */
+export function draftHost() {
+  return process.env.GH_HOST || 'github.com'
 }
 
 /**

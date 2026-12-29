@@ -16,11 +16,11 @@ import { matchesAction, hintItems } from '../../../config/actions.js'
 import { useActionResolver } from '../../../config/keymap.js'
 import { useKeyScope } from '../../../keyscope.js'
 import { useTheme } from '../../../theme.js'
-import { TextInput, sanitize, sanitizeLog, sanitizeRaw } from '../../../utils.js'
+import { TextInput, sanitize, sanitizeRaw } from '../../../utils.js'
 import { openEditorSync } from './editor.js'
 import { treeTop } from './explorer-layout.js'
 import * as draftStore from '../drafts/store.js'
-import { LIST_ROWS, placeDrafts, startIndex, shortAge, firstLine, draftLocation } from './drafts-view.js'
+import { LIST_ROWS, placeDrafts, startIndex, shortAge, firstLine, draftLocation, editableBody } from './drafts-view.js'
 
 /**
  * `Key label  ·  Key label` from the registry, so a rebound key shows as bound.
@@ -71,8 +71,8 @@ export function DraftsSheet({ drafts, rows, files, listComplete, cursorRow, host
   const say = (text, bad = false) => setStatus({ text, bad })
 
   const save = () => {
-    const body = edit.body.trim()
-    if (!body) { say('A draft needs text. Esc discards the edit, Ctrl+X in the list deletes the draft.', true); return }
+    const body = edit.body // exactly as typed: saving must never rewrite the user's text
+    if (!body.trim()) { say('A draft needs text. Esc discards the edit, Ctrl+X in the list deletes the draft.', true); return }
     if (busy.current) return
     busy.current = true
     draftStore.update(host, repo, prNumber, edit.id, { body })
@@ -131,7 +131,7 @@ export function DraftsSheet({ drafts, rows, files, listComplete, cursorRow, host
     else if (id === 'cursor.top') move(0)
     else if (id === 'cursor.bottom') move(total - 1)
     else if (matchesAction('dialog.confirm', input, key)) jump()
-    else if (matchesAction('diff.edit-comment', input, key)) { setStatus(null); setEdit({ id: current.draft.id, body: sanitizeLog(current.draft.body) }); setMode('edit') }
+    else if (matchesAction('diff.edit-comment', input, key)) { setStatus(null); setEdit({ id: current.draft.id, body: editableBody(current.draft.body) }); setMode('edit') }
     else if (matchesAction('diff.delete-comment', input, key)) { setStatus(null); setMode('confirm') }
   })
 

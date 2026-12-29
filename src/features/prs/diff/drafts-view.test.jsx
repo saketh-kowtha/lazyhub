@@ -144,6 +144,20 @@ describe('g d opens the drafts list (#801)', () => {
     expect(addPRLineComment).not.toHaveBeenCalled()
   })
 
+  it('shows a tab and &amp; as stored, and saves them back byte-identical when unchanged', async () => {
+    const stored = 'a\tb &amp; c  '
+    const { draft } = await seed(stored)
+    const view = mountPlain()
+    await moveTo('add')
+    await openList()
+    await waitForExpectation(() => expect(view.lastFrame()).toMatch(/^ > src\/code\.js:1 R {2}now {2}a\s+b &amp; c/m))
+    await sendInput('e')
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Edit draft'))
+    await CTRL_G()
+    await waitForExpectation(() => expect(store.update).toHaveBeenCalledWith(HOST, 'owner/repo', 42, draft.id, { body: stored }))
+    expect((await store.list(HOST, 'owner/repo', 42)).drafts[0].body).toBe(stored)
+  })
+
   it('keeps the edit text and shows a non-blocking error when the store fails, then saves on retry', async () => {
     await seed('keep me')
     store.update.mockRejectedValueOnce(new Error('draft store is locked by another lazyhub process'))
@@ -171,6 +185,9 @@ describe('g d opens the drafts list (#801)', () => {
     expect(view.lastFrame()).toContain('stay')
   })
 
+})
+
+describe('deleting and outdated drafts (#801)', () => {
   it('Ctrl+X asks first; n keeps the draft, y calls store.remove with the exact arguments', async () => {
     const { draft } = await seed('doomed')
     const view = mountPlain()
