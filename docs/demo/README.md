@@ -20,6 +20,7 @@ Outputs land in `docs/demo/out/` (GIFs, PNG screenshots, and `tour.mp4`). The `t
 | Tape | Shows |
 |---|---|
 | `tour` | review queue, evidence, why CI is red, collisions, back to the queue with position kept (also renders `tour.mp4`) |
+| `hook` | the landing-page hero: queue with reasons, one key for why CI is red, back to the row (`hook.gif`, `hook.webm`, `hook.mp4`, `hook.png`; copied to `site/assets/img/`) |
 | `panes` | Issues and Actions panes |
 | `watch-only` | `lazyhub watch-only --repo acme/rocket` |
 | `doctor-coverage` | `lazyhub doctor --coverage --repo acme/rocket` |

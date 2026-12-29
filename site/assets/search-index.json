@@ -828,16 +828,21 @@
   ]
  },
  {
-  "title": "Your GitHub pull request review queue in the terminal and Neovim",
+  "title": "Know which PRs need you, and why CI is red, in one keypress.",
   "url": "index.html",
   "sections": [
    {
-    "heading": "Your GitHub pull request review queue in the terminal and Neovim",
+    "heading": "Know which PRs need you, and why CI is red, in one keypress.",
     "anchor": "",
-    "text": "Review Alpha. The read-only review journey. Keys, views and config may still change. Your GitHub pull request review queue in the terminal and Neovim A keyboard-driven GitHub workspace for maintainers who review more agent-written PRs than "
+    "text": "Know which PRs need you, and why CI is red, in one keypress. A keyboard-driven GitHub review TUI for your terminal and Neovim. Uses your existing gh login. No telemetry, no account. Try it in 5 seconds: npx lazyhub --repo cli/cli &#9733; St"
    },
    {
-    "heading": "What it does",
+    "heading": "Why people use it",
+    "anchor": "why-title",
+    "text": "See what needs your review, and why A queue across your repos, each PR with its reason. Know why CI failed without opening logs The failing step and the lines you changed. Catch problems before reading the diff Does the PR do what it claims"
+   },
+   {
+    "heading": "Everything in the review journey",
     "anchor": "what-title",
     "text": "Review queue Lists the PRs that wait on you, with the reason on each row. Review evidence Read-only facts, their sources and how fresh they are, for the head commit inspected. Why CI is red The failing check, a log excerpt and the PR lines "
    },
@@ -859,7 +864,7 @@
    {
     "heading": "Install",
     "anchor": "install-title",
-    "text": "Requires Node.js 20 or later and the gh CLI, signed in with gh auth login . npm Homebrew npm install -g lazyhub brew install saketh-kowtha/tap/lazyhub To try it without installing: npx lazyhub . If your shell cannot find lazyhub after an in"
+    "text": "Requires Node.js 20 or later and the gh CLI, signed in with gh auth login . npm Homebrew npm install -g lazyhub brew install saketh-kowtha/tap/lazyhub To try it without installing: npx lazyhub --repo cli/cli . If your shell cannot find lazy"
    },
    {
     "heading": "Questions",

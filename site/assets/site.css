@@ -300,7 +300,8 @@ pre code { font-size: inherit; background: none; padding: 0; overflow-wrap: norm
   color: var(--muted);
   font-size: .85rem;
 }
-.hero h1 { max-width: 22ch; }
+.hero h1 { max-width: 26ch; }
+.try { margin: var(--s4) 0 var(--s2); font-weight: 600; }
 .hero .lede { max-width: 60ch; }
 .install pre { font-size: 1rem; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); margin: var(--s4) 0 var(--s8); }
@@ -314,9 +315,11 @@ pre code { font-size: inherit; background: none; padding: 0; overflow-wrap: norm
   font-weight: 600;
   text-decoration: none;
 }
+.textlink { align-self: center; }
+.alpha-note { margin: var(--s8) 0 0; font-size: .85rem; color: var(--muted); }
 .btn-secondary { background: transparent; color: var(--fg); border-color: var(--border); }
 .demo { margin: var(--s8) 0; }
-.demo img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.demo img, .demo video { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radius); }
 .demo figcaption { margin-top: var(--s2); color: var(--muted); font-size: .9rem; }
 
 .tabs { margin: var(--s4) 0 var(--s6); }
