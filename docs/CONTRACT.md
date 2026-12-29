@@ -282,6 +282,22 @@ Envelope (every successful result):
   `untrusted.fields` also lists the paths that now hold GitHub error text. A complete read has
   no `partial` key. The queue's `data.truncation.<search>.next_cursor` is passed
   back as `after_review_requested` / `after_authored` to read the next page.
+- `truncation` (only when a list was cut, #827; every tool): one entry per cut list,
+  `{path, source?, shown, total|null, reason, next}`. `path` is where the list sits in the
+  result, `shown` how many it holds, `total` how many exist (null when unknown). `next` is
+  `{cursor, command, mcp}` where a cursor continues the list: `command` is the exact
+  `lazyhub <command> ... --cursor <c> --json` to run (`--repo` resolved, every other flag carried
+  over, including `--fields` or `--compact`, so the next page has the same shape) and `mcp` is `{tool, arguments}` for the same call. Where nothing can continue the list
+  (a GitHub limit such as 3000 PR files or 1000 search results, or a read lazyhub does not page),
+  `next` is null and `reason` says how to narrow. `complete` is false whenever `truncation` is
+  present, and each entry is repeated in `notices`. Cursor inputs exist only where the executor
+  continues for real: `after_review_requested` / `after_authored` (queue; a continuation carries
+  every cursor there is, since a search left out starts again at its first page) and `cursor`
+  (file_history, merged_prs). The tools without one say why in `reason`: `pr_evidence` (files read
+  to 300; `review_story` lists up to GitHub's 3000), `why_ci_red` (first 5 failing checks),
+  `claims_check` (file list cut), `collisions` (the scan reads 300 open PRs and compares them all
+  at once, so no stateless cursor exists), `review_story` (GitHub's 3000 files),
+  `merge_readiness` (reviews GitHub did not return). A complete read has no `truncation` key.
 - Every string from GitHub is cleaned with the shared helpers (`sanitize`, `sanitizePath`,
   `sanitizeCode`, `sanitizeRaw`), then the whole result passes through `sanitizeLog`
   (`src/review-tools/clean.js`): no terminal escapes, C0/C1 controls, bidi or zero-width

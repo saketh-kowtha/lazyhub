@@ -28,6 +28,16 @@ const PARTIAL_ENTRY = obj({ where: str, reason: str })
 /** A part of an evidence record a partial read left unknown, with the reason. */
 const UNREADABLE = arr(obj({ part: str, reason: str }))
 
+/** One cut list (#827): where, how much, why, and the call that continues it (null when nothing can). */
+const CUT_LIST = obj({
+  path: str,
+  source: str,
+  shown: int,
+  total: nullable(int),
+  reason: str,
+  next: nullable(obj({ cursor: str, command: str, mcp: obj({ tool: str, arguments: { type: 'object' } }) })),
+}, ['path', 'shown', 'total', 'reason', 'next'])
+
 export const ENVELOPE_SCHEMA = obj({
   schema_version: { const: 1 },
   tool: str,
@@ -37,6 +47,8 @@ export const ENVELOPE_SCHEMA = obj({
   notices: arr(str),
   // Present only for a partial read (then `complete` is false); at most 50 entries, a cut is a notice.
   partial: arr(PARTIAL_ENTRY),
+  // Present only when a list was cut (then `complete` is false): one entry per cut list.
+  truncation: arr(CUT_LIST),
   // Present only when `--fields` or `--compact` was used (#826): `data` then holds only those fields.
   selection: obj({ mode: { enum: ['fields', 'compact'] }, fields: arr(str) }, ['mode']),
   untrusted: obj({ note: str, fields: arr(str) }),
