@@ -1,11 +1,13 @@
 # Review mode · file explorer and viewed progress
 
-Proposal for #769 P1b and P1 (#766), awaiting maintainer approval. A reviewer can
+Explorer design for #769 P1b and P1 (#766), merged in #772. A reviewer can
 open a file, keep their place in the tree and resume at the next unread file after
 reopening the PR. P1b delivers the split and navigation first. P1 adds the V column,
 progress, viewed actions and comparison below. The frames show both phases together.
 
-## A · Keep file names readable at 80 columns (recommended)
+**Decisions (maintainer, 2026-12-29):** explorer layout **A**; viewed toggle **`g v`**; draft review layout **A** (P2). Layout B sections below are kept for reference only. Build A.
+
+## A · Keep file names readable at 80 columns (chosen)
 
 Use a single divider. The active side has a labelled status line and a cursor
 (`>` in column one). Indent children two cells. Compact chains of single folders.
@@ -86,7 +88,7 @@ divider belongs to the diff, including both halves of `w` split view.
  8/12 viewed    Enter open    Tab diff    g v viewed    u next unviewed    H hide viewed + generated    ? help
 ```
 
-## B · Keep counts on every row
+## B · Keep counts on every row (not chosen)
 
 Same frames and commands, with the following replacement tree rows. This gives
 reviewers a way to scan sizes at 80 columns, at the cost of shorter names and a
@@ -234,3 +236,144 @@ timeout or focus change. A continuation must never fire a second action.
    On failure show `incomplete · r retry`. For a GitHub cap show the count
    and a link to the remaining files on GitHub. Never infer zero from a partial
    read. Add paging audit entries and perf budgets with the interactions.
+
+## P2 · Draft review and one submit (#798)
+
+Proposed for approval. A reviewer leaves a private note on line 42, checks two
+drafts, submits one review and decides whether to keep going. Only the full PR
+diff offers these actions. Evidence stays read-only. The existing immediate
+comment composer gets its own key, `g c`.
+
+### A · Keep the selected line visible (chosen)
+
+The row starting with `3/8 viewed   2 drafts   c draft` is the patch footer after saving.
+The composer replaces it with its own label, editor, save and cancel keys.
+Use the split above. Dock one active sheet above the footer. These are the
+bottom rows of each screen, in sequence. The patch fills every row between
+the header and the sheet. The cursor stays on the draft's line when the sheet
+closes. D1 counts the local drafts on that line, independently of CI and threads.
+
+#### 80x24 · 26 tree cells, divider, 53 patch cells
+
+```text
+#42  Retry on timeout                  full PR   viewed 3/8   2 local drafts
+Files Threads [Drafts]    | src/retry.js                          +3 -1
+v src/                 D2 |     41   const next = attempt + 1
+  retry.js             D1 |> D1 42 + await retry(next)
+  timer.js             D1 |     43   return next
+--- Local draft  src/retry.js:42  RIGHT ----------------------------------
+question: Should this stop after three attempts?_
+Tab label   Shift+Tab previous   Ctrl+E editor   Ctrl+G save   Esc cancel
+
+3/8 viewed   2 drafts   c draft   g c post now   g d drafts   g r review
+
+--- Drafts  1/2  local ---------------------------------------------------
+> src/retry.js:42   question: Should this stop after three attempts?
+  src/timer.js:17   nit: Use seconds here.
+Enter jump   e edit   Ctrl+X delete   r review   Esc back
+2 drafts
+
+--- Review #42  head 031bd12  2 inline comments --------------------------
+> Comment      Approve      Request changes
+Summary   Please check the retry limit.
+Up/Down outcome   Tab summary   Ctrl+G submit one review   Esc back
+
+--- Head changed  031bd12 -> 802fe71  nothing sent -----------------------
+2 drafts kept. Reload and check the new lines before submitting.
+Enter reload   Esc back
+
+--- Review sent  #42  Comment  2 inline comments -------------------------
+Next in Requested  4/9   #57  Test the retry limit
+Enter open first unviewed file   Esc return
+```
+
+#### 120x40 · 42 tree cells, divider, 77 patch cells
+
+```text
+sample/tools #42  Retry on timeout                      full PR   head 031bd12   viewed 3/8   2 local drafts
+Files  Threads  [Drafts]  Checks          | src/retry.js                                     +3 -1  T2 D1
+v src/                                 D2 |     41   const next = attempt + 1
+  retry.js                    M  T2    D1 |> D1 42 + await retry(next)
+  timer.js                    A        D1 |     43   return next
+--- Local draft  src/retry.js:42  RIGHT   head 031bd12 ------------------------------------------------------
+question: Should this stop after three attempts?_
+Tab label   Shift+Tab previous   Ctrl+E editor   Ctrl+G save locally   Esc cancel
+
+3/8 viewed   2 drafts   c draft   g c post now   g d drafts   g r review   T files   Esc back
+
+--- Drafts  1/2  local to sample/tools #42 ------------------------------------------------------------------
+> src/retry.js:42    RIGHT   031bd12   question: Should this stop after three attempts?
+  src/timer.js:17    RIGHT   031bd12   nit: Use seconds here.
+Enter jump   e edit   Ctrl+X delete   r review   Esc back
+2 drafts   src/retry.js:42   question: Should this stop after three attempts?
+
+--- Review sample/tools #42  head 031bd12  2 inline comments ------------------------------------------------
+> Comment      Approve      Request changes
+Summary   Please check the retry limit.
+Up/Down outcome   Tab summary   Ctrl+E editor   Ctrl+G submit one GitHub review   Esc back
+
+--- Head changed  031bd12 -> 802fe71  nothing sent ----------------------------------------------------------
+2 drafts kept. Reload and check the new lines before submitting. Your summary is saved in this form.
+Enter reload and recheck   Esc return to drafts
+
+--- Review sent  #42  Comment  2 inline comments ------------------------------------------------------------
+Next in Requested  4/9   sample/tools #57  Test the retry limit   6 unviewed files
+Enter open first unviewed file   Esc return to previous view
+```
+
+### B · Full-height drafts list (not chosen)
+
+Keep A's patch, composer, picker and prompts. Replace the docked list with a
+full-height overlay. At 80 columns, show the selected body below the list.
+At 120, put it beside the list. This fits more drafts but covers the code.
+
+```text
+80x24   Drafts  1/2   sample/tools #42
+> src/retry.js:42    question: Should this stop after three attempts?
+  src/timer.js:17    nit: Use seconds here.
+--- Selected draft -------------------------------------------------------
+question: Should this stop after three attempts?
+Enter jump   e edit   Ctrl+X delete   r review   Esc back
+
+120x40   Drafts  1/2   sample/tools #42                     | Selected draft  src/retry.js:42
+> src/retry.js:42    question: Should this stop after ...   | question: Should this stop after three attempts?
+  src/timer.js:17    nit: Use seconds here.                 |
+Enter jump   e edit   Ctrl+X delete   g r review   Esc back
+```
+
+### Key audit against `src/config/defaultConfig.toml`
+
+| Owner | Keys | Effect and existing bindings |
+|---|---|---|
+| Patch | `c` | Reassign `diff.comment` to a local draft. Keep PR checks and comment replies in their own scopes. |
+| Patch | `g c` | Open **Post now**. Only its explicit submit posts one comment immediately. On an existing thread reply to its root, otherwise keep today's Tab comment types. |
+| Patch or tree | `g d`, `g r` | Open drafts or review picker. These and `g c` are free beside global go-to, `g l` and planned `g v`. Keep plain `r` refresh. |
+| Drafts | `j`/`k`, arrows, Enter, `e`, Ctrl+X, `r` | Move, jump, edit, confirm local deletion or open picker. Keep `g` for `dialog.top`. Local `r` shadows patch refresh. Shadow patch edit/delete only inside this overlay. |
+| Draft input | Tab, Shift+Tab | Cycle none, `nit:`, `suggestion:`, `issue:`, `question:`, `praise:`, none, or reverse. Use `[review].comment_labels` when configured. Replace only the selected prefix. The saved first word is what GitHub receives. |
+| Review picker | Up/Down, Tab, Shift+Tab | Select one event, switch between event and summary. Start on Comment. Keep `a`, `x` and `m` out of this dialog. |
+| Input or dialog | Ctrl+E, Ctrl+G, Esc | Shared editor, submit and cancel actions. Label Ctrl+G by destination in each form. Text input owns printable keys. Dialog Tab never switches panes. |
+| Next PR | Enter, Esc | Accept or return to the caller at its saved row. |
+
+Use registry actions throughout, including help, footer and palette. A prefix
+consumes its continuation once. A sheet claims dialog scope and its focused
+TextInput claims input. All user and GitHub text is sanitized and measured in
+cells. Window lists and bodies, show position, and keep the selected path and
+action visible. The same controls fit either width.
+
+### States a reviewer can recover from
+
+- Group Drafts by path. Enter reveals the line. Empty reads `No drafts · c on a patch line to start`.
+  Delete asks `Delete local draft at src/retry.js:42? y delete · Esc keep`.
+  Store by host, repo, PR and head with mode 0600. Keep the editor open on
+  save failure. Warn on a damaged file and preserve it for recovery.
+- Reload rechecks every draft. For a missing line show
+  `src/retry.js:42 gone · Move to summary / Omit · Enter choose · Esc back`.
+  Include the original coordinates in a moved item. Show inline, moved and
+  omitted totals before submit. No choice posts a review by itself.
+- Submit once with the reviewed SHA. Block repeats while pending. If the result
+  is unclear show `Submission unconfirmed · check GitHub before retrying`.
+  Preserve drafts, choices and summary on failure. Clear the submitted batch
+  only on confirmation. Keep edits made since submission.
+- Offer the next PR in the same queue scope and order only after confirmed
+  success. Open the first unviewed file, or the first file with an all-viewed
+  notice if complete. At the end show `Review sent · Queue complete · Esc return`.

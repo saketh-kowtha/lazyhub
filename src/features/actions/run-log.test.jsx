@@ -1,7 +1,6 @@
 import React from 'react'
-import { rmSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, flush, renderWithProviders, waitForExpectation } from '../../test/test-helpers.jsx'
+import { cleanup, flush, resetCacheDir, renderWithProviders, waitForExpectation } from '../../test/test-helpers.jsx'
 import { resetGhMemoryCache } from '../../hooks/useGh.js'
 
 // Hermetic disk cache: set before cache.js is first imported.
@@ -32,9 +31,9 @@ const transient = { ...failed, databaseId: 504 }
 const running = { ...done, databaseId: 503, status: 'in_progress', conclusion: null }
 const open = (run, isFailed = false) => renderWithProviders(<RunLogDialog repo="o/r" run={run} failed={isFailed} onClose={() => {}} />)
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks()
-  rmSync(process.env.LAZYHUB_CACHE_DIR, { recursive: true, force: true })
+  await resetCacheDir()
   resetGhMemoryCache()
   getRunLogs.mockResolvedValue('build\tstep\t2026-06-06T10:00:00.000Z compile ok')
   getFailedLog.mockResolvedValue({ state: 'ok', text: 'job\tstep\t2026-06-06T10:00:00.000Z Error: boom', detail: '' })

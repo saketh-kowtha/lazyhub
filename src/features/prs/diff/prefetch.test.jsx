@@ -1,8 +1,7 @@
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { rmSync } from 'node:fs'
 import { Text } from 'ink'
-import { cleanup, flush, renderWithProviders, waitForExpectation } from '../../../test/test-helpers.jsx'
+import { cleanup, flush, resetCacheDir, renderWithProviders, waitForExpectation } from '../../../test/test-helpers.jsx'
 
 const h = vi.hoisted(() => {
   process.env.LAZYHUB_CACHE_DIR = `${process.env.TMPDIR || '/tmp'}/lazyhub-prefetch-${process.pid}`
@@ -28,14 +27,14 @@ const { listPRDiffFiles } = await import('./keys.js')
 
 const LIST = { files: [{ path: 'a.js', additions: 1, deletions: 0, changeType: 'MODIFIED' }], hasNextPage: false, endCursor: null, totalCount: 1 }
 
-beforeEach(() => {
+beforeEach(async () => {
   resetGhMemoryCache()
   resetHeadHints()
-  rmSync(process.env.LAZYHUB_CACHE_DIR, { recursive: true, force: true })
+  await resetCacheDir()
   h.calls.length = 0
   h.pending.length = 0
 })
-afterEach(() => { cleanup(); rmSync(process.env.LAZYHUB_CACHE_DIR, { recursive: true, force: true }) })
+afterEach(async () => { cleanup(); await resetCacheDir() })
 
 function Opened({ n }) {
   const { data, loading } = useGh(listPRDiffFiles, ['o/r', n, ''])
