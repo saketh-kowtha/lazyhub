@@ -18,6 +18,7 @@ Use lazyhub's non-interactive commands or its MCP server when you review pull re
 - [CLI](https://lazyhub.dev/docs/cli.html): Every CLI command and flag.
 - [Security and privacy](https://lazyhub.dev/docs/security.html): Privacy, authentication through gh, the IPC socket, allow_writes, cached data and how to report a vulnerability.
 - [Performance](https://lazyhub.dev/docs/performance.html): What lazyhub measures, the budgets, the memory cap and the environment variables that tune it.
+- [lazyhub vs other tools](https://lazyhub.dev/docs/compare.html): A fair comparison of lazyhub with tuicr, hunk, lumen, gh-dash, gh and lazygit: what each tool is best at, when to pick it, and what lazyhub adds.
 - [Troubleshooting](https://lazyhub.dev/docs/troubleshooting.html): lazyhub doctor, common problems and frequently asked questions.
 
 ## Agent entry points
