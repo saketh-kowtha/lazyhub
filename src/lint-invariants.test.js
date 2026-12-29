@@ -23,8 +23,8 @@ async function errorsFor(code, filePath) {
   return result.messages.filter(m => m.severity === 2).map(m => m.message)
 }
 
-// ESLint only parses .js here: .jsx files are not linted (no JSX-aware unused-var rule), so the
-// scan at the bottom covers every .js and .jsx file under the UI directories.
+// The snippets below are linted as .js; the source scan further down covers every .js and .jsx file
+// under the UI directories, and the lint script itself covers both (see the warning budget).
 const UI_DIRS = ['src/features/prs/x.js', 'src/components/x.js', 'src/ui/x.js']
 
 describe('no process spawning in UI code (#470, #489)', () => {
@@ -65,7 +65,7 @@ describe('theme tokens come from useTheme() (AGENTS.md invariant 7)', () => {
   })
 })
 
-// ESLint cannot lint the .jsx files, so the same two rules are enforced here by a source scan.
+// The same two rules are also enforced here by a source scan, which needs no ESLint config to hold.
 const SPAWN_IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\s+)['"](?:execa|(?:node:)?child_process)['"]/
 const STATIC_THEME = /\bimport\s*\{[^}]*\bt\b[^}]*\}\s*from\s*['"][^'"]*\/theme(?:\.js)?['"]/
 
@@ -115,10 +115,35 @@ describe('empty blocks need a reason (#489)', () => {
   })
 })
 
+describe('lint covers .jsx (#713)', () => {
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+  const rc = JSON.parse(readFileSync(join(ROOT, '.eslintrc.json'), 'utf8'))
+
+  it('the lint script lints .js and .jsx under src and bin', () => {
+    expect(pkg.scripts.lint).toMatch(/--ext \.js,\.jsx\b/)
+    expect(pkg.scripts.lint).toMatch(/\bsrc\b/)
+    expect(pkg.scripts.lint).toMatch(/\bbin\b/)
+  })
+
+  it('JSX usage counts as use, so components are not reported as unused variables', async () => {
+    expect(rc.rules['lazyhub/jsx-uses-vars']).toBe('error')
+    expect(rc.rules['lazyhub/jsx-uses-react']).toBe('error')
+    const [result] = await eslint.lintText("import { Box } from 'ink'\nexport const X = () => <Box />\n", { filePath: `${ROOT}src/components/x.jsx` })
+    expect(result.messages.filter(m => m.ruleId === 'no-unused-vars')).toEqual([])
+  })
+
+  it('a .jsx UI file gets the same restricted-import rules as .js', async () => {
+    const [result] = await eslint.lintText("import { execa } from 'execa'\nexeca('x')\n", { filePath: `${ROOT}src/components/x.jsx` })
+    expect(result.messages.some(m => m.severity === 2 && m.ruleId === 'no-restricted-imports')).toBe(true)
+  })
+})
+
 describe('warning budget (#489)', () => {
   it('complexity and function length are warnings, and the budget is a --max-warnings in the lint script', () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
     expect(pkg.scripts.lint).toMatch(/--max-warnings \d+/)
+    // #713: the budget may only go down. Lower it when you remove warnings; never raise it.
+    expect(Number(pkg.scripts.lint.match(/--max-warnings (\d+)/)[1])).toBeLessThanOrEqual(480)
     const rc = JSON.parse(readFileSync(join(ROOT, '.eslintrc.json'), 'utf8'))
     expect(rc.rules.complexity[0]).toBe('warn')
     expect(rc.rules['max-lines-per-function'][0]).toBe('warn')
