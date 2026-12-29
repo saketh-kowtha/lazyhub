@@ -128,7 +128,7 @@ Alphabetical. Cross-references in **bold**.
 - **NLS-A** (in-context Q&A): "Why does this PR change the auth flow?" → AI answers with citations from the current PR's files/diff/comments. Phase G #68 (V1).
 - **NLS-B** (workspace search): "Show me PRs I commented on last week with failing CI" → AI translates to `gh search` query → results render as a normal PR list. Phase G2 #169 (V3). Same plumbing, different surface.
 
-**No telemetry** — Hard rule. No analytics, no crash reporting, no phone-home. Ever. Do not propose adding it.
+**No telemetry** — Hard rule. No analytics, no crash reporting, no phone-home. The one exception is the daily read of GitHub's public latest-release info through the user's own gh login, to say an update is out (invariant 6). Do not propose adding anything else.
 
 ---
 

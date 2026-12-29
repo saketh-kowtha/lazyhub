@@ -10,8 +10,9 @@ const read = rel => readFileSync(new URL(rel, import.meta.url), 'utf8')
 describe('Promote workflow', () => {
   const yml = read('../../.github/workflows/promote.yml')
 
-  it('marks the release non-prerelease and Latest, after the npm dist-tag moves, from a version input', () => {
-    const tag = yml.indexOf('npm dist-tag add')
+  it('marks the release non-prerelease and Latest, after the npm dist-tag moves and the tap is verified, from a version input', () => {
+    const tag = yml.indexOf('node scripts/homebrew-formula.mjs check --wait')
+    expect(yml.indexOf('npm dist-tag add')).toBeGreaterThan(-1)
     const edit = yml.indexOf('gh release edit "v$VERSION"')
     expect(tag).toBeGreaterThan(-1)
     expect(edit).toBeGreaterThan(tag)
@@ -20,7 +21,7 @@ describe('Promote workflow', () => {
   })
 
   it('the step does not run through the already-latest skip, so a rerun repairs the release flag', () => {
-    const step = yml.slice(yml.indexOf('- name: Mark the GitHub release as latest'), yml.indexOf('- name: Compute tarball'))
+    const step = yml.slice(yml.indexOf('- name: Mark the GitHub release as latest'), yml.length)
     expect(step).not.toMatch(/\bif:/)
     expect(step).toMatch(/GH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/)
   })

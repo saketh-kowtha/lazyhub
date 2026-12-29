@@ -229,9 +229,9 @@ OS resources and logs remain defense-in-depth boundaries.
 
 The one allowed network read that is not a repository operation (AGENTS.md invariant 6): at most
 once a day lazyhub reads GitHub's public latest-release info for lazyhub through the user's own `gh`
-login (`runGh`, host forced to github.com). It sends nothing about the user, is off in CI, non-TTY,
+login (`runGh`, host forced to github.com; it first requires a github.com login with `gh auth status`, so GHES-only users make no call). It sends nothing about the user, is off in CI, non-TTY,
 JSON, MCP and daemon modes and with `[updates].check = false` or `LAZYHUB_NO_UPDATE_CHECK=1`, and
-never installs anything by itself. T-items:
+never installs anything by itself. `lazyhub update` is user-initiated and ignores the off switches and the interval, but still needs that login. T-items:
 
 - **T2 (release honeypot) and T19 (supply chain):** the upgrade command is one of two fixed argument
   arrays (`brew upgrade lazyhub`, `npm install -g lazyhub@latest`) chosen from the install path, never
@@ -245,7 +245,7 @@ never installs anything by itself. T-items:
 - **T17 (rate limits):** one low-priority read a day; a failed read records its timestamp, so there is
   no retry storm. Residual risk: none beyond the shared gh quota.
 - **T18 (no private content leaves):** the request carries no user, repository or usage data. The cache
-  (`update-check.json`, 0600 in the private state dir) holds public data only.
+  (`update-check.json`, 0600 in the private state dir) holds public data only. Residual: GitHub sees which logged-in user polled the public release endpoint.
 - **Release workflow (`promote.yml`):** a new step marks the GitHub release as non-prerelease and
   Latest after the npm dist-tag moves, so the notice cannot fire for `next` builds. The promote job gains
   `contents: write` (that job only, still behind the `npm-publish` environment approval), and checkout no

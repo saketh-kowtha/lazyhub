@@ -212,6 +212,12 @@ Built from `src/config/defaultConfig.toml` (panes: prs, issues, branches, action
 | `no_color` | `false` | also honored when $NO_COLOR is set and non-empty |
 | `icons` | `"auto"` | auto \| unicode \| ascii (auto: ASCII on TERM=linux/dumb, non-UTF-8 locales, legacy Windows consoles) |
 
+### `[updates]`
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `check` | `true` | false turns the daily check and the notice off |
+
 ### `[ai]`
 
 | Key | Default | Notes |

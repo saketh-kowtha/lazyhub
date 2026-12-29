@@ -27,7 +27,7 @@ export function installFromPath(path) {
   if (/\/Cellar\/lazyhub\//.test(p) || /^\/(?:opt\/homebrew|usr\/local\/Homebrew|home\/linuxbrew\/\.linuxbrew)\/(?:Cellar|opt\/lazyhub)\//.test(p)) {
     return { method: 'brew', commands: [BREW_UPGRADE] }
   }
-  if (/\/lib\/node_modules\/lazyhub\//.test(p)) return { method: 'npm', commands: [NPM_UPGRADE] }
+  if (/\/lib\/node_modules\/lazyhub\//.test(p) || /\/AppData\/Roaming\/npm\/node_modules\/lazyhub\//i.test(p)) return { method: 'npm', commands: [NPM_UPGRADE] }
   return { method: 'unknown', commands: [BREW_UPGRADE, NPM_UPGRADE], note: 'could not tell how lazyhub was installed' }
 }
 

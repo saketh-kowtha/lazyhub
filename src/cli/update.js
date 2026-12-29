@@ -24,7 +24,7 @@ Options:
   -y, --yes   run the command without asking (required when there is no terminal)
   -h, --help  print this help
 
-Exit codes: 0 done or nothing to do, 1 not run or the command failed (its exit code is passed through), 2 bad arguments
+Exit codes: 0 done or nothing to do, 1 not run or the command failed (its exit code is passed through), 2 bad arguments, 127 the package manager could not be started
 `
 
 /**
@@ -59,7 +59,13 @@ export async function runUpdate(argv, io = {}) {
   if (bad !== undefined) { err.write(`lazyhub update: unknown argument: ${sanitize(bad)} (see lazyhub update --help)\n`); return 2 }
   const yes = argv.includes('--yes') || argv.includes('-y')
 
-  // The user asked, so look now (one gh read of the public release info) instead of waiting for the daily check.
+  // Refuse before any network read when nothing could be confirmed or run.
+  if (!yes && (!stdin?.isTTY || !stdout?.isTTY)) {
+    err.write('lazyhub update: not a terminal, so nothing was run. Run `lazyhub update` in a terminal, or pass --yes.\n')
+    return 1
+  }
+
+  // The user asked, so look now: this ignores [updates].check and the daily interval, but still needs a github.com gh login.
   const { cache } = await check({ force: true })
   if (cache.latest && !isNewerRelease(cache.latest, current)) {
     out.write(`lazyhub ${sanitize(current)} is up to date (latest release: ${cache.latest}).\n`)
@@ -80,10 +86,6 @@ export async function runUpdate(argv, io = {}) {
   out.write(`Upgrade command: ${commandText(command)}\n`)
 
   if (!yes) {
-    if (!stdin?.isTTY || !stdout?.isTTY) {
-      err.write('lazyhub update: not a terminal, so nothing was run. Run the command above yourself, or pass --yes.\n')
-      return 1
-    }
     if (!(await ask(`Run "${commandText(command)}" now? [y/N] `))) { out.write('Not run.\n'); return 1 }
   }
 

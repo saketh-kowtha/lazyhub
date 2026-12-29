@@ -48,11 +48,11 @@ describe('lazyhub update', () => {
     expect(exec).toHaveBeenCalledTimes(1)
   })
 
-  it('refuses without a terminal and without --yes: prints the command, runs nothing', async () => {
-    const { io, out, err, exec, ask } = setup({ stdin: none, stdout: none })
+  it('refuses without a terminal and without --yes: reads nothing, runs nothing', async () => {
+    const { io, err, exec, ask, check } = setup({ stdin: none, stdout: none })
     expect(await runUpdate([], io)).toBe(1)
-    expect(out.text()).toContain('brew upgrade lazyhub')
     expect(err.text()).toMatch(/not a terminal/)
+    expect(check).not.toHaveBeenCalled() // refused before any network read
     expect(exec).not.toHaveBeenCalled()
     expect(ask).not.toHaveBeenCalled()
   })

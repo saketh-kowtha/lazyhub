@@ -29,7 +29,9 @@ describe('doctor and the update cache', () => {
     writeCache({ checkedAt: Date.now(), latest: '27.0.5', url: null, notifiedVersion: null })
     const text = await doctor()
     expect(text).toContain('Update available: lazyhub 27.0.5 (you have 27.0.4). Run `lazyhub update`.')
-    expect(JSON.parse(await doctor(['--json']))).toMatchObject({ ok: true })
+    const json = JSON.parse(await doctor(['--json']))
+    expect(json).toMatchObject({ ok: true })
+    expect(JSON.stringify(json)).not.toContain('Update available')
   })
 
   it('says nothing when current, when nothing is cached, or when the check is off', async () => {

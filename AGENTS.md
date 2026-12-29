@@ -47,9 +47,9 @@ If an item fits two, follow the stricter one and say so in the PR body. Before e
 5. **Every AI call goes through `logAiUsage()`** for cost tracking and audit.
 6. **No telemetry, ever:** no analytics, no crash reporting, nothing about the user or their
    usage is sent anywhere. One exception: at most once a day lazyhub reads GitHub's public
-   latest-release info for lazyhub through the user's own `gh` login to say an update is out
+   latest-release info for lazyhub through the user's own github.com `gh` login (nothing is read without one) to say an update is out
    (#892); it is off in CI, non-TTY, JSON/MCP/daemon modes and with `[updates].check = false`
-   or `LAZYHUB_NO_UPDATE_CHECK=1`. This is a hard line: do not propose adding anything else.
+   or `LAZYHUB_NO_UPDATE_CHECK=1`. `lazyhub update`, run by the user, reads it on demand. This is a hard line: do not propose adding anything else.
 7. **`useTheme()` hook, never `import { t }`** static constant, in components.
 8. **FuzzySearch always gets objects, never strings.**
 9. **GraphQL integer variables use `-F`; string variables use `-f`.**

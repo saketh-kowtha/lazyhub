@@ -20,7 +20,7 @@ afterEach(() => { cleanup(); check.mockReset() })
 
 describe('updateNoticeText', () => {
   it('names the version and the command for how lazyhub was installed', () => {
-    expect(updateNoticeText('27.0.5', brew)).toBe('lazyhub 27.0.5 is out · brew upgrade lazyhub · release notes: lazyhub update')
+    expect(updateNoticeText('27.0.5', brew)).toBe('lazyhub 27.0.5 is out · brew upgrade lazyhub · lazyhub update shows the release notes link')
     expect(updateNoticeText('27.0.5', npm)).toContain('npm install -g lazyhub@latest')
     const both = updateNoticeText('27.0.5', unknown)
     expect(both).toContain('brew upgrade lazyhub')

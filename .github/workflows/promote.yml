@@ -100,14 +100,6 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: npm dist-tag add "lazyhub@${VERSION}" latest
 
-      # The update notice (#892) reads GitHub's latest non-prerelease release, so the release only
-      # becomes Latest when npm `latest` moves. Runs on a rerun too (already_latest), which is idempotent.
-      - name: Mark the GitHub release as latest
-        env:
-          VERSION: ${{ inputs.version }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest
-
       - name: Compute tarball SHA256 for Homebrew
         id: sha
         env:
@@ -162,3 +154,12 @@ jobs:
       # Fails the promotion when the tap does not end up on the npm version.
       - name: Verify the tap matches npm
         run: node scripts/homebrew-formula.mjs check --wait 120
+
+      # After the tap is verified, so brew users are not told to upgrade before the tap has it.
+      # The update notice (#892) reads GitHub's latest non-prerelease release, so the release only
+      # becomes Latest when npm `latest` moves. Runs on a rerun too (already_latest), which is idempotent.
+      - name: Mark the GitHub release as latest
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest

@@ -24,7 +24,7 @@ export const UPDATE_TOAST_MS = 12000
 export function updateNoticeText(version, install) {
   if (install.method === 'npx') return null
   const how = install.method === 'unknown' ? 'brew upgrade lazyhub or npm install -g lazyhub@latest' : commandText(install.commands[0])
-  return `lazyhub ${version} is out · ${how} · release notes: lazyhub update`
+  return `lazyhub ${version} is out · ${how} · lazyhub update shows the release notes link`
 }
 
 /**

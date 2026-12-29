@@ -35,7 +35,7 @@ describe('installFromPath', () => {
   })
 
   it('handles Windows separators', () => {
-    expect(installFromPath('C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\lazyhub\\dist\\lazyhub.js').method).toBe('unknown')
+    expect(installFromPath('C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\lazyhub\\dist\\lazyhub.js').method).toBe('npm')
     expect(installFromPath('C:\\Users\\me\\AppData\\Local\\npm-cache\\_npx\\1\\node_modules\\lazyhub\\x.js').method).toBe('npx')
   })
 })

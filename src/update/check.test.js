@@ -9,7 +9,8 @@ let dir
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'lh-upd-')); process.env.LAZYHUB_STATE_DIR = dir })
 afterEach(() => { delete process.env.LAZYHUB_STATE_DIR; rmSync(dir, { recursive: true, force: true }) })
 
-const release = (tag, extra = {}) => vi.fn().mockResolvedValue({ tag_name: tag, prerelease: false, draft: false, ...extra })
+const release = (tag, extra = {}) => vi.fn(async (args) => (args[0] === 'auth' ? '' : { tag_name: tag, prerelease: false, draft: false, ...extra }))
+const apiCalls = (run) => run.mock.calls.filter(([args]) => args[0] === 'api')
 
 describe('checkForUpdate', () => {
   it('reads the latest release through gh api with github.com forced, as one array, with no body fields', async () => {
@@ -17,7 +18,8 @@ describe('checkForUpdate', () => {
     const { cache, fetched } = await checkForUpdate({ now: 1000, run })
     expect(fetched).toBe(true)
     expect(cache).toMatchObject({ latest: '27.0.5', checkedAt: 1000 })
-    const [args, opts] = run.mock.calls[0]
+    expect(run.mock.calls[0][0]).toEqual(['auth', 'status', '--hostname', 'github.com'])
+    const [args, opts] = apiCalls(run)[0]
     expect(args.slice(0, 4)).toEqual(['api', '--hostname', 'github.com', 'repos/saketh-kowtha/lazyhub/releases/latest'])
     expect(args).not.toContain('-f')
     expect(args).not.toContain('--method')
@@ -30,16 +32,16 @@ describe('checkForUpdate', () => {
     await checkForUpdate({ now: 1000, run })
     const again = await checkForUpdate({ now: 1000 + CHECK_INTERVAL_MS - 1, run })
     expect(again.fetched).toBe(false)
-    expect(run).toHaveBeenCalledTimes(1)
+    expect(apiCalls(run)).toHaveLength(1)
     await checkForUpdate({ now: 1000 + CHECK_INTERVAL_MS, run })
-    expect(run).toHaveBeenCalledTimes(2)
+    expect(apiCalls(run)).toHaveLength(2)
   })
 
   it('force (lazyhub update) ignores the interval', async () => {
     const run = release('v27.0.5')
     await checkForUpdate({ now: 1000, run })
     await checkForUpdate({ now: 1001, run, force: true })
-    expect(run).toHaveBeenCalledTimes(2)
+    expect(apiCalls(run)).toHaveLength(2)
   })
 
   it('a failed read (no github.com login, offline) is silent, records checkedAt and keeps what was known', async () => {
@@ -49,6 +51,16 @@ describe('checkForUpdate', () => {
     expect(failed).toBe(true)
     expect(cache).toMatchObject({ latest: '27.0.4', checkedAt: CHECK_INTERVAL_MS + 5, notifiedVersion: '27.0.4' })
     await checkForUpdate({ now: CHECK_INTERVAL_MS + 6, run })
+    expect(run).toHaveBeenCalledTimes(1) // no retry storm
+  })
+
+  it('with no github.com login the release read is never made, and the attempt is recorded', async () => {
+    const run = vi.fn(async (args) => { if (args[0] === 'auth') throw new Error('You are not logged into any GitHub hosts'); return { tag_name: 'v9.9.9' } })
+    const { cache, failed } = await checkForUpdate({ now: 77, run })
+    expect(failed).toBe(true)
+    expect(apiCalls(run)).toHaveLength(0)
+    expect(cache).toMatchObject({ latest: null, checkedAt: 77 })
+    await checkForUpdate({ now: 78, run })
     expect(run).toHaveBeenCalledTimes(1) // no retry storm
   })
 

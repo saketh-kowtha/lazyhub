@@ -1,5 +1,5 @@
 /**
- * update/check.js - read GitHub's latest lazyhub release through the user's own gh login (#892).
+ * update/check.js - read GitHub's latest lazyhub release through the user's own github.com gh login, and only with one (#892).
  *
  * One fixed object read (`gh api repos/<repo>/releases/latest`), at most once per 24 hours, always
  * against github.com whatever GH_HOST says. It sends nothing about the user. A failed read (no
@@ -28,6 +28,9 @@ export async function checkForUpdate({ now = Date.now(), run = runGh, force = fa
   let latest = previous?.latest ?? null
   let failed = false
   try {
+    // `gh api --hostname github.com` also succeeds anonymously with no github.com login, which would be a
+    // network call outside the user's own session: require the login first, else skip quietly.
+    await run(['auth', 'status', '--hostname', 'github.com'], { timeout: READ_TIMEOUT_MS, json: false, skipDaemon: true, priority: 'low' })
     const release = await run(
       ['api', '--hostname', 'github.com', `repos/${REPO}/releases/latest`, '--jq', '{tag_name, prerelease, draft}'],
       { timeout: READ_TIMEOUT_MS, skipDaemon: true, priority: 'low' },
