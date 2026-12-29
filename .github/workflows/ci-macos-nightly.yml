@@ -1,0 +1,46 @@
+name: CI macOS nightly
+
+# The macOS PTY run is off the PR path (CI plan T2, epic #895). Pushes to main run it from ci.yml;
+# this schedule catches runner or OS drift between pushes. A failure here is a visible red run.
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-macos-nightly
+  cancel-in-progress: false
+
+jobs:
+  pty-macos:
+    name: Nightly PTY E2E (macos-latest)
+    timeout-minutes: 20
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (locked)
+        run: npm ci --no-audit --no-fund
+
+      - name: Record toolchain and lockfile identity
+        run: node scripts/record-toolchain.mjs --verify-clean
+
+      - name: Build
+        run: npm run build
+
+      - name: Packed install smoke (zero runtime dependencies)
+        run: node scripts/packed-install-smoke.mjs
+
+      - name: PTY E2E
+        run: npm run test:pty

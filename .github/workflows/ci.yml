@@ -2,6 +2,9 @@ name: CI
 
 on:
   pull_request:
+    # `labeled` lets adding the `macos` label start the informational macOS PTY job
+    # without a new push. Any label change re-runs (and supersedes) the PR run.
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
 
@@ -26,6 +29,7 @@ jobs:
       contents: read
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      macos: ${{ steps.diff.outputs.macos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,16 +45,26 @@ jobs:
         run: |
           set -euo pipefail
           code=true
+          # macos=true runs the informational macOS PTY job. Off a PR (push to main)
+          # it is always true; on a PR it is true only when the diff touches terminal
+          # input or PTY code. A failed diff leaves it true (fail toward running).
+          macos=true
           if [ "$EVENT" = "pull_request" ]; then
             # Whole PR (merge-base to head), not just the last commit. A failed
             # diff or an empty file list leaves code=true.
             if files=$(git diff --name-only "$BASE...$HEAD") && [ -n "$files" ]; then
               echo "$files"
               if ! grep -q -v -E '\.md$' <<<"$files"; then code=false; fi
+              # Terminal-input paths: focus stack and router, shell chords, key
+              # scopes and keymap, safe-input hook, terminal size, bootstrap and
+              # crash handling, the PTY harness, and this workflow.
+              input_paths='^(src/focus/|src/shell/|src/keyscope\.js$|src/app-keys\.js$|src/hooks/(useSafeInput|useTerminalSize)\.js$|src/config/(keymap|defaultConfig|actions)|src/ui/actions\.js$|src/bootstrap\.js$|src/crash\.js$|test/pty/|scripts/packed-install-smoke\.mjs$|\.github/workflows/ci\.yml$)'
+              if grep -q -E "$input_paths" <<<"$files"; then macos=true; else macos=false; fi
             fi
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "code=$code"
+          echo "macos=$macos" >> "$GITHUB_OUTPUT"
+          echo "code=$code macos=$macos"
 
   check:
     name: Check
@@ -275,10 +289,23 @@ jobs:
       - name: PTY E2E
         run: npm run test:pty
 
+  # macOS runner capacity is scarce (about 40% of runs never got a runner), so this job is off
+  # the default PR path (CI plan T2). It runs on:
+  #   - every push to main and a nightly schedule (ci-macos-nightly.yml): a failure there is a
+  #     visible red run, never hidden by continue-on-error;
+  #   - a PR only when its diff touches terminal-input or PTY paths (`changes` output `macos`)
+  #     or the PR carries the `macos` label.
+  # On a PR it is INFORMATIONAL: it is not a required check and must not be added to the CI gate
+  # or the merge script's blocking list. Its result is shown red or green, never suppressed.
+  # Keep the job name: tooling and docs refer to it.
   pty-macos:
     name: PTY E2E (macos-latest)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: >-
+      needs.changes.outputs.code == 'true' && (
+        github.event_name != 'pull_request' ||
+        needs.changes.outputs.macos == 'true' ||
+        contains(github.event.pull_request.labels.*.name, 'macos'))
     timeout-minutes: 20
     runs-on: macos-latest
     permissions:
@@ -364,11 +391,13 @@ jobs:
             -v "$PWD:/app" -w /app "$NODE_IMAGE" \
             node test/pty/memory.js
 
-  # Large-repo budgets (#510): the built TUI against a generated fake gh (5,000 open PRs, 2,000
+  # Large-repo budgets (#510), blocking: the built TUI against a generated fake gh (5,000 open PRs, 2,000
   # issues, a 3,000-file diff, a 400-comment conversation) at 300 ms per call. Fails on a slow first
   # row or diff, a list that does not page to GitHub's 1,000-result cap (or pages a cursor twice),
   # a whole-diff download, a lost conversation page, or peak RSS above 512 MB. Budgets and the
   # measured baseline: docs/PERF_BUDGETS.md. Make it a required check once it has been stable a week.
+  # The wall-clock TUI vitals run in their own job (`perf-vitals`) so each job is short and the
+  # deterministic gh-call and page-count budgets are not delayed by (or blamed for) a timing flake.
   performance-budget:
     name: Performance budget
     needs: changes
@@ -396,8 +425,33 @@ jobs:
       - name: Large-repo budgets
         run: npm run test:perf
 
-      # TUI vitals (#597 V6, #620): first frame, key-to-frame, FLASH, CLEAR, warm-path gh calls and
-      # idle wakeups, all gated (docs/PERF_BUDGETS.md, "TUI vitals").
+  # TUI vitals (#597 V6, #620), blocking: first frame, key-to-frame, FLASH, CLEAR, warm-path gh
+  # calls and idle wakeups, all gated (docs/PERF_BUDGETS.md, "TUI vitals"). Same budgets as before
+  # the split; only the job boundary moved.
+  perf-vitals:
+    name: TUI vitals
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (locked)
+        run: npm ci --no-audit --no-fund
+
+      - name: Build
+        run: npm run build
+
       - name: TUI vitals
         run: npm run vitals
 
