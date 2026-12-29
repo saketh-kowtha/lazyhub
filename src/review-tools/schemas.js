@@ -87,6 +87,15 @@ const PAIR = obj({
 
 const SCANNED_PR = obj({ number: int, base: str, is_draft: bool, url: nullable(str), author: str, untrusted: obj({ title: str }) })
 
+const FILE_COMMIT = obj({
+  oid: str,
+  committed_date: str,
+  headline: str,
+  author_login: nullable(str),
+  author_name: str,
+  pr: nullable(obj({ number: int, title: str })),
+})
+
 /** `data` of each tool. */
 export const DATA_SCHEMAS = {
   review_queue: obj({
@@ -185,5 +194,47 @@ export const DATA_SCHEMAS = {
       files: arr(obj({ path: str, additions: nullable(int), deletions: nullable(int), change_type: nullable(str), reason: str, since_review: bool })),
     })),
     since_review: obj({ status: { enum: ['none', 'unknown', 'same', 'files'] }, reason: str, reviewed_commit: nullable(str), head: nullable(str), changed_files: nullable(int), approximate: bool }),
+  }),
+  merge_readiness: obj({
+    ready: bool,
+    blockers: arr(obj({ kind: { enum: ['not_open', 'draft', 'conflict', 'behind', 'review_required', 'changes_requested', 'check_failing', 'check_pending', 'queue', 'unknown'] }, summary: str, detail: str }, ['kind', 'summary'])),
+    reviews: obj({
+      decision: nullable(str),
+      given: arr(obj({ author: str, state: str })),
+      requested: arr(str),
+      truncated: obj({ shown: int, total: int }),
+    }, ['decision', 'given', 'requested']),
+    checks: obj({ state: nullable(str), required: int, failing: arr(str), pending: arr(str) }),
+    mergeable: obj({ state: nullable(str), status: nullable(str) }),
+    queue: nullable(obj({ position: nullable(int), state: nullable(str) })),
+  }),
+  file_history: obj({
+    path: str,
+    since: nullable(str),
+    continued: bool,
+    total: int,
+    last_changed: nullable(FILE_COMMIT),
+    most_changed: arr(obj({ login: nullable(str), name: str, count: int, last_date: str })),
+    commits: arr(FILE_COMMIT),
+    truncation: obj({ capped: bool, reason: nullable(str), next_cursor: nullable(str) }),
+    next_cursor: nullable(str),
+  }),
+  merged_prs: obj({
+    since: str,
+    path: nullable(str),
+    search_total: int,
+    items: arr(obj({
+      number: int,
+      title: str,
+      url: nullable(str),
+      merged_at: nullable(str),
+      merged_by: nullable(str),
+      author: nullable(str),
+      approvers: arr(str),
+      approvers_complete: bool,
+      path_unverified: bool,
+    }, ['number', 'title', 'url', 'merged_at', 'merged_by', 'author', 'approvers'])),
+    truncation: nullable(obj({ kind: { enum: ['github_cap', 'limit'] }, capped: bool, reason: str })),
+    next_cursor: nullable(str),
   }),
 }

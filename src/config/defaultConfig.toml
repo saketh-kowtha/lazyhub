@@ -1089,6 +1089,14 @@ description = "Read-only review evidence: facts, sources, freshness and the insp
 scope = "pr-detail"
 group = "action"
 
+[actions."pr.blockers"]
+keys = ["w"]
+hint = "w"
+label = "blockers"
+description = "Expand or fold the list of what blocks this PR from merging"
+scope = "pr-detail"
+group = "action"
+
 [actions."evidence.section"]
 keys = ["1", "2", "3", "4"]
 hint = "1-4"

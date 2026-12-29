@@ -1,0 +1,11 @@
+{
+  "name": "lazyhub",
+  "displayName": "lazyhub",
+  "version": "1.0.0",
+  "description": "Read-only GitHub review tools for Claude Code: the review queue, why CI is red, and whether a PR does what it claims.",
+  "author": { "name": "saketh-kowtha" },
+  "homepage": "https://lazyhub.dev/docs/ai.html",
+  "repository": "https://github.com/saketh-kowtha/lazyhub",
+  "license": "MIT",
+  "keywords": ["github", "pull-requests", "code-review", "ci", "mcp"]
+}

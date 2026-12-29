@@ -73,6 +73,8 @@ describe('llms.txt and llms-full.txt (#831)', () => {
 
   it('makes no performance claim and lists no write tool', () => {
     expect(read('llms-full.txt')).not.toMatch(/\d+\s*x\b|faster|fewer tokens/i)
-    for (const t of canonical) expect(t.name).not.toMatch(/approve|merge|comment|review_line|close/)
+    // merge_readiness and merged_prs read merge state; they never merge (#837).
+    const readsMergeState = new Set(['merge_readiness', 'merged_prs'])
+    for (const t of canonical) if (!readsMergeState.has(t.name)) expect(t.name).not.toMatch(/approve|merge|comment|review_line|close/)
   })
 })

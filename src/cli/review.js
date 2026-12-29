@@ -1,5 +1,5 @@
 /**
- * `lazyhub queue|evidence|why-red|claims|collisions|story ... --json` (#627): the review tools
+ * `lazyhub queue|evidence|why-red|claims|collisions|story|merge-readiness|file-history|merged ... --json` (#627, #837): the review tools
  * for shell agents and scripts. A thin wrapper over the shared core in src/review-tools/
  * (the same code `lazyhub --mcp` serves), so both surfaces return the same JSON.
  *
@@ -24,14 +24,23 @@ export const REVIEW_COMMANDS = Object.freeze([
   ['claims', 'required'],
   ['collisions', 'optional'],
   ['story', 'required'],
+  ['merge-readiness', 'required'],
+  // The positional is a repository path, or a date, not a PR reference.
+  ['file-history', 'path'],
+  ['merged', 'since'],
 ])
 const PR_ARG = Object.fromEntries(REVIEW_COMMANDS)
+/** Commands whose positional argument is a core input of this name instead of a PR reference. */
+const POSITIONAL = /** @type {Record<string, string>} */ ({ 'file-history': 'path', merged: 'since' })
 
 /** Flags with a value: CLI spelling -> core input name and type. */
 const VALUE_FLAGS = /** @type {Record<string, {input: string, int?: boolean, only?: string[]}>} */ ({
   '--repo': { input: 'repo' },
   '--org': { input: 'org', only: ['queue'] },
-  '--limit': { input: 'limit', int: true, only: ['queue'] },
+  '--limit': { input: 'limit', int: true, only: ['queue', 'file-history', 'merged'] },
+  '--cursor': { input: 'cursor', only: ['file-history', 'merged'] },
+  '--since': { input: 'since', only: ['file-history'] },
+  '--path': { input: 'path', only: ['merged'] },
   '--after-review-requested': { input: 'after_review_requested', only: ['queue'] },
   '--after-authored': { input: 'after_authored', only: ['queue'] },
   '--base-runs': { input: 'base_runs', int: true, only: ['why-red'] },
@@ -51,8 +60,14 @@ Read-only review commands for agents and scripts. Output is one JSON document
   claims <pr>             description claims checked against the diff
   collisions [<pr>]       open PRs touching the same files, merge order
   story <pr>              the diff as an ordered walkthrough
+  merge-readiness <pr>    what blocks the PR from merging, in one answer
+  file-history <path> [--since YYYY-MM-DD] [--limit N] [--cursor C]
+                          who changed a file, when, and the PR behind each commit
+  merged <since> [--path P] [--limit N] [--cursor C]
+                          PRs merged since YYYY-MM-DD, with merger and approvers
 
-<pr> is 123, '#123', owner/name#123 or a pull request URL. Without --repo the
+<pr> is 123, '#123', owner/name#123 or a pull request URL. A list that is cut
+(complete false) gives next_cursor and a notice with the command to continue. Without --repo the
 repository of the current directory (or the saved default) is used.
 
 Exit codes: 0 ok, 1 GitHub read failed, 2 invalid usage, 3 gh missing or not signed in.
@@ -86,7 +101,7 @@ export function parseReviewArgs(command, argv, { hosts = [] } = {}) {
       continue
     }
     if (a.startsWith('-')) return { json, error: `unknown option: ${a.slice(0, 60)}` }
-    if (ref !== null) return { json, error: 'expected at most one PR reference' }
+    if (ref !== null) return { json, error: command === 'file-history' ? 'expected one path' : command === 'merged' ? 'expected one date, YYYY-MM-DD' : 'expected at most one PR reference' }
     ref = a
   }
   const error = applyReference(command, ref, args, hosts)
@@ -102,6 +117,13 @@ export function parseReviewArgs(command, argv, { hosts = [] } = {}) {
  * @returns {string|null} the problem, or null
  */
 function applyReference(command, ref, args, hosts) {
+  const positional = POSITIONAL[command]
+  if (positional) {
+    if (ref === null) return `${command} needs ${positional === 'path' ? 'a file path' : 'a date written YYYY-MM-DD'}, e.g. lazyhub ${command} ${positional === 'path' ? 'src/app.js' : '2026-01-01'} --json`
+    if (args[positional] !== undefined) return `${command} takes ${positional} once: as the argument or --${positional}, not both`
+    args[positional] = ref
+    return null
+  }
   const need = PR_ARG[command]
   if (ref === null) return need === 'required' ? `${command} needs a PR number, e.g. lazyhub ${command} 123 --json` : null
   if (!need) return `${command} takes no PR reference`

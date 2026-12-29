@@ -100,7 +100,7 @@ if (process.argv[2] === 'status') {
 }
 
 // Read-only review commands for shell agents (#627): `lazyhub evidence 123 --json`, ...
-if (['queue', 'evidence', 'why-red', 'claims', 'collisions', 'story'].includes(process.argv[2])) {
+if (['queue', 'evidence', 'why-red', 'claims', 'collisions', 'story', 'merge-readiness', 'file-history', 'merged'].includes(process.argv[2])) {
   const { runReviewCli } = await import('../src/cli/review.js')
   const { loadConfig: loadTomlConfig } = await import('../src/config/loader.js')
   const hosts = [loadTomlConfig().defaults?.repo_host].filter(Boolean)

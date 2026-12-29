@@ -16,14 +16,17 @@
  */
 
 import {
+  fetchFileHistory,
   fetchReviewQueueEvidence,
   getBaseCheckHistory,
   getClaimsContext,
   getFailedLog,
+  getMergeReadinessFacts,
   getPR,
   getPRChecks,
   getPRFilePatch,
   getReviewDelta,
+  listMergedPRs,
   listOpenPRsWithFiles,
   listPRChangedPaths,
   listPRFilesPage,
@@ -35,6 +38,9 @@ import { extractClaims, referencedIssues, verifyClaims } from '../features/prs/c
 import { MAX_OPEN_PRS, getCollisionScan, generatedPatterns } from '../features/prs/collisions/scan.js'
 import { buildClusters, collisionsFor, findCollisions, suggestMergeOrder } from '../features/prs/collisions/engine.js'
 import { buildStory, markSinceReview } from '../features/prs/story/build.js'
+import { summarizeFileHistory } from './file-history.js'
+import { assessMergeReadiness } from './merge-readiness.js'
+import { shapeMergedPRs } from './merged-prs.js'
 import { sanitize, sanitizeCode, sanitizePath, sanitizeRaw } from '../utils-core.js'
 
 /**
@@ -42,14 +48,17 @@ import { sanitize, sanitizeCode, sanitizePath, sanitizeRaw } from '../utils-core
  * nothing). Injectable so tests can swap the whole set.
  */
 export const defaultReads = () => Object.freeze({
+  fetchFileHistory,
   fetchReviewQueueEvidence,
   getBaseCheckHistory,
   getClaimsContext,
   getFailedLog,
+  getMergeReadinessFacts,
   getPR,
   getPRChecks,
   getPRFilePatch,
   getReviewDelta,
+  listMergedPRs,
   listOpenPRsWithFiles,
   listPRChangedPaths,
   listPRFilesPage,
@@ -500,4 +509,95 @@ export async function reviewStory({ repo, args, reads }) {
     complete: notices.length === 0 && known(total) && metas.length >= total,
     notices,
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// merge_readiness (#834, #837)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * @param {ToolCtx} ctx
+ * @returns {Promise<ToolResult>}
+ */
+export async function mergeReadinessTool({ repo, args, reads }) {
+  const result = assessMergeReadiness(await reads.getMergeReadinessFacts(repo, args.number))
+  const notices = []
+  const t = result.reviews.truncated
+  if (t) notices.push(`only ${t.shown} of ${t.total} reviews or review requests were read; the review blockers may be incomplete`)
+  if (result.blockers.some(b => b.kind === 'unknown')) notices.push('GitHub did not give a full answer (mergeability still being computed, or a rule lazyhub cannot see); ask again shortly')
+  return { data: result, complete: notices.length === 0, notices }
+}
+
+// ---------------------------------------------------------------------------------------------
+// file_history (#835, #837)
+// ---------------------------------------------------------------------------------------------
+
+/** @param {string} text */
+const shellQuote = text => `'${text.replaceAll("'", "'\\''")}'`
+
+/**
+ * @param {ToolCtx} ctx
+ * @returns {Promise<ToolResult>}
+ */
+export async function fileHistory({ repo, args, reads }) {
+  const history = await reads.fetchFileHistory(repo, args.path, {
+    ...(args.since ? { since: `${args.since}T00:00:00Z` } : {}),
+    ...(args.limit ? { cap: args.limit } : {}),
+    ...(args.cursor ? { cursor: args.cursor } : {}),
+    priority: 'low',
+  })
+  const summary = summarizeFileHistory(history)
+  const path = sanitizePath(args.path)
+  const next = history.truncation?.nextCursor || null
+  const notices = []
+  if (!summary.complete) {
+    const command = `lazyhub file-history ${shellQuote(path)} --cursor ${next} --json${args.since ? ` --since ${args.since}` : ''}`
+    notices.push(`${sanitizeRaw(String(history.truncation?.reason || 'more history exists'))}; counts and last_changed cover only the ${summary.total} commits read. Continue with: ${command} (MCP: file_history with cursor ${next})`)
+  }
+  const author = (/** @type {any} */ c) => ({ login: c.authorLogin ? sanitizeRaw(c.authorLogin) : null, name: sanitize(c.authorName || '') })
+  const prOf = (/** @type {any} */ pr) => (pr ? { number: pr.number, title: sanitize(pr.title || '') } : null)
+  const commitOut = (/** @type {any} */ c) => ({
+    oid: c.oid,
+    committed_date: c.committedDate,
+    headline: sanitize(c.messageHeadline || ''),
+    author_login: author(c).login,
+    author_name: author(c).name,
+    pr: prOf(c.pr),
+  })
+  const last = summary.lastChanged
+  return {
+    data: {
+      path,
+      since: args.since || null,
+      continued: Boolean(args.cursor),
+      total: summary.total,
+      last_changed: last ? commitOut(last) : null,
+      most_changed: summary.mostChanged.map(a => ({ login: a.login ? sanitizeRaw(a.login) : null, name: sanitize(a.name || ''), count: a.count, last_date: a.lastDate })),
+      commits: (history.commits || []).map(commitOut),
+      truncation: { capped: !summary.complete, reason: summary.complete ? null : sanitizeRaw(String(history.truncation?.reason || '')), next_cursor: next },
+      next_cursor: next,
+    },
+    complete: summary.complete,
+    notices,
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// merged_prs (#836, #837)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * @param {ToolCtx} ctx
+ * @returns {Promise<ToolResult>}
+ */
+export async function mergedPrs({ repo, args, reads }) {
+  const raw = await reads.listMergedPRs(repo, { since: args.since, path: args.path, limit: args.limit, cursor: args.cursor })
+  const shaped = shapeMergedPRs(raw, { since: args.since, path: args.path })
+  const { untrusted: _inner, ...data } = shaped.data
+  const notices = [...shaped.notices]
+  if (raw.nextCursor) {
+    const command = `lazyhub merged ${args.since} --cursor ${raw.nextCursor} --json${args.path ? ` --path ${shellQuote(sanitizePath(args.path))}` : ''}`
+    notices.push(`more merged PRs exist. Continue with: ${command} (MCP: merged_prs with cursor ${raw.nextCursor})`)
+  }
+  return { data: { ...data, path: data.path ? sanitizePath(data.path) : null }, complete: shaped.complete && !raw.nextCursor, notices }
 }

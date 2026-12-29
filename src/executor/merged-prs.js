@@ -130,10 +130,10 @@ function truncationFor(totalCount, nextCursor, count, cap) {
     return {
       kind: 'github_cap',
       capped: true,
-      reason: `GitHub search returns at most ${SEARCH_RESULT_CAP} results; narrow the date${nextCursor ? ' (nextCursor continues through the first 1000)' : ''}`,
+      reason: `GitHub search returns at most ${SEARCH_RESULT_CAP} results; narrow the date${nextCursor ? ' (next_cursor continues through the first 1000)' : ''}`,
     }
   }
-  if (nextCursor) return { kind: 'limit', capped: false, reason: `Stopped after ${count} PRs (limit ${cap}); pass nextCursor to continue` }
+  if (nextCursor) return { kind: 'limit', capped: false, reason: `Stopped after ${count} PRs (limit ${cap}); pass next_cursor to continue` }
   return null
 }
 
