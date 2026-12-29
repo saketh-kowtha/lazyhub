@@ -72,12 +72,12 @@
    {
     "heading": "Usage",
     "anchor": "usage",
-    "text": "lazyhub open the TUI for the current repository lazyhub --repo owner/name open that repository instead of the detected one lazyhub <reference> open a PR or issue directly lazyhub <command> [options] A reference is one of these forms: Refere"
+    "text": "lazyhub open the TUI for the current repository lazyhub --repo owner/name open that repository instead of the detected one lazyhub owner/name open that repository (same as --repo) lazyhub <reference> open a PR or issue directly lazyhub <com"
    },
    {
     "heading": "Options",
     "anchor": "options",
-    "text": "Options Flag What it does --repo owner/name Opens this repository for this launch only. It is not saved. On GitHub Enterprise Server, set GH_HOST as well. --mouse Enables mouse scrolling. --onboarding Runs the first-run setup again. It cann"
+    "text": "Options Flag What it does --repo owner/name Opens this repository for this launch only. A bare owner/name does the same, and you can give only one of the two. It is not saved. On GitHub Enterprise Server, set GH_HOST as well. --mouse Enable"
    },
    {
     "heading": "Commands",
