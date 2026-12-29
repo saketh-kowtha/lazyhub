@@ -4,7 +4,7 @@
  */
 import React from 'react'
 import { Box } from 'ink'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NotificationList } from '../features/notifications/index.jsx'
 import { useGh } from '../hooks/useGh.js'
 import { Spinner } from '../components/Spinner.jsx'
@@ -20,7 +20,11 @@ vi.mock('ink', async () => {
 })
 vi.mock('../hooks/useGh.js', () => ({ useGh: vi.fn() }))
 
-afterEach(() => { setRowRenderProbe(null); cleanup(); vi.restoreAllMocks() })
+// Rows re-render once per wall-clock minute on purpose (useMinuteClock, "3m ago"). A real clock can
+// cross that boundary inside a measured window and make every row render (#860). Pin Date mid-minute;
+// timers stay real, and the shared clock's next boundary is then 30 s away.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-06-06T10:00:30Z')) })
+afterEach(() => { setRowRenderProbe(null); cleanup(); vi.restoreAllMocks(); vi.useRealTimers() })
 
 const mk = (i) => ({ id: String(i), unread: true, reason: 'mention', updatedAt: '2026-06-06T10:00:00Z', repository: { name: 'repo' }, subject: { title: `Thread ${i}`, type: 'Issue' } })
 
