@@ -1047,6 +1047,20 @@ export const LEGACY_ACTION_VALUES = {
     scope: ["diff"],
     group: ["nav"],
   },
+  "diff.next-annotation": {
+    keys: [["]e"]],
+    label: ["next CI"],
+    description: ["Jump to the next CI annotation"],
+    scope: ["diff"],
+    group: ["nav"],
+  },
+  "diff.prev-annotation": {
+    keys: [["[e"]],
+    label: ["prev CI"],
+    description: ["Jump to the previous CI annotation"],
+    scope: ["diff"],
+    group: ["nav"],
+  },
   "diff.next-thread": {
     keys: [["}"]],
     hint: ["{ }"],

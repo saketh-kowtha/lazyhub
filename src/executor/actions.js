@@ -94,18 +94,32 @@ export async function getPRChecks(/** @type {any} */ repo, /** @type {any} */ nu
     headRefOid = pr?.headRefOid
   }
   if (!headRefOid) return []
+  return checksAtHead(r, headRefOid)
+}
+
+/**
+ * @param {string} r
+ * @param {string} headRefOid
+ * @param {boolean} annotations
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<any[]>}
+ */
+async function checksAtHead(/** @type {string} */ r, /** @type {string} */ headRefOid, annotations = false, signal = undefined) {
   const base = `repos/${repoPath(r)}/commits/${encodeURIComponent(headRefOid)}/check-runs`
-  const jq = '[.check_runs[] | {id: .id, name: .name, status: .status, conclusion: .conclusion, appName: .app.name, url: .html_url, startedAt: .started_at, completedAt: .completed_at}]'
+  const jq = annotations
+    ? '[.check_runs[] | {id: .id, annotationCount: .output.annotations_count}]'
+    : '[.check_runs[] | {id: .id, name: .name, status: .status, conclusion: .conclusion, appName: .app.name, url: .html_url, startedAt: .started_at, completedAt: .completed_at}]'
   const checks = []
   let truncated = false
   let error = null
   for (let page = 1; ; page++) {
+    signal?.throwIfAborted()
     let rows
     try {
       rows = await runGh(['api', `${base}?per_page=${CHECK_PAGE_SIZE}&page=${page}`, '--jq', jq])
     } catch (err) {
       // Nothing fetched yet: keep the long-standing "no checks" fallback. Otherwise keep the pages we have.
-      if (page === 1) return []
+      if (page === 1 && !annotations) return []
       error = err
       break
     }
@@ -140,15 +154,55 @@ export async function rerunCheckRun(/** @type {any} */ repo, /** @type {any} */ 
  * @param checkRunId
  */
 export async function getCheckRunAnnotations(/** @type {any} */ repo, /** @type {any} */ checkRunId) {
-  const r = getRepo(repo)
-  try {
-    return await runGh([
-      'api', `repos/${repoPath(r)}/check-runs/${checkRunId}/annotations`,
-      '--jq', '[.[] | {path: .path, line: .start_line, level: .annotation_level, message: .message, title: .title}]',
-    ])
-  } catch {
-    return []
+  const { items, incomplete } = await readAnnotations(getRepo(repo), checkRunId)
+  if (incomplete && items.length) items.unshift({ message: 'Annotations incomplete · see the check on GitHub' })
+  return items
+}
+
+// The REST endpoint has numbered pages. Keep earlier pages on failure and distinguish
+// an incomplete read from a clean result, even when GitHub returns fewer rows than advertised.
+async function readAnnotations(/** @type {string} */ repo, /** @type {number} */ id, expected = Infinity, budget = { left: CHECK_MAX_PAGES }, signal = /** @type {AbortSignal | undefined} */ (undefined)) {
+  const items = []
+  const endpoint = `repos/${repoPath(repo)}/check-runs/${id}/annotations`
+  for (let page = 1; page <= CHECK_MAX_PAGES && budget.left > 0; page++) {
+    signal?.throwIfAborted()
+    budget.left--
+    try {
+      const rows = await runGh([
+        'api', `${endpoint}?per_page=${CHECK_PAGE_SIZE}&page=${page}`,
+        '--jq', '[.[] | {path: .path, line: .start_line, level: .annotation_level, message: .message, title: .title}]',
+      ])
+      if (!Array.isArray(rows)) break
+      items.push(...rows)
+      if (items.length >= expected || rows.length < CHECK_PAGE_SIZE) {
+        return { items, incomplete: Number.isFinite(expected) && items.length !== expected }
+      }
+    } catch { break }
   }
+  return { items, incomplete: true }
+}
+
+/**
+ * Read annotation-bearing checks only, bound to the head displayed in the diff.
+ * @param {string} repo
+ * @param {string} head
+ * @param {AbortSignal} [signal]
+ */
+export async function getDiffAnnotations(repo, head, signal) {
+  const r = getRepo(repo)
+  const checks = await checksAtHead(r, head, true, signal)
+  const budget = { left: 50 }
+  const items = []
+  let incomplete = false
+  for (const check of checks) {
+    if (check.status === 'incomplete') { incomplete = true; continue }
+    if (!check.annotationCount) continue
+    if (!budget.left) { incomplete = true; break }
+    const page = await readAnnotations(r, check.id, check.annotationCount, budget, signal)
+    items.push(...page.items)
+    incomplete ||= page.incomplete
+  }
+  return { items, incomplete }
 }
 
 /**

@@ -7,8 +7,8 @@ Extend the existing diff without changing its focus. At 80 columns:
  CI 3   ]e next   [e previous
  Files 2               ┃ ━━ src/a.js +1 / -1
  └──src                ┃ @@ -7 +7 @@
-    ├──!2 a.js         ┃     7│     - old
-    └──!1 b.js         ┃ !    │   7 + next
+    ├──C2 a.js         ┃     7│     - old
+    └──C1 b.js         ┃ !    │   7 + next
                        ┃ ! src/a.js:120 outside patch · lint failed
  CI ! src/a.js:7 · unexpected identifier
 ```

@@ -65,6 +65,56 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('diff state and render contracts', () => {
+  it('jumps to head-side CI lines in both directions, shows notes, split markers and tree counts', async () => {
+    const data = { items: [
+      { path: 'src/code.js', line: 1, message: 'lint\x1b[2J failed' },
+      { path: 'src/code.js', line: 40, message: 'outside' },
+      { path: 'docs/guide.md', line: 1, message: 'docs check' },
+    ] }
+    const base = useGh.getMockImplementation()
+    useGh.mockImplementation(fn => fn.name === 'loadDiffAnnotations' ? { data } : base(fn))
+    const { view } = mountSession()
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('newValue'))
+    expect(view.lastFrame()).toContain('outside patch')
+    await sendInput(']'); await sendInput('e')
+    await waitForExpectation(() => expect(currentState.rows[currentState.cursor].text).toBe('newValue'))
+    expect(view.lastFrame()).toContain('lint failed')
+    expect(view.lastFrame()).not.toContain('\x1b[2J')
+    await sendInput('w')
+    expect(view.lastFrame().split('\n').some(line => /oldValue.*!.*newValue/.test(line))).toBe(true)
+    await sendInput('['); await sendInput('e')
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('docs check'))
+    await sendInput('T')
+    expect(view.lastFrame()).toContain('C2 code.js')
+  })
+
+  it.each([
+    [[1, 2], [']', 'e'], 2],
+    [[2, 1], ['w'], 1],
+  ])('retains the jump through a slow patch with notes %j and keys %j', async (lines, keys, expected) => {
+    const text = DIFF.replace('+guide text', '+guide text\n+second')
+    const data = { items: lines.map(line => ({ path: 'docs/guide.md', line, message: 'check' })) }
+    const base = useGh.getMockImplementation()
+    const page = diffFilesPage(text)
+    const pr = { headRefOid: String(expected).repeat(40), state: 'OPEN' }
+    useGh.mockImplementation(fn => fn.name === 'loadDiffAnnotations' ? { data }
+      : fn === getPR ? { data: pr }
+      : fn.name === 'listPRDiffFiles' ? { ...base(fn), data: page } : base(fn))
+    let release
+    const wait = new Promise(resolve => { release = resolve })
+    getPRFilePatch.mockImplementation(async (...args) => {
+      if (args[2] === 'docs/guide.md') await wait
+      return fakeFilePatch(text)(...args)
+    })
+    const { view } = mountSession()
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('newValue'))
+    await sendInput(']'); await sendInput('e')
+    for (const key of keys) await sendInput(key)
+    expect(currentState.rows[currentState.cursor].type).toBe('file-note')
+    await act(async () => { release() })
+    await waitForExpectation(() => expect(currentState.rows[currentState.cursor].newLine).toBe(expected))
+  })
+
   it('keeps unified line numbers and pairs adjacent deletions/additions in split view', async () => {
     const { view } = mountSession()
     await waitForExpectation(() => expect(currentState?.rows).toHaveLength(7))
@@ -98,6 +148,16 @@ describe('diff state and render contracts', () => {
     expect(currentState.rows[currentState.cursor].filename).toBe('docs/guide.md')
     expect(currentState.showTree).toBe(false)
     expect(liveScope()).toBe('view')
+  })
+
+  it('keeps a finite cursor for annotation chords while files are loading', async () => {
+    const base = useGh.getMockImplementation()
+    useGh.mockImplementation(fn => fn.name === 'listPRDiffFiles' ? { ...base(fn), data: null, loading: true } : base(fn))
+    mountSession()
+    await waitForExpectation(() => expect(currentState?.rows).toHaveLength(0))
+    await sendInput(']'); await sendInput('e')
+    expect(currentState.cursor).toBe(0)
+    expect(currentState.scrollOffset).toBe(0)
   })
 
   it('keeps the first tree row selected when j is pressed in the tree before the file list arrives', async () => {

@@ -15,6 +15,8 @@ lazyhub is a keyboard-driven view of the pull requests that need you. It reads t
 
 The review queue and PR header [estimate review time](https://lazyhub.dev/docs/review.html#estimate) locally from changed lines and files. Generated output and lockfiles are counted separately.
 
+In the [diff](https://lazyhub.dev/docs/review.html#diff), use `]e` and `[e` to jump between CI annotations. The file tree shows a count for each affected file.
+
 ![lazyhub demo: review queue, evidence, why CI is red, and back to the queue](docs/demo/out/tour.gif)
 
 ## Install

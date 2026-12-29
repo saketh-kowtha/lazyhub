@@ -39,18 +39,19 @@ export function ghMemoryCacheStats() {
  * @param {'list'|'detail'|'conversation'|'notifications'|'immutable'} [options.freshness]
  *   - freshness class (src/data/freshness.js); default by fetch function name, else 30 s
  * @param {boolean}  [options.enabled=true] - false defers the fetch until it flips true
+ * @param {boolean}  [options.withSignal=false] pass the query cancellation signal after the dependencies
  * @param {boolean}  [options.keepPreviousData=false] - keep the last key's rows while a new key loads
  * @returns {{ data, loading, isLoading, isFetching, mode, skeletonDue, error, refetch, mutate, isStale, isPlaceholderData }}
  *   `loading` === `isLoading` (no data yet and a request in flight); it is not true while data
  *   already on screen revalidates. Migrated views branch on `mode` via <QueryBoundary>, not on `loading`.
  */
-export function useGh(fetchFn, deps = [], { ttl, freshness, enabled = true, keepPreviousData = false } = {}) {
+export function useGh(fetchFn, deps = [], { ttl, freshness, enabled = true, withSignal = false, keepPreviousData = false } = {}) {
   const { host } = cacheIdentity()
   const op = fetchFn.name || 'unnamed'
   const repo = repoOf(deps)
   const diskCacheKey = makeDiskCacheKey([repo, fetchFn.name, deps])
   const callSite = `${op}:${diskCacheKey}`
-  return useQuery(ghQueryKey(fetchFn, deps), () => fetchFn(...deps), {
+  return useQuery(ghQueryKey(fetchFn, deps), ({ signal }) => withSignal ? fetchFn(...deps, signal) : fetchFn(...deps), {
     ttl: ttl ?? (freshness ? FRESHNESS[freshness] : freshnessForOp(op)),
     enabled,
     keepPreviousData,

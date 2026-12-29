@@ -615,7 +615,7 @@
    {
     "heading": "5. Read the diff",
     "anchor": "diff",
-    "text": "Press d to open the diff. From the evidence view, the diff opens read-only with the evidence beside it. Move between files with ] and [ , and between comment threads with } and { . Press w to switch between split and unified views. Press t "
+    "text": "Check-run annotations appear on the new side of the patch. A ! marks the line, the message appears below the patch on selection, and T shows counts per file, such as C3 for three annotations. Press ] then e to jump forward or [ then e to ju"
    },
    {
     "heading": "6. Comment or review on GitHub",

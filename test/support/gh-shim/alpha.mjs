@@ -108,6 +108,18 @@ export default function handle(args, out) {
       ] } } } }] } } } } })
     }
   }
+  if (a0 === 'api' && a1?.includes('/commits/' + SHA(412) + '/check-runs?') && args.some(a => a.includes('annotationCount'))) {
+    out([{ id: 8412, annotationCount: 101 }])
+  }
+  if (a0 === 'api' && a1?.includes('/check-runs/8412/annotations?')) {
+    const rows = a1.endsWith('&page=1')
+      ? Array.from({ length: 100 }, (_, i) => ({ line: 100 + i, message: h('outside patch') }))
+      : [{ line: 1, message: h('retry lint') }]
+    out(rows.map(row => ({ path: h('src/retry.js'), ...row })))
+  }
+  if (a0 === 'api' && a1?.includes('/pulls/412/files')) {
+    out({ filename: h('src/retry.js'), additions: 1, deletions: 1, patch: '@@ -1 +1 @@\n-old\n+retry()' })
+  }
   // The PR detail (Enter in the evidence view) and its checks: hostile text in the branch name, body, check name and log.
   if (hostile) {
     if (a0 === 'pr' && a1 === 'view') {
