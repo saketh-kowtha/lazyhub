@@ -62,6 +62,7 @@
           <li><a href="#review-commands">Review commands for scripts and agents</a></li>
           <li><a href="#doctor">doctor</a></li>
           <li><a href="#ai">ai</a></li>
+          <li><a href="#skill">skill</a></li>
           <li><a href="#feedback">feedback</a></li>
           <li><a href="#status">status</a></li>
           <li><a href="#watch-only">watch-only</a></li>
@@ -117,6 +118,7 @@ lazyhub &lt;command&gt; [options]</code></pre>
       <tbody>
         <tr><th scope="row"><code>doctor</code></th><td>Check setup and your gh login. <code>--coverage</code> adds review-coverage evidence. <a href="#doctor">Details</a>.</td></tr>
         <tr><th scope="row"><code>ai</code></th><td>Show AI providers and manage the opt-in CLI login. <a href="#ai">Details</a>.</td></tr>
+        <tr><th scope="row"><code>skill install</code></th><td>Write a SKILL.md that tells coding agents when to use lazyhub. <a href="#skill">Details</a>.</td></tr>
         <tr><th scope="row"><code>feedback</code></th><td>Prepare a pre-filled issue with redacted diagnostics. <a href="#feedback">Details</a>.</td></tr>
         <tr><th scope="row"><code>status</code></th><td>Print review, CI and notification counts. <a href="#status">Details</a>.</td></tr>
         <tr><th scope="row"><code>watch-only</code></th><td>Print a read-only coverage report. <a href="#watch-only">Details</a>.</td></tr>
@@ -198,6 +200,22 @@ lazyhub ai login disable codex</code></pre>
       </tbody>
     </table>
     <p>For Claude Code, no login mode is needed. Run <code>claude setup-token</code> and export <code>CLAUDE_CODE_OAUTH_TOKEN</code>. See <a href="ai.html">AI and MCP</a>.</p>
+
+    <h2 id="skill">skill</h2>
+    <pre><code>lazyhub skill install [--claude|--codex|--agy] [--print] [--force] [--project]</code></pre>
+    <table>
+      <caption class="sr-only">skill install flags</caption>
+      <thead><tr><th scope="col">Flag</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><code>--claude</code></th><td>Writes <code>~/.claude/skills/lazyhub/SKILL.md</code> for Claude Code.</td></tr>
+        <tr><th scope="row"><code>--codex</code></th><td>Writes <code>~/.agents/skills/lazyhub/SKILL.md</code> for Codex.</td></tr>
+        <tr><th scope="row"><code>--agy</code></th><td>Writes <code>~/.gemini/config/skills/lazyhub/SKILL.md</code> for Antigravity.</td></tr>
+        <tr><th scope="row"><code>--project</code></th><td>Installs into the current repository instead: <code>.claude/skills</code> for Claude Code, <code>.agents/skills</code> for Codex and agy.</td></tr>
+        <tr><th scope="row"><code>--print</code></th><td>Prints the SKILL.md to stdout and writes nothing.</td></tr>
+        <tr><th scope="row"><code>--force</code></th><td>Replaces an existing file. Without it an existing file is never touched.</td></tr>
+      </tbody>
+    </table>
+    <p>With no target flag it prints this usage and writes nothing. The skill tells an agent when to call <code>queue</code>, <code>why-red</code>, <code>claims</code>, <code>collisions</code> and <code>story</code> instead of raw <code>gh</code>. It needs no network.</p>
 
     <h2 id="feedback">feedback</h2>
     <pre><code>lazyhub feedback [--print] [--include-host]</code></pre>
