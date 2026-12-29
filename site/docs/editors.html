@@ -6,7 +6,29 @@
   <title>Editors · lazyhub</title>
   <meta name="description" content="Neovim, Vim, VS Code and $EDITOR integration.">
   <link rel="canonical" href="https://lazyhub.dev/docs/editors.html">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1117'/%3E%3Cpath d='M9 8v14h9' fill='none' stroke='%237ee787' stroke-width='3'/%3E%3C/svg%3E">
+  <!-- gen:head:start -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Cpath d='M7 12 Q16 28 25 12' fill='none' stroke='%237ee787' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='7' cy='11' r='3.4' fill='%237ee787'/%3E%3Ccircle cx='25' cy='11' r='3.4' fill='%237ee787'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+  <link rel="preload" href="../assets/fonts/martian-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <meta property="og:site_name" content="lazyhub">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Editors · lazyhub">
+  <meta property="og:description" content="Neovim, Vim, VS Code and $EDITOR integration.">
+  <meta property="og:url" content="https://lazyhub.dev/docs/editors.html">
+  <meta property="og:image" content="https://lazyhub.dev/assets/img/hook.png">
+  <meta property="og:image:width" content="1100">
+  <meta property="og:image:height" content="620">
+  <meta property="og:image:alt" content="lazyhub demo: the review queue lists each PR with the reason it needs you, then one key shows why CI is red.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Editors · lazyhub">
+  <meta name="twitter:description" content="Neovim, Vim, VS Code and $EDITOR integration.">
+  <meta name="twitter:image" content="https://lazyhub.dev/assets/img/hook.png">
+  <meta name="twitter:image:alt" content="lazyhub demo: the review queue lists each PR with the reason it needs you, then one key shows why CI is red.">
+  <link rel="alternate" type="text/markdown" href="editors.md">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Editors","description":"Neovim, Vim, VS Code and $EDITOR integration.","url":"https://lazyhub.dev/docs/editors.html","mainEntityOfPage":"https://lazyhub.dev/docs/editors.html","inLanguage":"en","author":{"@type":"Person","name":"Saketh Kowtha","url":"https://github.com/saketh-kowtha"},"isPartOf":{"@type":"WebSite","name":"lazyhub","url":"https://lazyhub.dev/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"lazyhub","item":"https://lazyhub.dev/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://lazyhub.dev/docs/index.html"},{"@type":"ListItem","position":3,"name":"Editors","item":"https://lazyhub.dev/docs/editors.html"}]}</script>
+  <script src="../assets/search.js" defer></script>
+    <!-- gen:head:end -->
   <link rel="stylesheet" href="../assets/site.css">
   <script src="../assets/site.js" defer></script>
 </head>
@@ -15,7 +37,7 @@
 <!-- gen:layout:header:start -->
 <header class="site-header">
     <div class="bar">
-      <a class="brand" href="../index.html">lazyhub</a>
+      <a class="brand" href="../index.html" aria-label="lazyhub"><svg class="mark" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="#0d1117"/><path d="M7 12 Q16 28 25 12" fill="none" stroke="#7ee787" stroke-width="3" stroke-linecap="round"/><circle cx="7" cy="11" r="3.4" fill="#7ee787"/><circle cx="25" cy="11" r="3.4" fill="#7ee787"/></svg><span class="word" aria-hidden="true">lazy<b>hub</b></span></a>
       <nav class="top-nav" aria-label="Main">
         <a href="index.html" aria-current="page">Docs</a>
         <a href="keybindings.html">Keys</a>
@@ -25,10 +47,12 @@
       <div class="bar-tools">
         <div class="search js-only" data-root="../" role="search">
           <label class="sr-only" for="site-search">Search the site</label>
-          <input id="site-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search" aria-controls="site-results" data-search-input>
-          <ul id="site-results" class="results" data-search-results hidden></ul>
+          <input id="site-search" type="search" role="combobox" autocomplete="off" spellcheck="false" placeholder="Search" aria-keyshortcuts="/" aria-autocomplete="list" aria-expanded="false" aria-controls="site-results" data-search-input>
+          <kbd class="slash" aria-hidden="true">/</kbd>
+          <ul id="site-results" class="results" role="listbox" aria-label="Search results" data-search-results hidden></ul>
         </div>
         <button type="button" class="theme-toggle js-only" data-theme-toggle>Theme</button>
+        <p class="sr-only" role="status" aria-live="polite" data-live></p>
       </div>
     </div>
   </header>
@@ -89,7 +113,7 @@
     <p>The lazy.nvim spec uses <code>init</code> to append the folder to the runtime path at startup. That way <code>:checkhealth lazyhub</code> and <code>:help lazyhub</code> work before the plugin loads.</p>
 
     <h3 id="lazy-nvim">lazy.nvim</h3>
-    <pre><code>{
+    <pre tabindex="0" role="group" aria-label="Code example"><code>{
   'saketh-kowtha/lazyhub',
   version = '*',
   cmd = {
@@ -114,7 +138,7 @@
 
     <h3 id="lazyvim">LazyVim</h3>
     <p>Create <code>lua/plugins/lazyhub.lua</code> in your config directory:</p>
-    <pre><code>return {
+    <pre tabindex="0" role="group" aria-label="Code example"><code>return {
   {
     'saketh-kowtha/lazyhub',
     version = '*',
@@ -144,7 +168,7 @@
 
     <h3 id="nvchad">NvChad</h3>
     <p>NvChad uses lazy.nvim. Add the same spec to the plugin list in <code>lua/plugins/init.lua</code>, or in a file under <code>lua/plugins/</code>:</p>
-    <pre><code>return {
+    <pre tabindex="0" role="group" aria-label="Code example"><code>return {
   {
     'saketh-kowtha/lazyhub',
     version = '*',
@@ -170,7 +194,7 @@
 
     <h3 id="kickstart">kickstart.nvim</h3>
     <p>kickstart.nvim uses lazy.nvim. Add the spec to the table passed to <code>require('lazy').setup({ ... })</code> in <code>init.lua</code>:</p>
-    <pre><code>require('lazy').setup({
+    <pre tabindex="0" role="group" aria-label="Code example"><code>require('lazy').setup({
   -- other plugins
   {
     'saketh-kowtha/lazyhub',
@@ -196,7 +220,7 @@
 })</code></pre>
 
     <h3 id="packer">packer</h3>
-    <pre><code>use {
+    <pre tabindex="0" role="group" aria-label="Code example"><code>use {
   'saketh-kowtha/lazyhub',
   rtp = 'integrations/nvim',
   tag = '*',
@@ -207,33 +231,33 @@
 
     <h3 id="vim-plug">vim-plug</h3>
     <p>In <code>init.vim</code> or <code>init.lua</code>, add the plugin and then call setup:</p>
-    <pre><code>Plug 'saketh-kowtha/lazyhub', { 'rtp': 'integrations/nvim', 'tag': '*' }</code></pre>
+    <pre tabindex="0" role="group" aria-label="Code example"><code>Plug 'saketh-kowtha/lazyhub', { 'rtp': 'integrations/nvim', 'tag': '*' }</code></pre>
     <p>After <code>plug#end()</code>, run:</p>
-    <pre><code>lua require('lazyhub').setup({})</code></pre>
+    <pre tabindex="0" role="group" aria-label="Code example"><code>lua require('lazyhub').setup({})</code></pre>
 
     <h3 id="mini-deps">mini.deps</h3>
     <p>Add the plugin with a pinned tag, then append the folder to the runtime path. Replace <code>v27.0.0</code> with the release you want.</p>
-    <pre><code>local MiniDeps = require('mini.deps')
+    <pre tabindex="0" role="group" aria-label="Code example"><code>local MiniDeps = require('mini.deps')
 MiniDeps.add({ source = 'saketh-kowtha/lazyhub', checkout = 'v27.0.0' })
 vim.opt.rtp:append(vim.fn.stdpath('data') .. '/site/pack/deps/start/lazyhub/integrations/nvim')
 require('lazyhub').setup({})</code></pre>
 
     <h3 id="native">Native packages</h3>
     <p>Neovim loads <code>pack/*/start</code> folders, but the plugin code is under <code>integrations/nvim</code>. Clone a release tag, then append that folder to the runtime path:</p>
-    <pre><code>git clone --depth 1 --branch v27.0.0 https://github.com/saketh-kowtha/lazyhub \
+    <pre tabindex="0" role="group" aria-label="Code example"><code>git clone --depth 1 --branch v27.0.0 https://github.com/saketh-kowtha/lazyhub \
   ~/.config/nvim/pack/lazyhub/start/lazyhub</code></pre>
-    <pre><code>vim.opt.rtp:append(vim.fn.stdpath('config') .. '/pack/lazyhub/start/lazyhub/integrations/nvim')
+    <pre tabindex="0" role="group" aria-label="Code example"><code>vim.opt.rtp:append(vim.fn.stdpath('config') .. '/pack/lazyhub/start/lazyhub/integrations/nvim')
 require('lazyhub').setup({})</code></pre>
     <p>To update, fetch and check out the new tag in that clone.</p>
 
     <h3 id="symlink">Symlink (development)</h3>
     <p>If you work from a local checkout, link the folder into your config:</p>
-    <pre><code>ln -s /path/to/lazyhub/integrations/nvim ~/.config/nvim/pack/lazyhub/start/lazyhub-nvim</code></pre>
+    <pre tabindex="0" role="group" aria-label="Code example"><code>ln -s /path/to/lazyhub/integrations/nvim ~/.config/nvim/pack/lazyhub/start/lazyhub-nvim</code></pre>
     <p>Then call <code>require('lazyhub').setup({})</code> in your config.</p>
 
     <h2 id="commands">Commands</h2>
     <p>Every command is also listed in <code>:help lazyhub-commands</code>.</p>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="group" aria-label="Table">
     <table>
       <thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
       <tbody>
@@ -255,7 +279,7 @@ require('lazyhub').setup({})</code></pre>
     <h2 id="setup">Setup options</h2>
     <p><code>require('lazyhub').setup({opts})</code> checks the options, stores them, and registers the commands and keymaps. Calling it more than once replaces the stored options. An invalid option raises an error that names the bad key, and unknown keys are errors too.</p>
     <p>Setup is optional. The commands work with the defaults if you never call <code>setup()</code>.</p>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="group" aria-label="Table">
     <table>
       <thead><tr><th scope="col">Option</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
       <tbody>
@@ -280,7 +304,7 @@ require('lazyhub').setup({})</code></pre>
       </tbody>
     </table>
     </div>
-    <pre><code>require('lazyhub').setup({
+    <pre tabindex="0" role="group" aria-label="Code example"><code>require('lazyhub').setup({
   border = 'single',
   keymaps = {
     open = '&lt;leader&gt;gho',
@@ -291,7 +315,7 @@ require('lazyhub').setup({})</code></pre>
 
     <h2 id="keymaps">Keymaps</h2>
     <p>The plugin sets no keys by default. Map actions in <code>opts.keymaps</code>, or take the suggested set with <code>keymaps = require('lazyhub').default_keymaps</code>. The suggested keys all sit under <code>&lt;leader&gt;gh</code>. Each action runs the command of the same name.</p>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="group" aria-label="Table">
     <table>
       <thead><tr><th scope="col">Action</th><th scope="col">Command</th><th scope="col">Suggested key</th></tr></thead>
       <tbody>
@@ -320,7 +344,7 @@ require('lazyhub').setup({})</code></pre>
     </div>
     <p>The suggested set has no key for <code>:LazyHubReviewers</code>. Map it yourself with a <code>keymaps</code> entry if you want one.</p>
     <p>The review module also defines these <code>&lt;Plug&gt;</code> mappings. Bind them yourself:</p>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="group" aria-label="Table">
     <table>
       <thead><tr><th scope="col">Mapping</th><th scope="col">What it does</th></tr></thead>
       <tbody>
@@ -351,7 +375,7 @@ require('lazyhub').setup({})</code></pre>
 
     <h2 id="writes">The writes gate</h2>
     <p>Writes are off by default. To allow them, set <code>allow_writes</code> under <code>[ipc]</code> in <code>~/.config/lazyhub/lazyhub.toml</code>:</p>
-    <pre><code>[ipc]
+    <pre tabindex="0" role="group" aria-label="Code example"><code>[ipc]
 allow_writes = true
 write_methods = ["reply-thread", "resolve-thread"]   # optional: allow only these</code></pre>
     <ul>
@@ -365,7 +389,7 @@ write_methods = ["reply-thread", "resolve-thread"]   # optional: allow only thes
 
     <h2 id="vscode">VS Code extension</h2>
     <p>The VS Code extension lives in <code>integrations/vscode</code>. The list below is what its <code>package.json</code> contributes.</p>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="group" aria-label="Table">
     <table>
       <thead><tr><th scope="col">Command</th><th scope="col">Title in the palette</th></tr></thead>
       <tbody>
@@ -379,7 +403,7 @@ write_methods = ["reply-thread", "resolve-thread"]   # optional: allow only thes
     </div>
     <p>Two keybindings are contributed, both only when the terminal does not have focus: <kbd>Ctrl</kbd>+<kbd>g</kbd> then <kbd>h</kbd> (<kbd>Cmd</kbd>+<kbd>g</kbd> then <kbd>h</kbd> on macOS) opens LazyHub, and <kbd>Ctrl</kbd>+<kbd>g</kbd> then <kbd>p</kbd> (<kbd>Cmd</kbd>+<kbd>g</kbd> then <kbd>p</kbd>) opens the PR for the current branch.</p>
     <p>Settings:</p>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="group" aria-label="Table">
     <table>
       <thead><tr><th scope="col">Setting</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead>
       <tbody>
@@ -394,7 +418,7 @@ write_methods = ["reply-thread", "resolve-thread"]   # optional: allow only thes
     <h2 id="editor">Open files in your editor</h2>
     <p>In the terminal UI, <kbd>E</kbd> in the PR detail or the diff opens the first changed file, or the cursor line in the diff, in your editor. <kbd>Ctrl</kbd>+<kbd>E</kbd> opens the current field in a text box or dialog. In an AI review, <kbd>e</kbd> edits a comment in the editor. Lazyhub starts the editor and does not wait for it.</p>
     <p>Choose the editor under <code>[editor]</code>:</p>
-    <pre><code>[editor]
+    <pre tabindex="0" role="group" aria-label="Code example"><code>[editor]
 command = "auto"     # or: vscode, cursor, windsurf, zed, nvim, vim, emacs, nano, idea, webstorm, goland, pycharm
 custom_command = ""  # used with command = "custom"; {file} and {line} are replaced
 
@@ -430,6 +454,8 @@ custom_command = ""  # used with command = "custom"; {file} and {line} are repla
         <a href="https://github.com/saketh-kowtha/lazyhub">GitHub</a>
         <a href="https://www.npmjs.com/package/lazyhub">npm</a>
         <a href="https://github.com/saketh-kowtha/lazyhub/releases">Changelog</a>
+        <a href="../llms.txt">llms.txt</a>
+        <a href="../llms-full.txt">llms-full.txt</a>
         <a href="https://github.com/saketh-kowtha/lazyhub/edit/main/site/docs/editors.html">Edit this page</a>
       </nav>
       <p class="muted">This site loads no third-party scripts, fonts or trackers.</p>

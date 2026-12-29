@@ -1,0 +1,66 @@
+{
+ "docs/agents.html": {
+  "hash": "a7835cd64560a08a",
+  "date": "2026-12-29"
+ },
+ "docs/ai.html": {
+  "hash": "01c171bd5c5dc62f",
+  "date": "2026-12-29"
+ },
+ "docs/cli.html": {
+  "hash": "b346219ed8a56d19",
+  "date": "2026-12-29"
+ },
+ "docs/compare.html": {
+  "hash": "d7b6d83bd38bc0f1",
+  "date": "2026-12-29"
+ },
+ "docs/configuration.html": {
+  "hash": "8340f9396fcd8e44",
+  "date": "2026-12-29"
+ },
+ "docs/editors.html": {
+  "hash": "8be556028832ea00",
+  "date": "2026-12-29"
+ },
+ "docs/index.html": {
+  "hash": "a58a92b70336497f",
+  "date": "2026-12-29"
+ },
+ "docs/install.html": {
+  "hash": "6a54fcb6b21c1310",
+  "date": "2026-12-29"
+ },
+ "docs/keybindings.html": {
+  "hash": "613b1e46242e930a",
+  "date": "2026-12-29"
+ },
+ "docs/performance.html": {
+  "hash": "9bcac840ca95a0b8",
+  "date": "2026-12-29"
+ },
+ "docs/quickstart.html": {
+  "hash": "3681708d9465a804",
+  "date": "2026-12-29"
+ },
+ "docs/review.html": {
+  "hash": "6147070d43bcff73",
+  "date": "2026-12-29"
+ },
+ "docs/security.html": {
+  "hash": "e9b87899c999757f",
+  "date": "2026-12-29"
+ },
+ "docs/troubleshooting.html": {
+  "hash": "4ed807145c875e02",
+  "date": "2026-12-29"
+ },
+ "docs/views.html": {
+  "hash": "298a378b3c198476",
+  "date": "2026-12-29"
+ },
+ "index.html": {
+  "hash": "07daea63c4fcdf01",
+  "date": "2026-12-29"
+ }
+}

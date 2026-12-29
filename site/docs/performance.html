@@ -6,7 +6,29 @@
   <title>Performance · lazyhub</title>
   <meta name="description" content="What lazyhub measures, the budgets, the memory cap and the environment variables that tune it.">
   <link rel="canonical" href="https://lazyhub.dev/docs/performance.html">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1117'/%3E%3Cpath d='M9 8v14h9' fill='none' stroke='%237ee787' stroke-width='3'/%3E%3C/svg%3E">
+  <!-- gen:head:start -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Cpath d='M7 12 Q16 28 25 12' fill='none' stroke='%237ee787' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='7' cy='11' r='3.4' fill='%237ee787'/%3E%3Ccircle cx='25' cy='11' r='3.4' fill='%237ee787'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+  <link rel="preload" href="../assets/fonts/martian-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <meta property="og:site_name" content="lazyhub">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Performance · lazyhub">
+  <meta property="og:description" content="What lazyhub measures, the budgets, the memory cap and the environment variables that tune it.">
+  <meta property="og:url" content="https://lazyhub.dev/docs/performance.html">
+  <meta property="og:image" content="https://lazyhub.dev/assets/img/hook.png">
+  <meta property="og:image:width" content="1100">
+  <meta property="og:image:height" content="620">
+  <meta property="og:image:alt" content="lazyhub demo: the review queue lists each PR with the reason it needs you, then one key shows why CI is red.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Performance · lazyhub">
+  <meta name="twitter:description" content="What lazyhub measures, the budgets, the memory cap and the environment variables that tune it.">
+  <meta name="twitter:image" content="https://lazyhub.dev/assets/img/hook.png">
+  <meta name="twitter:image:alt" content="lazyhub demo: the review queue lists each PR with the reason it needs you, then one key shows why CI is red.">
+  <link rel="alternate" type="text/markdown" href="performance.md">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Performance","description":"What lazyhub measures, the budgets, the memory cap and the environment variables that tune it.","url":"https://lazyhub.dev/docs/performance.html","mainEntityOfPage":"https://lazyhub.dev/docs/performance.html","inLanguage":"en","author":{"@type":"Person","name":"Saketh Kowtha","url":"https://github.com/saketh-kowtha"},"isPartOf":{"@type":"WebSite","name":"lazyhub","url":"https://lazyhub.dev/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"lazyhub","item":"https://lazyhub.dev/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://lazyhub.dev/docs/index.html"},{"@type":"ListItem","position":3,"name":"Performance","item":"https://lazyhub.dev/docs/performance.html"}]}</script>
+  <script src="../assets/search.js" defer></script>
+    <!-- gen:head:end -->
   <link rel="stylesheet" href="../assets/site.css">
   <script src="../assets/site.js" defer></script>
 </head>
@@ -15,7 +37,7 @@
 <!-- gen:layout:header:start -->
 <header class="site-header">
     <div class="bar">
-      <a class="brand" href="../index.html">lazyhub</a>
+      <a class="brand" href="../index.html" aria-label="lazyhub"><svg class="mark" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="#0d1117"/><path d="M7 12 Q16 28 25 12" fill="none" stroke="#7ee787" stroke-width="3" stroke-linecap="round"/><circle cx="7" cy="11" r="3.4" fill="#7ee787"/><circle cx="25" cy="11" r="3.4" fill="#7ee787"/></svg><span class="word" aria-hidden="true">lazy<b>hub</b></span></a>
       <nav class="top-nav" aria-label="Main">
         <a href="index.html" aria-current="page">Docs</a>
         <a href="keybindings.html">Keys</a>
@@ -25,10 +47,12 @@
       <div class="bar-tools">
         <div class="search js-only" data-root="../" role="search">
           <label class="sr-only" for="site-search">Search the site</label>
-          <input id="site-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search" aria-controls="site-results" data-search-input>
-          <ul id="site-results" class="results" data-search-results hidden></ul>
+          <input id="site-search" type="search" role="combobox" autocomplete="off" spellcheck="false" placeholder="Search" aria-keyshortcuts="/" aria-autocomplete="list" aria-expanded="false" aria-controls="site-results" data-search-input>
+          <kbd class="slash" aria-hidden="true">/</kbd>
+          <ul id="site-results" class="results" role="listbox" aria-label="Search results" data-search-results hidden></ul>
         </div>
         <button type="button" class="theme-toggle js-only" data-theme-toggle>Theme</button>
+        <p class="sr-only" role="status" aria-live="polite" data-live></p>
       </div>
     </div>
   </header>
@@ -85,7 +109,7 @@
 
     <h2 id="budgets">Budgets</h2>
     <p>Baselines were recorded on macOS with Node 22, as the median of several runs. Each budget leaves room for a loaded machine, so a run that fails is a real regression, such as an extra round trip, a lost page, or a whole-diff download.</p>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="group" aria-label="Table">
     <table>
       <thead><tr><th scope="col">Metric</th><th scope="col">Budget</th><th scope="col">Baseline</th></tr></thead>
       <tbody>
@@ -102,7 +126,7 @@
 
     <h2 id="vitals">Keys and frames</h2>
     <p>The vitals run measures what you see while you use the app. Each row below is gated unless noted.</p>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="group" aria-label="Table">
     <table>
       <thead><tr><th scope="col">Measure</th><th scope="col">Target</th></tr></thead>
       <tbody>
@@ -119,7 +143,7 @@
 
     <h2 id="calls">GitHub calls per journey</h2>
     <p>Every <code>gh</code> call costs a network round trip, so the number of calls is gated. These counts are exact and asserted by the tests:</p>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="group" aria-label="Table">
     <table>
       <thead><tr><th scope="col">Journey</th><th scope="col">Calls</th></tr></thead>
       <tbody>
@@ -137,7 +161,7 @@
     <h2 id="memory">Memory</h2>
     <p>The target is a machine with 4 GB of RAM and 2 cores. The peak memory gate is 186 MB for the whole run on the fixture above.</p>
     <p>To keep memory bounded, lazyhub limits the memory V8 (the JavaScript engine) may use for its heap. On Node 22.15 or newer on POSIX systems such as macOS and Linux, the program restarts itself once at launch with a 256 MB heap limit. That costs about 40 ms at startup, before the first screen. The restart is skipped for one-shot commands such as <code>lazyhub status</code>, on Windows, on older Node, and when you pass <code>--max-old-space-size</code> yourself.</p>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="group" aria-label="Table">
     <table>
       <thead><tr><th scope="col">Setting</th><th scope="col">Effect</th></tr></thead>
       <tbody>
@@ -156,7 +180,7 @@
     <p>Syntax colour is expensive on very long lines, such as minified bundles or data blobs. A diff line longer than 4,096 characters is shown without colour. Nothing is cut out of the diff: the line is shown the same way as any other, clipped to your terminal width.</p>
 
     <h2 id="knobs">Environment settings</h2>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="group" aria-label="Table">
     <table>
       <thead><tr><th scope="col">Variable</th><th scope="col">Effect</th></tr></thead>
       <tbody>
@@ -194,6 +218,8 @@
         <a href="https://github.com/saketh-kowtha/lazyhub">GitHub</a>
         <a href="https://www.npmjs.com/package/lazyhub">npm</a>
         <a href="https://github.com/saketh-kowtha/lazyhub/releases">Changelog</a>
+        <a href="../llms.txt">llms.txt</a>
+        <a href="../llms-full.txt">llms-full.txt</a>
         <a href="https://github.com/saketh-kowtha/lazyhub/edit/main/site/docs/performance.html">Edit this page</a>
       </nav>
       <p class="muted">This site loads no third-party scripts, fonts or trackers.</p>

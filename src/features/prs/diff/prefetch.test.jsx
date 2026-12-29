@@ -45,7 +45,7 @@ describe('diff prefetch (#482)', () => {
   it('asks for page 1 of the file list at low priority, once', () => {
     expect(prefetchPRDiff('o/r', 7)).toBe(true)
     expect(prefetchPRDiff('o/r', 7)).toBe(false) // already in flight
-    expect(h.calls).toEqual([{ repo: 'o/r', n: 7, opts: { priority: 'low' } }])
+    expect(h.calls).toEqual([{ repo: 'o/r', n: 7, opts: { priority: 'low', viewed: true } }])
   })
 
   it('is joined by the diff open: no second call, content at once when it landed', async () => {

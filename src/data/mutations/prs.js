@@ -13,7 +13,8 @@
  * protection stay fresh. The head-SHA keyed diff reads are immutable and never invalidated.
  *
  * No write here has an optimistic patch, so a failure (whose remote outcome may be ambiguous) also
- * invalidates the declared reads (`invalidateOnError`), as the repo-wide fallback did.
+ * invalidates the declared reads (`invalidateOnError`), as the repo-wide fallback did. The viewed mark
+ * (`setFileViewedDeclared`) is the exception: the diff hook owns its optimistic state.
  */
 
 import { defineMutation, runMutation } from './core.js'
@@ -22,7 +23,7 @@ import {
   mergePR, closePR, markPRReady, convertPRToDraft, editPRBase, reviewPR,
   enableAutoMerge, disableAutoMerge, editPRMembers, createPR,
   addPRComment, addPRLineComment, replyToComment, editPRComment, deletePRComment, resolveThread,
-  rerunCheckRun,
+  rerunCheckRun, markFileAsViewed, unmarkFileAsViewed,
 } from '../../executor.js'
 
 /**
@@ -143,3 +144,33 @@ export const rerunCheckRunDeclared = declare(
   (repo, _number, checkRunId) => rerunCheckRun(repo, checkRunId),
   (repo, number) => [...prReadKeys(repo, number), ...(repoPart(repo) ? [identityKey(repoPart(repo), 'listRuns')] : [])],
 )
+
+/** A viewed write that GitHub, the audit or the network refused; `failure` is the classified, scrubbed reason. */
+export class ViewedWriteError extends Error {
+  /** @param {{ cause?: string }} failure */
+  constructor(failure) {
+    super(failure?.cause || 'Could not update the viewed mark')
+    this.name = 'ViewedWriteError'
+    this.failure = failure
+  }
+}
+
+const setViewedMutation = defineMutation({
+  name: 'prs.setViewed',
+  // A private, per-user mark (#795): through the typed executor only (audited, blocked when the audit is down).
+  // The mark lives in the diff's file-list pages, which the diff hook patches and re-reads itself, so this
+  // write declares nothing to invalidate.
+  run: async (pullRequestId, path, viewed) => {
+    const result = await (viewed ? markFileAsViewed : unmarkFileAsViewed)(pullRequestId, path)
+    if ('failure' in result) throw new ViewedWriteError(result.failure)
+    return result
+  },
+})
+
+/**
+ * Tick or clear the Viewed box of one file. Rejects with a `ViewedWriteError` when GitHub or the audit refuses.
+ * @param {string} pullRequestId
+ * @param {string} path
+ * @param {boolean} viewed
+ */
+export const setFileViewedDeclared = (pullRequestId, path, viewed) => runMutation(setViewedMutation, [pullRequestId, path, viewed])

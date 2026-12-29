@@ -22,6 +22,26 @@ Use lazyhub's non-interactive commands or its MCP server when you review pull re
 - [lazyhub vs other tools](https://lazyhub.dev/docs/compare.html): A fair comparison of lazyhub with tuicr, hunk, lumen, gh-dash, gh and lazygit: what each tool is best at, when to pick it, and what lazyhub adds.
 - [Troubleshooting](https://lazyhub.dev/docs/troubleshooting.html): lazyhub doctor, common problems and frequently asked questions.
 
+## Markdown copies
+
+Each docs page also exists as plain Markdown next to the HTML.
+
+- [Docs home](https://lazyhub.dev/docs/index.md)
+- [Install](https://lazyhub.dev/docs/install.md)
+- [Quickstart](https://lazyhub.dev/docs/quickstart.md)
+- [Views](https://lazyhub.dev/docs/views.md)
+- [Review journey](https://lazyhub.dev/docs/review.md)
+- [Keybindings](https://lazyhub.dev/docs/keybindings.md)
+- [Configuration](https://lazyhub.dev/docs/configuration.md)
+- [Editors](https://lazyhub.dev/docs/editors.md)
+- [AI and MCP](https://lazyhub.dev/docs/ai.md)
+- [For agents](https://lazyhub.dev/docs/agents.md)
+- [CLI](https://lazyhub.dev/docs/cli.md)
+- [Security and privacy](https://lazyhub.dev/docs/security.md)
+- [Performance](https://lazyhub.dev/docs/performance.md)
+- [lazyhub vs other tools](https://lazyhub.dev/docs/compare.md)
+- [Troubleshooting](https://lazyhub.dev/docs/troubleshooting.md)
+
 ## Agent entry points
 
 - [AI and MCP](https://lazyhub.dev/docs/ai.html#mcp): start the read-only MCP server with `lazyhub --mcp`
