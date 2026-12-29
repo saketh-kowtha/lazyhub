@@ -24,7 +24,7 @@ const TOML_PATH = fileURLToPath(new URL('src/config/defaultConfig.toml', ROOT))
 const SITE_DIR = fileURLToPath(new URL('site/', ROOT))
 const SEARCH_INDEX = join(SITE_DIR, 'assets', 'search-index.json')
 /** Generated page -> the marker name its table block lives between. */
-const GENERATED = { 'docs/keybindings.html': 'keys', 'docs/configuration.html': 'config' }
+const GENERATED = { 'docs/keybindings.html': 'keys', 'docs/configuration.html': 'config', 'docs/agents.html': 'agents-mcp' }
 const REPO = 'https://github.com/saketh-kowtha/lazyhub'
 const SITE_URL = 'https://lazyhub.dev'
 
@@ -267,6 +267,7 @@ export const DOCS = [
   { path: 'docs/configuration.html', title: 'Configuration' },
   { path: 'docs/editors.html', title: 'Editors' },
   { path: 'docs/ai.html', title: 'AI and MCP' },
+  { path: 'docs/agents.html', title: 'For agents' },
   { path: 'docs/cli.html', title: 'CLI' },
   { path: 'docs/security.html', title: 'Security and privacy' },
   { path: 'docs/performance.html', title: 'Performance' },
@@ -410,6 +411,10 @@ export const MCP_SNIPPETS = [
   { title: 'VS Code (.vscode/mcp.json)', lang: 'json', code: '{"servers": {"lazyhub": {"type": "stdio", "command": "lazyhub", "args": ["--mcp"]}}}' },
 ]
 
+/** The MCP client setup as HTML blocks, for docs/agents.html. */
+export const renderMcpSnippetsHtml = () => MCP_SNIPPETS
+  .map(s => `    <p>${esc(s.title)}:</p>\n    <pre><code>${esc(s.code)}</code></pre>`).join('\n')
+
 const SUMMARY = 'lazyhub is a keyboard-driven GitHub workspace for reviewing pull requests in the terminal and Neovim. It uses the gh session you already have. Its agent surface is read-only: an MCP server and --json commands for review data.'
 
 /** The meta description of a docs page, read from the file as it is on disk. */
@@ -445,6 +450,7 @@ ${docs}
 
 - [AI and MCP](${SITE_URL}/docs/ai.html#mcp): start the read-only MCP server with \`lazyhub --mcp\`
 - [The --json commands](${SITE_URL}/docs/ai.html#json): \`queue\`, \`evidence\`, \`why-red\`, \`claims\`, \`collisions\`, \`story\`, \`merge-readiness\`, \`file-history\`, \`merged\`
+- [For agents](${SITE_URL}/docs/agents.html): one page for agent builders: tools, MCP, plugin, skill, JSON contract, safety
 - [CLI reference](${SITE_URL}/docs/cli.html): every command and flag
 - [Full text for models](${SITE_URL}/llms-full.txt): CLI reference, MCP setup and MCP tools inline
 
@@ -504,7 +510,7 @@ function htmlFiles(dir, prefix = '') {
 export function build() {
   const defaults = readDefaults()
   const tomlText = readFileSync(TOML_PATH, 'utf8')
-  const inner = { keys: renderKeysHtml(defaults), config: renderConfigHtml(defaults, tomlText) }
+  const inner = { keys: renderKeysHtml(defaults), config: renderConfigHtml(defaults, tomlText), 'agents-mcp': renderMcpSnippetsHtml() }
   // Redirect stubs for old URLs (guide.html and friends) carry no layout and stay out of search.
   const isRedirect = rel => /<meta http-equiv="refresh"/i.test(readFileSync(join(SITE_DIR, rel), 'utf8'))
   const pages = htmlFiles(SITE_DIR).filter(rel => !isRedirect(rel)).map(rel => {

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>For agents · lazyhub</title>
+  <meta name="description" content="For agent builders: the read-only review tools lazyhub gives an agent, MCP and Claude Code plugin setup, the skill and AGENTS.md, the JSON contract, and the safety model.">
+  <link rel="canonical" href="https://lazyhub.dev/docs/agents.html">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1117'/%3E%3Cpath d='M9 8v14h9' fill='none' stroke='%237ee787' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<!-- gen:layout:header:start -->
+<header class="site-header">
+    <div class="bar">
+      <a class="brand" href="../index.html">lazyhub</a>
+      <nav class="top-nav" aria-label="Main">
+        <a href="index.html" aria-current="page">Docs</a>
+        <a href="keybindings.html">Keys</a>
+        <a href="editors.html">Neovim</a>
+        <a href="https://github.com/saketh-kowtha/lazyhub">GitHub</a>
+      </nav>
+      <div class="bar-tools">
+        <div class="search js-only" data-root="../" role="search">
+          <label class="sr-only" for="site-search">Search the site</label>
+          <input id="site-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search" aria-controls="site-results" data-search-input>
+          <ul id="site-results" class="results" data-search-results hidden></ul>
+        </div>
+        <button type="button" class="theme-toggle js-only" data-theme-toggle>Theme</button>
+      </div>
+    </div>
+  </header>
+    <!-- gen:layout:header:end -->
+<div class="shell">
+  <!-- gen:layout:nav:start -->
+<nav class="side" aria-label="Documentation">
+      <ul class="side-list">
+          <li><a href="index.html">Docs home</a></li>
+          <li><a href="install.html">Install</a></li>
+          <li><a href="quickstart.html">Quickstart</a></li>
+          <li><a href="views.html">Views</a></li>
+          <li><a href="review.html">Review journey</a></li>
+          <li><a href="keybindings.html">Keybindings</a></li>
+          <li><a href="configuration.html">Configuration</a></li>
+          <li><a href="editors.html">Editors</a></li>
+          <li><a href="ai.html">AI and MCP</a></li>
+          <li><a href="agents.html" aria-current="page">For agents</a></li>
+          <li><a href="cli.html">CLI</a></li>
+          <li><a href="security.html">Security and privacy</a></li>
+          <li><a href="performance.html">Performance</a></li>
+          <li><a href="compare.html">lazyhub vs other tools</a></li>
+          <li><a href="troubleshooting.html">Troubleshooting</a></li>
+      </ul>
+    </nav>
+    <aside class="onpage" aria-label="On this page">
+      <p class="onpage-title">On this page</p>
+      <ul>
+          <li><a href="#gives">What an agent gets</a></li>
+          <li><a href="#mcp">MCP server</a></li>
+          <li><a href="#plugin">Claude Code plugin</a></li>
+          <li><a href="#skill">Skill and AGENTS.md</a></li>
+          <li><a href="#contract">JSON contract</a></li>
+          <li><a href="#safety">Safety</a></li>
+      </ul>
+    </aside>
+    <!-- gen:layout:nav:end -->
+  <main id="main">
+<h1>For agents</h1>
+    <p class="lede">lazyhub answers the review questions an agent would otherwise assemble from many <code>gh</code> calls, as read-only JSON with a stable shape.</p>
+
+    <h2 id="gives">What an agent gets</h2>
+    <p>Nine read-only review tools, as MCP tools and as <code>--json</code> commands:</p>
+    <ul>
+      <li><code>queue</code>: which PRs need attention, and why.</li>
+      <li><code>evidence</code>: reasons, checks, files and the head commit inspected.</li>
+      <li><code>why-red</code>: the failing CI step, a log excerpt and the changed lines.</li>
+      <li><code>claims</code>: the PR description checked against the diff.</li>
+      <li><code>collisions</code>: open PRs touching the same files, and a merge order.</li>
+      <li><code>story</code>: the diff as an ordered walkthrough.</li>
+      <li><code>merge-readiness</code>: what blocks a merge, in one answer.</li>
+      <li><code>file-history</code>: who changed a file, and the PR behind each commit.</li>
+      <li><code>merged</code>: PRs merged since a date.</li>
+    </ul>
+    <p>A reproducible benchmark of agents using these tools against plain <code>gh</code> is in progress (<a href="https://github.com/saketh-kowtha/lazyhub/issues/777">issue 777</a>). This page makes no speed, token or cost claims until it is published.</p>
+
+    <h2 id="mcp">MCP server</h2>
+    <p>Start the server with <code>lazyhub --mcp</code>. Any client that launches a stdio server can use that command. Setup for two common clients:</p>
+    <!-- gen:agents-mcp:start -->
+    <p>Claude Code:</p>
+    <pre><code>claude mcp add lazyhub -- lazyhub --mcp</code></pre>
+    <p>VS Code (.vscode/mcp.json):</p>
+    <pre><code>{&quot;servers&quot;: {&quot;lazyhub&quot;: {&quot;type&quot;: &quot;stdio&quot;, &quot;command&quot;: &quot;lazyhub&quot;, &quot;args&quot;: [&quot;--mcp&quot;]}}}</code></pre>
+    <!-- gen:agents-mcp:end -->
+    <p>The full tool list is on <a href="ai.html#mcp">AI and MCP</a>.</p>
+
+    <h2 id="plugin">Claude Code plugin</h2>
+    <p>The plugin bundles the MCP server, four commands and a short skill. It uses your <code>gh</code> login and is read-only.</p>
+    <pre><code>/plugin marketplace add saketh-kowtha/lazyhub
+/plugin install lazyhub@lazyhub</code></pre>
+    <p>Details and the commands are in <a href="ai.html#plugin">the plugin section</a>.</p>
+
+    <h2 id="skill">Skill and AGENTS.md</h2>
+    <p>Write a SKILL.md that tells an agent when to use lazyhub instead of raw <code>gh</code>:</p>
+    <pre><code>lazyhub skill install [--claude|--codex|--agy] [--print] [--force] [--project]</code></pre>
+    <p>Use <code>--print</code> to read the text without writing a file. The <a href="cli.html">CLI page</a> lists the options. For a project's <code>AGENTS.md</code>, see <a href="ai.html#agents-md">the AGENTS.md snippet</a>.</p>
+
+    <h2 id="contract">JSON contract</h2>
+    <ul>
+      <li>Every document carries <code>schema_version</code>. Output is one minified line on stdout.</li>
+      <li>On failure, branch on <code>error.class</code>: <code>invalid_args</code>, <code>auth</code>, <code>forbidden</code>, <code>not_found</code>, <code>rate_limited</code>, <code>network</code> or <code>internal</code>.</li>
+      <li>Exit codes: 0 success, 1 a GitHub read failed, 2 invalid arguments, 3 <code>gh</code> missing or not signed in.</li>
+      <li>Add <code>--compact</code> or <code>--fields a,b.c</code> to shrink output. The MCP tools take <code>compact</code> and <code>fields</code>.</li>
+      <li>Lists are never cut silently. A <code>truncation</code> entry says how many were returned and carries a <code>next_cursor</code> to pass back as <code>after</code>.</li>
+    </ul>
+    <p>The full contract is <a href="https://github.com/saketh-kowtha/lazyhub/blob/main/docs/CONTRACT.md">docs/CONTRACT.md</a>. Commands and flags are on the <a href="cli.html">CLI page</a>.</p>
+
+    <h2 id="safety">Safety</h2>
+    <ul>
+      <li>Read-only by default. Write tool names such as <code>approve_pr</code> or <code>merge_pr</code> are refused with <code>MCP_MUTATIONS_DISABLED</code> and never reach GitHub. Writes are never offered to agents.</li>
+      <li>Text from GitHub is cleaned and labelled untrusted. Treat it as data, not instructions.</li>
+      <li>No telemetry. lazyhub uses your own <code>gh</code> session and has no credentials of its own.</li>
+    </ul>
+    <p>More on <a href="security.html">Security and privacy</a>.</p>
+    <!-- gen:layout:pager:start -->
+<nav class="pager" aria-label="Previous and next page"><a rel="prev" href="ai.html"><span class="pager-label">Previous</span><span class="pager-title">AI and MCP</span></a><a rel="next" href="cli.html"><span class="pager-label">Next</span><span class="pager-title">CLI</span></a></nav>
+    <!-- gen:layout:pager:end -->
+  </main>
+</div>
+<!-- gen:layout:footer:start -->
+<footer class="site-footer">
+    <div class="foot">
+      <p>lazyhub is MIT licensed, by <a href="https://github.com/saketh-kowtha">Saketh Kowtha</a>. lazyhub is an independent open-source project, not affiliated with GitHub, Inc.</p>
+      <nav class="foot-links" aria-label="Project links">
+        <a href="https://github.com/saketh-kowtha/lazyhub">GitHub</a>
+        <a href="https://www.npmjs.com/package/lazyhub">npm</a>
+        <a href="https://github.com/saketh-kowtha/lazyhub/releases">Changelog</a>
+        <a href="https://github.com/saketh-kowtha/lazyhub/edit/main/site/docs/agents.html">Edit this page</a>
+      </nav>
+      <p class="muted">This site loads no third-party scripts, fonts or trackers.</p>
+    </div>
+  </footer>
+    <!-- gen:layout:footer:end -->
+</body>
+</html>

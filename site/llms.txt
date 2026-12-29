@@ -15,6 +15,7 @@ Use lazyhub's non-interactive commands or its MCP server when you review pull re
 - [Configuration](https://lazyhub.dev/docs/configuration.html): Configure lazyhub with TOML: file location, precedence, repository selection, themes, layout, environment variables and every default value, generated from the shipped config.
 - [Editors](https://lazyhub.dev/docs/editors.html): Neovim, Vim, VS Code and $EDITOR integration.
 - [AI and MCP](https://lazyhub.dev/docs/ai.html): AI providers and setup, AI review, the claims check, the MCP server and the --json commands for agents.
+- [For agents](https://lazyhub.dev/docs/agents.html): For agent builders: the read-only review tools lazyhub gives an agent, MCP and Claude Code plugin setup, the skill and AGENTS.md, the JSON contract, and the safety model.
 - [CLI](https://lazyhub.dev/docs/cli.html): Every CLI command and flag.
 - [Security and privacy](https://lazyhub.dev/docs/security.html): Privacy, authentication through gh, the IPC socket, allow_writes, cached data and how to report a vulnerability.
 - [Performance](https://lazyhub.dev/docs/performance.html): What lazyhub measures, the budgets, the memory cap and the environment variables that tune it.
@@ -25,6 +26,7 @@ Use lazyhub's non-interactive commands or its MCP server when you review pull re
 
 - [AI and MCP](https://lazyhub.dev/docs/ai.html#mcp): start the read-only MCP server with `lazyhub --mcp`
 - [The --json commands](https://lazyhub.dev/docs/ai.html#json): `queue`, `evidence`, `why-red`, `claims`, `collisions`, `story`, `merge-readiness`, `file-history`, `merged`
+- [For agents](https://lazyhub.dev/docs/agents.html): one page for agent builders: tools, MCP, plugin, skill, JSON contract, safety
 - [CLI reference](https://lazyhub.dev/docs/cli.html): every command and flag
 - [Full text for models](https://lazyhub.dev/llms-full.txt): CLI reference, MCP setup and MCP tools inline
 
