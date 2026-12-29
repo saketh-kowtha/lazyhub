@@ -22,8 +22,6 @@ vi.mock('../../executor.js', async (original) => ({
   listPRsPage: vi.fn(), getRepoInfo: vi.fn(), getPRPreview: vi.fn(), getPR: vi.fn(), getPRChecks: vi.fn(), getBranchProtection: vi.fn(), getPRRow: vi.fn(),
 }))
 vi.mock('./diff/prefetch.js', () => ({ usePrefetchPRDiff: () => {} }))
-// The merge readiness line (#838) reads through the real executor: keep it pending, never reach gh.
-vi.mock('../../review-tools/merge-readiness.js', () => ({ mergeReadiness: async function mergeReadiness() { return new Promise(() => {}) } }))
 
 // useGh keys on the function's name; vi.fn() mocks all share one, so give each its real name.
 for (const [fn, name] of [[listPRsPage, 'listPRsPage'], [getRepoInfo, 'getRepoInfo'], [getPRPreview, 'getPRPreview'], [getPR, 'getPR'], [getPRChecks, 'getPRChecks'], [getBranchProtection, 'getBranchProtection'], [getPRRow, 'getPRRow']]) {

@@ -1,13 +1,14 @@
 /**
  * PR detail merge readiness (#838): one header line, "Ready to merge" or "Blocked by: ...",
- * and the full blocker list on `w`. The data loads through useGh, so it is cached and the first
- * frame of the view never waits on it: nothing shows until it arrives.
+ * and the full blocker list on `w`. The line is derived from what the detail already read (no gh
+ * call of its own, so opening the view costs nothing extra and the first frame never waits). `w`
+ * reads the complete answer once (every check page, the merge queue) through useGh.
  */
-import React from 'react'
+import React, { useMemo } from 'react'
 import { Box, Text } from 'ink'
 import { useTheme } from '../../../theme.js'
 import { useGh } from '../../../hooks/useGh.js'
-import { mergeReadiness } from '../../../review-tools/merge-readiness.js'
+import { mergeReadiness, assessDetailReadiness } from '../../../review-tools/merge-readiness.js'
 import { sanitize } from '../../../utils.js'
 
 const HARD = new Set(['conflict', 'check_failing', 'changes_requested', 'not_open'])
@@ -21,17 +22,24 @@ function Line({ children }) {
   return <Box height={1} overflow="hidden"><Text wrap="truncate">{children}</Text></Box>
 }
 
-/** @param {{pr: {number: number, state?: string}, repo: string, expanded?: boolean}} props */
-export function MergeReadinessLine({ pr, repo, expanded = false }) {
+/** @param {{pr: any, repo: string, protection?: any, expanded?: boolean}} props */
+export function MergeReadinessLine({ pr, repo, protection, expanded = false }) {
   const { t } = useTheme()
-  const enabled = Boolean(repo) && pr.state === 'OPEN'
-  const { data, error } = useGh(mergeReadiness, [repo, pr.number], { enabled })
-  if (!enabled) return null
-  if (error && !data) return <Line><Text color={t.ui.dim}>merge status unavailable</Text></Line>
-  if (!data || typeof data.ready !== 'boolean' || !Array.isArray(data.blockers)) return null
-  if (data.ready) return <Line><Text color={t.ci.pass}>✓ Ready to merge</Text></Line>
+  const open = pr.state === 'OPEN'
+  const detail = useMemo(() => {
+    // Seeded rows and old cache entries lack these fields; protection is undefined while it loads.
+    if (!open || protection === undefined || !Array.isArray(pr.statusCheckRollup) || !Array.isArray(pr.latestReviews)) return null
+    return assessDetailReadiness(pr, protection)
+  }, [open, pr, protection])
+  const full = useGh(mergeReadiness, [repo, pr.number], { enabled: Boolean(repo) && open && expanded })
+  const data = expanded && full.data ? full.data : detail
+  const partial = !(expanded && full.data) && Boolean(detail?.partial)
+  const failed = expanded && Boolean(full.error) && !full.data
+  if (!data) return null
+  const note = failed ? <Line><Text color={t.ui.dim}>merge status unavailable</Text></Line> : null
+  if (data.ready && partial) return <Line><Text color={t.ui.dim}>checking… (w reads every check)</Text></Line>
+  if (data.ready) return <Box flexDirection="column"><Line><Text color={t.ci.pass}>✓ Ready to merge</Text></Line>{note}</Box>
   const blockers = data.blockers
-  if (!blockers.length) return null
   const color = blockers.some(b => HARD.has(b.kind)) ? t.ci.fail : t.ci.pending
   if (expanded) {
     return (
@@ -43,6 +51,8 @@ export function MergeReadinessLine({ pr, repo, expanded = false }) {
             {b.detail ? <Line><Text color={t.ui.dim}>      {sanitize(b.detail)}</Text></Line> : null}
           </Box>
         ))}
+        {partial ? <Line><Text color={t.ui.dim}>  more checks…</Text></Line> : null}
+        {note}
       </Box>
     )
   }
@@ -52,6 +62,7 @@ export function MergeReadinessLine({ pr, repo, expanded = false }) {
       <Text color={color}>✗ Blocked by: </Text>
       <Text color={t.ui.muted}>{blockers.slice(0, SHOWN).map(b => sanitize(b.summary)).join(' · ')}</Text>
       {extra > 0 ? <Text color={color}> +{extra}</Text> : null}
+      {partial ? <Text color={t.ui.dim}> · more checks…</Text> : null}
       <Text color={t.ui.dim}>  w</Text>
     </Line>
   )

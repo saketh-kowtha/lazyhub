@@ -559,7 +559,7 @@ export async function getPR(repo, number) {
   const args = [
     'pr', 'view', String(number),
     '--repo', r,
-    '--json', 'number,title,state,author,body,labels,reviewRequests,reviews,statusCheckRollup,updatedAt,isDraft,headRefName,baseRefName,headRefOid,assignees,files,additions,deletions,changedFiles,mergeStateStatus,mergeable,autoMergeRequest,url',
+    '--json', 'number,title,state,author,body,labels,reviewRequests,reviews,statusCheckRollup,updatedAt,isDraft,headRefName,baseRefName,headRefOid,reviewDecision,latestReviews,assignees,files,additions,deletions,changedFiles,mergeStateStatus,mergeable,autoMergeRequest,url',
   ]
   const call = runGh(args)
   // The detail's getPRChecks() starts beside this read and only needs its headRefOid (#622).

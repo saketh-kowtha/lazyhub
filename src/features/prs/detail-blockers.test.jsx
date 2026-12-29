@@ -17,7 +17,8 @@ vi.mock('ink', async () => {
 vi.mock('../../executor.js', async (original) => ({
   ...await original(), getPR: vi.fn(), getRepoInfo: vi.fn(), getPRChecks: vi.fn(), getBranchProtection: vi.fn(),
 }))
-vi.mock('../../review-tools/merge-readiness.js', () => ({ mergeReadiness: vi.fn() }))
+// Only the full read is mocked; the detail adapter is the real one.
+vi.mock('../../review-tools/merge-readiness.js', async (original) => ({ ...await original(), mergeReadiness: vi.fn() }))
 
 // useGh keys on the function's name; vi.fn() mocks all share one, so give each its real name.
 for (const [fn, name] of [[getPR, 'getPR'], [getRepoInfo, 'getRepoInfo'], [getPRChecks, 'getPRChecks'],
@@ -25,20 +26,26 @@ for (const [fn, name] of [[getPR, 'getPR'], [getRepoInfo, 'getRepoInfo'], [getPR
   Object.defineProperty(fn, 'name', { value: name })
 }
 
+const ok = { __typename: 'CheckRun', name: 'build', status: 'COMPLETED', conclusion: 'SUCCESS' }
 const full = {
   number: 7, title: 'Full title', state: 'OPEN', author: { login: 'alice' }, labels: [], assignees: [],
   reviewRequests: [], isDraft: false, headRefName: 'feat', baseRefName: 'main', mergeable: 'MERGEABLE',
+  mergeStateStatus: 'CLEAN', reviewDecision: 'APPROVED', latestReviews: [], statusCheckRollup: [ok],
   autoMergeRequest: null, url: 'https://x/7', updatedAt: '2026-11-01T00:00:00Z',
-  body: 'The description', reviews: [], files: [], statusCheckRollup: [],
+  body: 'The description', reviews: [], files: [],
 }
-const ready = { ready: true, blockers: [] }
-const blocked = {
+// Four blockers from the detail alone: draft, behind, changes requested, a failing required check.
+const blockedPR = {
+  ...full, isDraft: true, mergeStateStatus: 'BEHIND', reviewDecision: 'CHANGES_REQUESTED',
+  latestReviews: [{ author: { login: 'bob' }, state: 'CHANGES_REQUESTED' }],
+  statusCheckRollup: [{ ...ok, conclusion: 'FAILURE' }],
+}
+const protectionOf = requiredChecks => ({ requiredReviews: 1, requireStatusChecks: true, requiredChecks })
+const fullRead = {
   ready: false,
   blockers: [
     { kind: 'check_failing', summary: '1 required check is failing.', detail: 'build, lint' },
-    { kind: 'changes_requested', summary: 'A reviewer requested changes.', detail: 'Requested by bob.' },
-    { kind: 'behind', summary: 'The branch is behind main.' },
-    { kind: 'review_required', summary: 'Required reviews are missing.' },
+    { kind: 'queue', summary: 'In the merge queue at position 2.', detail: 'QUEUED' },
   ],
 }
 
@@ -47,69 +54,82 @@ beforeEach(() => {
   resetCacheState()
   getPR.mockResolvedValue(full)
   getPRChecks.mockResolvedValue([])
-  getBranchProtection.mockResolvedValue(null)
+  getBranchProtection.mockResolvedValue(protectionOf(['build']))
   getRepoInfo.mockResolvedValue(null)
+  mergeReadiness.mockResolvedValue(fullRead)
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
+// The header is the part above its rule; the body has its own Merge row.
+const head = view => view.lastFrame().split('─')[0]
 const open = () => renderWithProviders(<PRDetail prNumber={7} repo="o/r" onBack={() => {}} />)
 
 describe('merge readiness line in the PR header (#838)', () => {
-  it('the first frame does not wait on readiness, and the line appears when it arrives', async () => {
-    let resolve
-    mergeReadiness.mockReturnValue(new Promise(r => { resolve = r }))
+  it('costs no call of its own: the line comes from the detail reads and the first frame never waits', async () => {
+    let resolveProtection
+    getBranchProtection.mockReturnValue(new Promise(r => { resolveProtection = r }))
     const view = open()
     await waitForExpectation(() => expect(view.lastFrame()).toContain('Full title'))
-    expect(view.lastFrame()).not.toContain('Ready to merge')
-    expect(view.lastFrame()).not.toContain('Blocked by')
-    expect(view.lastFrame()).not.toContain('merge status unavailable')
-    resolve(ready)
-    await waitForExpectation(() => expect(view.lastFrame()).toContain('✓ Ready to merge'))
+    expect(head(view)).not.toContain('Ready to merge')
+    resolveProtection(protectionOf(['build']))
+    await waitForExpectation(() => expect(head(view)).toContain('✓ Ready to merge'))
+    expect(mergeReadiness).not.toHaveBeenCalled()
   })
 
-  it('shows Ready to merge', async () => {
-    mergeReadiness.mockResolvedValue(ready)
-    const view = open()
-    await waitForExpectation(() => expect(view.lastFrame()).toContain('✓ Ready to merge'))
-    expect(mergeReadiness).toHaveBeenCalledWith('o/r', 7)
+  it('getPR asks for the fields the line is derived from', async () => {
+    const { getPR: real } = await vi.importActual('../../executor.js')
+    expect(String(real)).toContain('latestReviews')
   })
 
-  it('shows the first two blockers and +N, and w expands and folds the full list', async () => {
-    mergeReadiness.mockResolvedValue(blocked)
+  it('shows the first two blockers and +N, and w reads the full answer, expands and folds', async () => {
+    getPR.mockResolvedValue(blockedPR)
     const view = open()
     await waitForExpectation(() => expect(view.lastFrame()).toContain('Blocked by:'))
     const line = view.lastFrame().split('\n').find(l => l.includes('Blocked by:'))
-    expect(line).toContain('1 required check is failing.')
-    expect(line).toContain('A reviewer requested changes.')
-    expect(line).not.toContain('The branch is behind main.')
+    expect(line).toContain('draft')
+    expect(line).toContain('behind main')
     expect(line).toContain('+2')
+    expect(mergeReadiness).not.toHaveBeenCalled()
     await sendInput('w')
-    await waitForExpectation(() => expect(view.lastFrame()).toContain('Blocked by 4'))
-    for (const text of ['The branch is behind main.', 'Required reviews are missing.', 'build, lint', 'Requested by bob.'])
-      expect(view.lastFrame()).toContain(text)
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Blocked by 2'))
+    expect(mergeReadiness).toHaveBeenCalledWith('o/r', 7)
+    for (const text of ['In the merge queue at position 2.', 'build, lint']) expect(view.lastFrame()).toContain(text)
     await sendInput('w')
-    await waitForExpectation(() => expect(view.lastFrame()).not.toContain('Blocked by 4'))
+    await waitForExpectation(() => expect(view.lastFrame()).not.toContain('Blocked by 2'))
     expect(view.lastFrame()).toContain('Blocked by:')
   })
 
-  it('a failed read shows a quiet notice and the view stays up', async () => {
+  it('a failed full read keeps the verdict and says the status is unavailable', async () => {
+    getPR.mockResolvedValue(blockedPR)
     mergeReadiness.mockRejectedValue(new Error('boom'))
     const view = open()
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Blocked by:'))
+    await sendInput('w')
     await waitForExpectation(() => expect(view.lastFrame()).toContain('merge status unavailable'))
     expect(view.lastFrame()).toContain('Full title')
   })
 
-  it('fetches nothing for a merged PR', async () => {
+  it('never says Ready while a full page of checks may hide more: checking until w reads them all', async () => {
+    getPR.mockResolvedValue({ ...full, statusCheckRollup: Array.from({ length: 100 }, (_, i) => ({ ...ok, name: `c${i}` })) })
+    mergeReadiness.mockResolvedValue({ ready: true, blockers: [] })
+    const view = open()
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('checking…'))
+    expect(head(view)).not.toContain('Ready to merge')
+    await sendInput('w')
+    await waitForExpectation(() => expect(head(view)).toContain('✓ Ready to merge'))
+  })
+
+  it('a merged PR shows no line and reads nothing', async () => {
     getPR.mockResolvedValue({ ...full, state: 'MERGED' })
     const view = open()
     await waitForExpectation(() => expect(view.lastFrame()).toContain('Full title'))
     await flush(20)
+    expect(head(view)).not.toContain('Ready to merge')
     expect(mergeReadiness).not.toHaveBeenCalled()
   })
 
   it('stays one row and inside a 40-column box', async () => {
-    mergeReadiness.mockResolvedValue(blocked)
-    const view = renderWithProviders(<Box width={40}><PRDetailHeader pr={full} repo="o/r" /></Box>)
+    const view = renderWithProviders(<Box width={40}><PRDetailHeader pr={blockedPR} repo="o/r" protection={protectionOf(['build'])} /></Box>)
     await waitForExpectation(() => expect(view.lastFrame()).toContain('Blocked by'))
     const lines = view.lastFrame().split('\n')
     expect(lines.filter(l => l.includes('Blocked by')).length).toBe(1)

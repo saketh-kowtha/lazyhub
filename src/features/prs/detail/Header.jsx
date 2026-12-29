@@ -24,8 +24,8 @@ function prStateBadge(pr, t) {
   }
 }
 
-/** @param {{pr: PRDetailHeaderData, repo?: string, width?: number, blockersOpen?: boolean}} props */
-export function PRDetailHeader({ pr, repo = '', width = 78, blockersOpen = false }) {
+/** @param {{pr: PRDetailHeaderData, repo?: string, width?: number, blockersOpen?: boolean, protection?: object | null}} props */
+export function PRDetailHeader({ pr, repo = '', width = 78, blockersOpen = false, protection }) {
   const { t } = useTheme()
   const badge = prStateBadge(pr, t)
   return (
@@ -55,7 +55,7 @@ export function PRDetailHeader({ pr, repo = '', width = 78, blockersOpen = false
         </Text>
       </Box>
       {Array.isArray(pr.files) && <DetailEstimate pr={pr} repo={repo} width={width} />}
-      <MergeReadinessLine pr={pr} repo={repo} expanded={blockersOpen} />
+      <MergeReadinessLine pr={pr} repo={repo} protection={protection} expanded={blockersOpen} />
     </Box>
   )
 }

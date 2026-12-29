@@ -75,7 +75,7 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
   const { data: checks }   = useGh(getPRChecks, [repo, prNumber], { ttl: 30_000 })
   // The list row already knows the base branch: ask for protection now instead of after getPR (#452).
   const baseBranch = pr?.baseRefName || rowBaseRefName || ''
-  const { data: protection } = useGh(getBranchProtection, [repo, baseBranch], { ttl: 300_000 })
+  const { data: protection, loading: protectionLoading } = useGh(getBranchProtection, [repo, baseBranch], { ttl: 300_000 })
 
   // A refresh must retry failed file pages even if getPR returns identical metadata.
   const [estimateAttempt, setEstimateAttempt] = useState(0)
@@ -586,7 +586,7 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
     <Box flexDirection="column" flexGrow={1}>
 
       {/* ── Fixed title header ── */}
-      <PRDetailHeader key={estimateAttempt} pr={pr} repo={repo} width={cols - 4} blockersOpen={blockersOpen} />
+      <PRDetailHeader key={estimateAttempt} pr={pr} repo={repo} width={cols - 4} blockersOpen={blockersOpen} protection={protectionLoading ? undefined : protection} />
 
       {/* ── Search bar ── */}
       {(searching || searchText) && (

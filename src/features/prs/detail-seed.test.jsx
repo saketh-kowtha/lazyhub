@@ -17,9 +17,6 @@ vi.mock('../../executor.js', async (original) => ({
   ...await original(), getPR: vi.fn(), getRepoInfo: vi.fn(), getPRChecks: vi.fn(), getBranchProtection: vi.fn(),
 }))
 
-// The merge readiness line (#838) reads through the real executor: keep it pending, never reach gh.
-vi.mock('../../review-tools/merge-readiness.js', () => ({ mergeReadiness: async function mergeReadiness() { return new Promise(() => {}) } }))
-
 function defer() {
   let resolve
   const promise = new Promise(r => { resolve = r })
