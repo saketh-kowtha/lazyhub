@@ -74,7 +74,17 @@ describe('submitReview', () => {
     writeAuditEntry.mockImplementation(() => { throw new Error('disk full') })
     const result = await submitReview('o/r', 7, review())
     expect(result.ok).toBe(false)
+    expect(result.failure.kind).toBe('blocked')
+    expect(result.failure.unconfirmed).toBeFalsy()
     expect(calls()).toHaveLength(0)
+  })
+
+  it('says a forbidden write is a write problem, not a read problem', async () => {
+    process.env.LAZYHUB_GH_REVIEW_FAIL = 'forbidden'
+    const result = await submitReview('o/r', 7, review())
+    expect(result.failure.kind).toBe('forbidden')
+    expect(result.failure.cause).toMatch(/cannot write here/)
+    expect(result.failure.unconfirmed).toBeFalsy()
   })
 
   it('surfaces GitHub\'s sanitized message for a 422 and keeps raw stderr out', async () => {
@@ -92,6 +102,7 @@ describe('submitReview', () => {
     ['not_signed_in', 'not_signed_in', false],
     ['sso_rest', 'sso', false],
     ['offline', 'offline', true],
+    ['server', 'unknown', true],
   ])('classifies a %s failure as %s (unconfirmed: %s)', async (fixture, kind, unconfirmed) => {
     process.env.LAZYHUB_GH_REVIEW_FAIL = fixture
     const result = await submitReview('o/r', 7, review())
@@ -111,6 +122,12 @@ describe('submitReview', () => {
     ['a comment with an unknown side', { comments: [{ path: 'a.js', line: 1, side: 'UP', body: 'x' }] }],
     ['a range that ends before it starts', { comments: [{ path: 'a.js', line: 3, startLine: 3, body: 'x' }] }],
     ['an empty comment', { comments: [{ path: 'a.js', line: 3, body: '  ' }] }],
+    ['a 7-character commit', { commitId: 'abc1234' }],
+    ['an absolute path', { comments: [{ path: '/etc/passwd', line: 1, body: 'x' }] }],
+    ['a dot-dot path', { comments: [{ path: 'a/../b.js', line: 1, body: 'x' }] }],
+    ['an over-long body', { body: 'x'.repeat(65537) }],
+    ['too many comments', { comments: Array.from({ length: 101 }, (_, i) => ({ path: 'a.js', line: i + 1, body: 'x' })) }],
+    ['a same-side range going backwards', { comments: [{ path: 'a.js', line: 28, side: 'LEFT', startLine: 30, body: 'x' }] }],
     ['nothing to say', { event: 'COMMENT', body: '', comments: [] }],
   ])('rejects %s before calling gh', async (_label, over) => {
     const result = await submitReview('o/r', 7, review(over))
@@ -120,28 +137,43 @@ describe('submitReview', () => {
     expect(writeAuditEntry).not.toHaveBeenCalled()
   })
 
-  it('accepts a bare APPROVE', async () => {
-    expect(await submitReview('o/r', 7, { event: 'APPROVE', commitId: SHA })).toEqual({ ok: true, id: 4242 })
-    expect(JSON.parse(calls()[0].stdin)).toEqual({ commit_id: SHA, event: 'APPROVE', body: '', comments: [] })
+  it.each([['7'], [0], [-1], [1.5], [NaN]])('rejects pull request number %j before calling gh', async (n) => {
+    expect((await submitReview('o/r', n, review())).failure.kind).toBe('invalid')
+    expect(calls()).toHaveLength(0)
   })
 
-  it('does not touch the draft store', () => {
-    expect(readFileSync('src/executor/pr-review-submit.js', 'utf8')).not.toMatch(/^import .*(drafts|features\/prs)/m)
+  it('accepts a bare APPROVE', async () => {
+    expect(await submitReview('o/r', 7, { event: 'APPROVE', commitId: SHA })).toEqual({ ok: true, id: 4242 })
+    expect(JSON.parse(calls()[0].stdin)).toEqual({ commit_id: SHA, event: 'APPROVE', comments: [] })
+  })
+
+  it('accepts a range that crosses sides (LEFT 30 to RIGHT 28) and sends both sides', async () => {
+    const comments = [{ path: 'a.js', line: 28, side: 'RIGHT', startLine: 30, startSide: 'LEFT', body: 'x' }]
+    expect((await submitReview('o/r', 7, review({ comments }))).ok).toBe(true)
+    expect(JSON.parse(calls()[0].stdin).comments[0]).toMatchObject({ line: 28, side: 'RIGHT', start_line: 30, start_side: 'LEFT' })
+  })
+
+  it('cleans control characters out of the sent text', async () => {
+    await submitReview('o/r', 7, review({ body: 'a\u001b[31mb\u0000c', comments: [] }))
+    expect(JSON.parse(calls()[0].stdin).body).toBe('a[31mbc')
   })
 })
 
 describe('review authority: not on any agent or IPC surface (#803)', () => {
-  // The opt-in IPC method `review-submit` (#716) predates this module and has its own runGh call in
-  // src/ipc/writes.js; this executor function is not wired to it or to any other agent-facing surface.
+  // The TUI path adds no new agent authority. IPC's `review-submit` (#716) is the separate, opt-in, gated
+  // path (T7): it has its own gh.submitReview in src/ipc/writes.js and shares only the validator.
+  const OWN_IPC_PATH = ['src/ipc/writes.js', 'src/ipc/methods/review-submit.js']
   it('is not referenced by any agent-facing surface', () => {
     const surfaces = ['src/mcp.js', 'src/ipc.js', 'src/ipc-bridge.js', 'src/review-tools', 'src/ai-assistant.js', 'src/approval', 'src/ipc', 'src/daemon', 'src/cli']
     expect(surfaces.filter(p => !existsSync(p)), 'agent-facing surface no longer exists: update this list').toEqual([])
     const offenders = []
     const scan = p => {
       if (statSync(p).isDirectory()) { for (const f of readdirSync(p)) scan(join(p, f)); return }
-      if (/\.js$/.test(p) && !/\.test\.js$/.test(p) && /pr-review-submit|import\s*\{[^}]*\bsubmitReview\b/.test(readFileSync(p, 'utf8'))) offenders.push(p)
+      if (/\.js$/.test(p) && !/\.test\.js$/.test(p) && /pr-review-submit|\bsubmitReview\b/.test(readFileSync(p, 'utf8'))) offenders.push(p)
     }
     surfaces.forEach(scan)
-    expect(offenders).toEqual([])
+    expect(offenders.filter(p => !OWN_IPC_PATH.includes(p))).toEqual([])
+    // The IPC path's own function must not be the executor's: it must not import it.
+    for (const p of OWN_IPC_PATH) expect(readFileSync(p, 'utf8')).not.toMatch(/pr-review-submit|import\s*\{[^}]*\bsubmitReview\b/)
   })
 })

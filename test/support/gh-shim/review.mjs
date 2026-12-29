@@ -14,6 +14,8 @@ export default function handle(args, out) {
   if (args[0] !== 'api' || !/\/pulls\/\d+\/reviews$/.test(args[1] || '')) return
   const mode = process.env.LAZYHUB_GH_REVIEW_FAIL
   if (mode === 'validation') { process.stderr.write(VALIDATION_STDERR); process.exit(1) }
+  if (mode === 'server') { process.stderr.write('gh: Server Error (HTTP 502)\n'); process.exit(1) }
+  if (mode === 'forbidden') { process.stderr.write('gh: Can not approve your own pull request (HTTP 403)\n'); process.exit(1) }
   if (mode && GH_STDERR[mode]) { process.stderr.write(GH_STDERR[mode].stderr); process.exit(GH_STDERR[mode].exitCode) }
   out({ id: 4242, state: 'PENDING' })
 }

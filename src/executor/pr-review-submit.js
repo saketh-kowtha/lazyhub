@@ -8,74 +8,43 @@
  * it first, never caches, retries or routes it through the daemon, and blocks it when the audit
  * log is unavailable.
  *
- * Authority: this is the signed-in user's own review, made with their own gh login. APPROVE and
- * REQUEST_CHANGES are review authority, so this module is deliberately not exposed to IPC, MCP,
- * agents or the CLI (see the absence test in pr-review-submit.test.js).
+ * Authority: this is the signed-in user's own review, made with their own gh login, from a user
+ * action in the TUI. It adds no agent authority and is not referenced by any agent surface (see the
+ * absence test). The IPC `review-submit` method is a separate, opt-in, gated path (T7); the two share
+ * one validator and payload builder in review-payload.js.
  *
  * It never throws and never touches drafts. The caller clears drafts only after `{ ok: true }`.
  */
 import { getRepo, repoPath, runGh } from './core.js'
 import { classifyGhFailure, scrub } from './classify.js'
+import { reviewPayload, reviewProblem } from './review-payload.js'
 
-export const REVIEW_EVENTS = ['COMMENT', 'APPROVE', 'REQUEST_CHANGES']
-const SIDES = ['LEFT', 'RIGHT']
-const SHA_RE = /^[0-9a-f]{7,64}$/i
+export { REVIEW_EVENTS } from './review-payload.js'
 
 /**
  * @typedef {{ path: string, line: number, side?: 'LEFT'|'RIGHT', startLine?: number, startSide?: 'LEFT'|'RIGHT', body: string }} ReviewComment
  * @typedef {import('./classify.js').Failure & { unconfirmed?: boolean }} SubmitFailure
  */
 
-/** @param {string} cause */
-function invalid(cause) {
-  return { ok: false, failure: { kind: 'invalid', tone: 'blocked', cause: scrub(cause), notes: ['Nothing was sent to GitHub.'], fix: null, fixHint: null, subject: {} } }
-}
-
-const isLine = n => Number.isInteger(n) && n > 0
-
-/**
- * One inline comment in REST shape, or a string naming the problem.
- * @param {any} c
- * @param {string} at
- * @returns {string | Record<string, any>}
- */
-function buildComment(c, at) {
-  if (!c || typeof c.path !== 'string' || !c.path) return `${at} has no file path`
-  if (typeof c.body !== 'string' || !c.body.trim()) return `${at} is empty`
-  if (!isLine(c.line)) return `${at} needs a positive line number`
-  const side = c.side ?? 'RIGHT'
-  if (!SIDES.includes(side)) return `${at} has an unknown side`
-  const out = { path: c.path, body: c.body, line: c.line, side }
-  if (c.startLine !== undefined) {
-    if (!isLine(c.startLine) || c.startLine >= c.line) return `${at} has a range that does not end below its start`
-    const startSide = c.startSide ?? side
-    if (!SIDES.includes(startSide)) return `${at} has an unknown start side`
-    out.start_line = c.startLine
-    out.start_side = startSide
-  }
-  return out
+const PROBLEM_TEXT = {
+  event: 'The review event must be COMMENT, APPROVE or REQUEST_CHANGES',
+  headSha: 'A full commit SHA is required so the comments anchor to the commit you reviewed',
+  body: 'A review needs a summary (within the size limit) or at least one comment',
+  comments: 'Too many comments in one review',
+  'comments.path': 'A comment has a file path that is not inside the repository',
+  'comments.line': 'A comment needs a positive line number',
+  'comments.side': 'A comment has an unknown side',
+  'comments.startLine': 'A comment has a range that does not end below its start',
+  'comments.startSide': 'A comment has an unknown start side',
+  'comments.body': 'A comment is empty or too long',
 }
 
 /**
- * Check the input and build the REST payload. Returns a string on a problem.
- * @param {Record<string, any>} review
- * @returns {string | { payload: object }}
+ * @param {'invalid'|'blocked'} kind
+ * @param {string} cause
  */
-function buildPayload(review) {
-  const { event, body, commitId, comments } = review
-  if (!REVIEW_EVENTS.includes(event)) return `Unknown review event "${scrub(String(event)).slice(0, 40)}"`
-  if (typeof commitId !== 'string' || !SHA_RE.test(commitId)) return 'A commit SHA is required so the comments anchor to the commit you reviewed'
-  if (body !== undefined && typeof body !== 'string') return 'The review summary must be text'
-  if (comments !== undefined && !Array.isArray(comments)) return 'Comments must be a list'
-  const inline = []
-  for (const [i, c] of (comments ?? []).entries()) {
-    const out = buildComment(c, `Comment ${i + 1}`)
-    if (typeof out === 'string') return out
-    inline.push(out)
-  }
-  const summary = body ?? ''
-  if (event !== 'APPROVE' && !summary.trim() && !inline.length) return 'A review needs a summary or at least one comment'
-  return { payload: { commit_id: commitId, event, body: summary, comments: inline } }
+function refused(kind, cause) {
+  return { ok: false, failure: { kind, tone: 'blocked', cause: scrub(cause), notes: ['Nothing was sent to GitHub.'], fix: null, fixHint: null, subject: {} } }
 }
 
 /**
@@ -91,6 +60,14 @@ function validationMessage(err) {
 }
 
 /**
+ * True for errors raised by runGh() before gh was spawned: the review definitely was not sent.
+ * @param {any} err
+ */
+function notSent(err) {
+  return /^(Write blocked|Operation is not an allowlisted)/.test(String(err?.message || ''))
+}
+
+/**
  * Submit one review. Never throws: a failure comes back classified, with no draft touched.
  *
  * @param {string} repo
@@ -99,17 +76,23 @@ function validationMessage(err) {
  * @returns {Promise<{ ok: true, id: number|null } | { ok: false, failure: SubmitFailure }>}
  */
 export async function submitReview(repo, number, review) {
-  const built = buildPayload(review || {})
-  if (typeof built === 'string') return invalid(built)
-  if (!Number.isInteger(Number(number)) || Number(number) <= 0) return invalid('Pull request number is not valid')
+  const { event, body, commitId, comments } = review || {}
+  if (typeof commitId !== 'string' || !commitId) return refused('invalid', PROBLEM_TEXT.headSha)
+  const input = { event, headSha: commitId, body, comments }
+  const problem = reviewProblem(input)
+  if (problem) return refused('invalid', PROBLEM_TEXT[problem] || 'The review is not valid')
+  if (!Number.isInteger(number) || number <= 0) return refused('invalid', 'Pull request number is not valid')
+  let endpoint
   try {
-    const result = await runGh([
-      'api', `repos/${repoPath(getRepo(repo))}/pulls/${encodeURIComponent(number)}/reviews`,
-      '--method', 'POST',
-      '--input', '-',
-    ], { stdin: JSON.stringify(built.payload) })
+    endpoint = `repos/${repoPath(getRepo(repo))}/pulls/${number}/reviews`
+  } catch {
+    return refused('invalid', 'The repository is not valid')
+  }
+  try {
+    const result = await runGh(['api', endpoint, '--method', 'POST', '--input', '-'], { stdin: JSON.stringify(reviewPayload(input)) })
     return { ok: true, id: Number.isInteger(result?.id) ? result.id : null }
   } catch (err) {
+    if (notSent(err)) return refused('blocked', err?.message?.startsWith('Write blocked') ? 'Write blocked: the audit log is unavailable' : 'This operation is not allowed')
     const text = `${err?.message || ''}\n${err?.stderr || ''}`
     if (/HTTP 422\b/.test(text)) {
       const why = validationMessage(err)
@@ -121,6 +104,8 @@ export async function submitReview(repo, number, review) {
       } }
     }
     const failure = classifyGhFailure(err)
+    // The classifier's forbidden text is about reading; this is a write.
+    if (failure.kind === 'forbidden') failure.cause = 'Your gh login cannot write here, or cannot approve this pull request.'
     // A lost connection or a server error can arrive after GitHub accepted the review.
     const unconfirmed = failure.kind === 'offline' || failure.kind === 'unknown'
     return { ok: false, failure: unconfirmed ? { ...failure, unconfirmed: true } : failure }
