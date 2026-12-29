@@ -204,7 +204,7 @@ lazyhub merged 2026-01-01 --path src --json</code></pre>
     <p>Every review command also shows one worked example in <code>lazyhub &lt;command&gt; --help</code>. The same examples are listed here. Each sample was printed by the real command against the test fixtures, trimmed with <code>--fields</code>, and a test fails when it differs from a fresh run. The sample leaves out the envelope keys <code>generated_at</code>, <code>notices</code>, <code>selection</code> and <code>untrusted</code>.</p>
     <!-- gen:review-examples:start -->
     <p><strong><code>queue</code></strong></p>
-    <pre><code>$ lazyhub queue --fields groups.id,groups.count --json
+    <pre tabindex="0" role="group" aria-label="Code example"><code>$ lazyhub queue --fields groups.id,groups.count --json
 {
   &quot;schema_version&quot;: 1,
   &quot;tool&quot;: &quot;review_queue&quot;,
@@ -222,7 +222,7 @@ lazyhub merged 2026-01-01 --path src --json</code></pre>
   }
 }</code></pre>
     <p><strong><code>evidence</code></strong></p>
-    <pre><code>$ lazyhub evidence 7 --fields head.state,required_checks.value.required --json
+    <pre tabindex="0" role="group" aria-label="Code example"><code>$ lazyhub evidence 7 --fields head.state,required_checks.value.required --json
 {
   &quot;schema_version&quot;: 1,
   &quot;tool&quot;: &quot;pr_evidence&quot;,
@@ -231,7 +231,7 @@ lazyhub merged 2026-01-01 --path src --json</code></pre>
   &quot;data&quot;: {&quot;required_checks&quot;:{&quot;value&quot;:{&quot;required&quot;:1}},&quot;head&quot;:{&quot;state&quot;:&quot;current&quot;}}
 }</code></pre>
     <p><strong><code>why-red</code></strong></p>
-    <pre><code>$ lazyhub why-red 7 \
+    <pre tabindex="0" role="group" aria-label="Code example"><code>$ lazyhub why-red 7 \
       --fields state,total_failing,checks.name,checks.failing_step --json
 {
   &quot;schema_version&quot;: 1,
@@ -245,7 +245,7 @@ lazyhub merged 2026-01-01 --path src --json</code></pre>
   }
 }</code></pre>
     <p><strong><code>claims</code></strong></p>
-    <pre><code>$ lazyhub claims 7 --fields summary.line,claims.type,claims.status --json
+    <pre tabindex="0" role="group" aria-label="Code example"><code>$ lazyhub claims 7 --fields summary.line,claims.type,claims.status --json
 {
   &quot;schema_version&quot;: 1,
   &quot;tool&quot;: &quot;claims_check&quot;,
@@ -261,7 +261,7 @@ lazyhub merged 2026-01-01 --path src --json</code></pre>
   }
 }</code></pre>
     <p><strong><code>collisions</code></strong></p>
-    <pre><code>$ lazyhub collisions 7 --fields number,open,scanned --json
+    <pre tabindex="0" role="group" aria-label="Code example"><code>$ lazyhub collisions 7 --fields number,open,scanned --json
 {
   &quot;schema_version&quot;: 1,
   &quot;tool&quot;: &quot;collisions&quot;,
@@ -270,7 +270,7 @@ lazyhub merged 2026-01-01 --path src --json</code></pre>
   &quot;data&quot;: {&quot;number&quot;:7,&quot;open&quot;:true,&quot;scanned&quot;:2}
 }</code></pre>
     <p><strong><code>story</code></strong></p>
-    <pre><code>$ lazyhub story 7 --fields total_files,steps.kind,steps.title --json
+    <pre tabindex="0" role="group" aria-label="Code example"><code>$ lazyhub story 7 --fields total_files,steps.kind,steps.title --json
 {
   &quot;schema_version&quot;: 1,
   &quot;tool&quot;: &quot;review_story&quot;,
@@ -286,7 +286,7 @@ lazyhub merged 2026-01-01 --path src --json</code></pre>
   }
 }</code></pre>
     <p><strong><code>merge-readiness</code></strong></p>
-    <pre><code>$ lazyhub merge-readiness 7 --fields ready,blockers.kind,blockers.summary --json
+    <pre tabindex="0" role="group" aria-label="Code example"><code>$ lazyhub merge-readiness 7 --fields ready,blockers.kind,blockers.summary --json
 {
   &quot;schema_version&quot;: 1,
   &quot;tool&quot;: &quot;merge_readiness&quot;,
@@ -302,7 +302,7 @@ lazyhub merged 2026-01-01 --path src --json</code></pre>
   }
 }</code></pre>
     <p><strong><code>file-history</code></strong></p>
-    <pre><code>$ lazyhub file-history src/app.js --fields path,total,commits.headline --json
+    <pre tabindex="0" role="group" aria-label="Code example"><code>$ lazyhub file-history src/app.js --fields path,total,commits.headline --json
 {
   &quot;schema_version&quot;: 1,
   &quot;tool&quot;: &quot;file_history&quot;,
@@ -315,7 +315,7 @@ lazyhub merged 2026-01-01 --path src --json</code></pre>
   }
 }</code></pre>
     <p><strong><code>merged</code></strong></p>
-    <pre><code>$ lazyhub merged 2026-11-01 --fields since,items.number,items.merged_by --json
+    <pre tabindex="0" role="group" aria-label="Code example"><code>$ lazyhub merged 2026-11-01 --fields since,items.number,items.merged_by --json
 {
   &quot;schema_version&quot;: 1,
   &quot;tool&quot;: &quot;merged_prs&quot;,
@@ -376,10 +376,10 @@ lazyhub ai login disable codex</code></pre>
     <p>With no target flag it prints this usage and writes nothing. The skill tells an agent when to call <code>queue</code>, <code>why-red</code>, <code>claims</code>, <code>collisions</code> and <code>story</code> instead of raw <code>gh</code>. It needs no network.</p>
 
     <h2 id="help-agents">help agents</h2>
-    <pre><code>lazyhub help agents</code></pre>
+    <pre tabindex="0" role="group" aria-label="Code example"><code>lazyhub help agents</code></pre>
     <p>Prints this guide: when to call lazyhub instead of <code>gh</code> or <code>gh api</code>, the JSON contract, and how to set up the MCP server and the skill file. It is built from the same command table as the SKILL.md, so the two cannot differ. It needs no network.</p>
     <!-- gen:agent-guide:start -->
-    <pre><code>lazyhub help agents - when to call lazyhub instead of gh or gh api
+    <pre tabindex="0" role="group" aria-label="Code example"><code>lazyhub help agents - when to call lazyhub instead of gh or gh api
 
 Each command replaces several gh calls with one read-only call and one JSON document:
   lazyhub queue --json                which PRs need my attention, and why

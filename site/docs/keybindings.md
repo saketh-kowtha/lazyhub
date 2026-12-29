@@ -190,6 +190,7 @@ Opened with s from a pull request.
 | `g` `l` | Jump to a line number |
 | `c` | Add a local review draft on the cursor line (nothing is sent to GitHub) |
 | `g` `c` | Post a comment on the cursor line now, or reply when the line has a thread |
+| `g` `d` | List the local review drafts of this PR: jump, edit, delete |
 | `e` | Edit your comment on the cursor line |
 | `Ctrl+X` | Delete your comment on the cursor line (confirms) |
 | `A` | Run an AI code review of the diff |

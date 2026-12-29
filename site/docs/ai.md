@@ -193,7 +193,7 @@ anything else. Add `--repo owner/name` outside a clone.
 - `lazyhub story 123 --json`: read a diff as an ordered walkthrough
 - `lazyhub merge-readiness 123 --json`: what blocks the PR from merging
 - `lazyhub file-history src/app.jsx --json`: who changed a file, when, and the PR behind each commit
-- `lazyhub merged 2026-12-01 --json`: PRs merged since a date (YYYY-MM-DD), with merger and approvers
+- `lazyhub merged 2026-12-01 --json`: PRs merged since a date, with merger and approvers
 
 - Every JSON document has `schema_version`. On failure stdout is `{"schema_version":1,"error":{"code","class","message"}}`
   with a non-zero exit; branch on `error.class`. JSON mode never prompts and prints no color.
