@@ -1,0 +1,18 @@
+{
+  "blocking": ["CI gate"],
+  "informational": ["Full / PTY E2E (macos-latest)", "PTY E2E (macos-latest)"],
+  "mainAndRelease": [
+    "Full / Fast",
+    "Full / Check (Node 22, coverage)",
+    "Full / Test (Node 20)",
+    "Full / Dependency audit",
+    "Full / PTY E2E (ubuntu-latest)",
+    "Full / PTY E2E (macos-latest)",
+    "Full / TUI memory budget (512 MB)",
+    "Full / Performance budget",
+    "Full / TUI vitals",
+    "Full / TERM=linux PTY smoke",
+    "Full / Alpine (musl) smoke",
+    "Full / Windows smoke"
+  ]
+}
