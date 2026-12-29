@@ -5,7 +5,9 @@ open a file, keep their place in the tree and resume at the next unread file aft
 reopening the PR. P1b delivers the split and navigation first. P1 adds the V column,
 progress, viewed actions and comparison below. The frames show both phases together.
 
-## A · Keep file names readable at 80 columns (recommended)
+**Decisions (maintainer, 2026-12-29):** explorer layout **A**; viewed toggle **`g v`**; draft review layout **A** (P2). Layout B sections below are kept for reference only. Build A.
+
+## A · Keep file names readable at 80 columns (chosen)
 
 Use a single divider. The active side has a labelled status line and a cursor
 (`>` in column one). Indent children two cells. Compact chains of single folders.
@@ -86,7 +88,7 @@ divider belongs to the diff, including both halves of `w` split view.
  8/12 viewed    Enter open    Tab diff    g v viewed    u next unviewed    H hide viewed + generated    ? help
 ```
 
-## B · Keep counts on every row
+## B · Keep counts on every row (not chosen)
 
 Same frames and commands, with the following replacement tree rows. This gives
 reviewers a way to scan sizes at 80 columns, at the cost of shorter names and a
@@ -242,7 +244,7 @@ drafts, submits one review and decides whether to keep going. Only the full PR
 diff offers these actions. Evidence stays read-only. The existing immediate
 comment composer gets its own key, `g c`.
 
-### A · Keep the selected line visible (recommended)
+### A · Keep the selected line visible (chosen)
 
 The row starting with `3/8 viewed   2 drafts   c draft` is the patch footer after saving.
 The composer replaces it with its own label, editor, save and cancel keys.
@@ -319,7 +321,7 @@ Next in Requested  4/9   sample/tools #57  Test the retry limit   6 unviewed fil
 Enter open first unviewed file   Esc return to previous view
 ```
 
-### B · Full-height drafts list
+### B · Full-height drafts list (not chosen)
 
 Keep A's patch, composer, picker and prompts. Replace the docked list with a
 full-height overlay. At 80 columns, show the selected body below the list.
