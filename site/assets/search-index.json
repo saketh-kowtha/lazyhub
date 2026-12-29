@@ -82,7 +82,7 @@
    {
     "heading": "Commands",
     "anchor": "commands",
-    "text": "All commands Command Use doctor Check setup and your gh login. --coverage adds review-coverage evidence. Details . ai Show AI providers and manage the opt-in CLI login. Details . feedback Prepare a pre-filled issue with redacted diagnostics"
+    "text": "All commands Command Use doctor Check setup and your gh login. --coverage adds review-coverage evidence. Details . ai Show AI providers and manage the opt-in CLI login. Details . skill install Write a SKILL.md that tells coding agents when "
    },
    {
     "heading": "Review commands for scripts and agents",
@@ -98,6 +98,11 @@
     "heading": "ai",
     "anchor": "ai",
     "text": "lazyhub ai status lazyhub ai login enable codex lazyhub ai login disable codex ai commands Command What it does ai status Shows each AI provider, its auth mode, and why it is unavailable. ai login enable <cli> Uses the CLI's own subscriptio"
+   },
+   {
+    "heading": "skill",
+    "anchor": "skill",
+    "text": "lazyhub skill install [--claude|--codex|--agy] [--print] [--force] [--project] skill install flags Flag What it does --claude Writes ~/.claude/skills/lazyhub/SKILL.md for Claude Code. --codex Writes ~/.agents/skills/lazyhub/SKILL.md for Cod"
    },
    {
     "heading": "feedback",
