@@ -70,8 +70,10 @@ async function atWidth(cols, check) {
     await waitFor(/#186\s+\S/, 'the PR list')
     await pressUntil('\r', /Fixture body/, 'the PR detail')
     await pressUntil('d', /src\/alpha\.js/, 'the diff')
-    assertFits('diff without the explorer')
-    await pressUntil('T', /Files 3/, 'the explorer')
+    if (cols < 100) assertFits('diff without the explorer')
+    // [diff].explorer = "auto" opens the tree on the diff at 100+ columns (focus on the patch); narrower ones press T.
+    if (cols >= 100) await waitFor(/Files 3/, 'the explorer open by default')
+    else await pressUntil('T', /Files 3/, 'the explorer')
     await sleep(300)
     await check({ screen, press, waitFor, dividerColumn, assertFits })
     term.write('q')
@@ -81,15 +83,14 @@ async function atWidth(cols, check) {
   }
 }
 
-// 120 columns: the tree starts at 42 cells; Tab hands j to the patch; Ctrl+W < and > move the divider by 2.
+// 120 columns: the tree is open by default at 42 cells with focus on the patch, so j scrolls the patch; Ctrl+W < and > move the divider by 2.
 await atWidth(120, async ({ screen, press, waitFor, dividerColumn, assertFits }) => {
   await waitFor(/const old/, 'the patch beside the tree')
   assertFits('split')
   assert.equal(dividerColumn(), 42, 'the divider follows the 42-cell default at 120 columns')
-  assert.match(screen.text(), /Tree\s|alpha\.js\s+M \+1 -1/, 'the status line names the selected file')
-  await press('\t')
+  assert.match(screen.text(), /alpha\.js\s+\+1 -1/, 'the patch header names the selected file')
   await press('j')
-  assert.equal(dividerColumn(), 42, 'Tab and j in the patch leave the tree alone')
+  assert.equal(dividerColumn(), 42, 'j in the patch leaves the tree alone')
   await press('\x17', 150); await press('<')
   assert.equal(dividerColumn(), 40, 'Ctrl+W < shrinks the tree by 2')
   await press('\x17', 150); await press('>')

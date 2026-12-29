@@ -189,6 +189,7 @@ Built from `src/config/defaultConfig.toml` (panes: prs, issues, branches, action
 | --- | --- | --- |
 | `default_view` | `"unified"` | unified or split. |
 | `syntax_highlight` | `true` | Highlight code in diffs. |
+| `explorer` | `"auto"` | File explorer beside the diff: auto (opens on terminals 100+ columns wide), open or closed. T toggles it. |
 
 ### `[editor]`
 

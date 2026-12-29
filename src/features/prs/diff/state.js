@@ -24,7 +24,7 @@ import { rememberMergeMethod } from '../merge-methods.js'
 import { openInEditor } from '../../../editor.js'
 import { getLang } from './highlight.js'
 import { createTreeModel } from './tree-model.js'
-import { explorerLayout, clampTreeWidth, treeTop, RESIZE_STEP } from './explorer-layout.js'
+import { explorerLayout, explorerOpensByDefault, clampTreeWidth, treeTop, RESIZE_STEP } from './explorer-layout.js'
 import { registerExplorerHandler } from '../../../shell/explorerChords.js'
 import { useTerminalSize } from '../../../hooks/useTerminalSize.js'
 
@@ -46,8 +46,11 @@ export const READ_ONLY_BLOCKED = REVIEW_READ_ONLY_BLOCKED
 // The explorer's preferred width, kept for the session so reopening the tree (or another PR's diff)
 // restores it. In memory only: the mockup asks for "remember on reopen", not for a config key.
 let rememberedTreeWidth = null
-/** Forget the remembered explorer width (tests). */
-export function resetExplorerMemory() { rememberedTreeWidth = null }
+// Whether the user last opened or closed the explorer this session; null until they do. It beats
+// `[diff].explorer`, so reopening another PR's diff respects their choice.
+let rememberedTreeOpen = null
+/** Forget the remembered explorer width and open state (tests). */
+export function resetExplorerMemory() { rememberedTreeWidth = null; rememberedTreeOpen = null }
 
 /** Keys the tree leaves to the diff-level handlers while it has focus (everything else is consumed). */
 const TREE_PASSTHROUGH = new Set(['diff.viewed', 'diff.file-jump', 'list.refresh', 'diff.split', 'pr.open-browser'])
@@ -190,7 +193,9 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   // Feature: file explorer (#790), a persistent split. `showTree` opens it and `explorerFocus` says which
   // side owns j/k, so the tree and the patch never scroll together. It is not a modal scope: the Ctrl+W
   // chords and Tab are global or diff keys that a dialog/overlay claim would block.
-  const [showTree, setShowTree] = useState(false)
+  // It starts open per `[diff].explorer` and the width at mount, with focus on the patch so j/k still scroll the diff.
+  const [showTree, setShowTreeState] = useState(() => rememberedTreeOpen ?? explorerOpensByDefault(_diffCfg.explorer, columns))
+  const setShowTree = (open) => { rememberedTreeOpen = open; setShowTreeState(open) }
   const [explorerFocus, setExplorerFocus] = useState('patch')
   const [treeCursor, setTreeCursor] = useState(0)
   const [treeScroll, setTreeScroll] = useState(0)

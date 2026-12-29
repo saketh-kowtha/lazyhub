@@ -114,7 +114,7 @@ const FOOTER_IDS = {
   'queue-list': ['cursor.down', 'queue.open', 'queue.browser', 'queue.next-group', 'queue.scope', 'list.search', 'queue.more', 'list.refresh', 'app.back', 'queue.story', 'pr.why-red', 'pr.collisions'],
   'pr-detail': ['cursor.down', 'pr.diff', 'pr.checks', 'pr.approve', 'pr.merge', 'pr.comments', 'pr.open-browser', 'app.back', 'pr.why-red'],
   'issue-detail': ['cursor.down', 'issue.reply', 'issue.quote', 'issue.labels', 'issue.assignees', 'issue.open-browser', 'app.back'],
-  'diff': ['cursor.down', 'diff.next-file', 'diff.next-thread', 'diff.comment', 'diff.file-jump', 'diff.split', 'list.search', 'app.back', 'diff.next-annotation'],
+  'diff': ['cursor.down', 'diff.next-file', 'diff.next-thread', 'diff.comment', 'diff.file-jump', 'diff.tree', 'diff.split', 'list.search', 'app.back', 'diff.next-annotation'],
   global: ['cursor.down'],
   'pr-comments': ['cursor.down', 'comment.reply', 'comment.resolve', 'comment.jump', 'comment.filter', 'app.back'],
 }
