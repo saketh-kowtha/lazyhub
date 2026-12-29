@@ -439,7 +439,7 @@ async function runResizeFlow() {
     await waitUntil(showing(/Focus|Pull Requests/), 'startup at 120x40')
     await settle()
     await sendUntil(() => writeChord(term, 'gp'), () => screen.text(), /PTY harness fixture PR/, 'PR list at 120x40')
-    await waitUntil(showing(/⌂ lazyhub/), 'sidebar at 120x40')
+    await waitUntil(showing(/o[‿_]o lazyhub/), 'sidebar at 120x40')
     // The footer paints in the same frame burst as the sidebar but a PTY may split that burst across chunks, so wait for it.
     await waitUntil(() => (screen.text().split('\n').some(l => /^─{120}$/.test(l.trim())) ? true : screen.text()), 'footer rule spans 120 columns')
 
@@ -452,7 +452,7 @@ async function runResizeFlow() {
 
     // shrink: the sidebar collapses to the tab strip and nothing wider than 60 columns is drawn
     const check60 = resizeTo(60, 18)
-    await waitUntil(showing(/⌂ lazyhub/, false), 'sidebar collapsed at 60x18')
+    await waitUntil(showing(/o[‿_]o lazyhub/, false), 'sidebar collapsed at 60x18')
     await waitUntil(showing(/#186/), 'PR list at 60x18')
     check60()
     assert.ok(screen.text().split('\n').every(l => [...l].length <= 60), 'every row fits 60 columns')
@@ -466,7 +466,7 @@ async function runResizeFlow() {
 
     // grow back: the full layout returns, repainted at the new width
     const check120 = resizeTo(120, 40)
-    await waitUntil(showing(/⌂ lazyhub/), 'sidebar restored at 120x40')
+    await waitUntil(showing(/o[‿_]o lazyhub/), 'sidebar restored at 120x40')
     await waitUntil(showing(/Terminal too small/, false), 'too-small message cleared')
     await waitUntil(() => (screen.text().split('\n').some(l => /^─{120}$/.test(l.trim())) ? true : screen.text()), 'footer rule repainted at 120 columns')
     check120()
@@ -778,8 +778,8 @@ async function runTmuxResizeFlow() {
       return lines.length <= rows && lines.every(l => [...l].length <= cols) ? true : capture()
     }
     await waitForScreen(capture, /Focus|Pull Requests/, 'tmux startup at 120x40')
-    await waitForScreen(capture, /⌂ lazyhub/, 'tmux sidebar at 120x40')
-    for (const [cols, rows, want, absent] of [[60, 18, /Pull Requests|Focus/, /⌂ lazyhub/], [81, 24, /⌂ lazyhub/, /Terminal too small/], [50, 15, /Pull Requests|Focus/, /⌂ lazyhub/], [120, 40, /⌂ lazyhub/, /Terminal too small/]]) {
+    await waitForScreen(capture, /o[‿_]o lazyhub/, 'tmux sidebar at 120x40')
+    for (const [cols, rows, want, absent] of [[60, 18, /Pull Requests|Focus/, /o[‿_]o lazyhub/], [81, 24, /o[‿_]o lazyhub/, /Terminal too small/], [50, 15, /Pull Requests|Focus/, /o[‿_]o lazyhub/], [120, 40, /o[‿_]o lazyhub/, /Terminal too small/]]) {
       tmux('resize-window', '-t', session, '-x', String(cols), '-y', String(rows))
       await waitForScreen(capture, want, `tmux ${cols}x${rows}`)
       await waitUntil(() => (absent.test(capture()) ? capture() : true), `tmux ${cols}x${rows}: stale content gone`)
@@ -790,7 +790,7 @@ async function runTmuxResizeFlow() {
       tmux('resize-window', '-t', session, '-x', String(cols), '-y', String(rows))
       await new Promise(resolve => setTimeout(resolve, 20))
     }
-    await waitUntil(() => (/⌂ lazyhub/.test(capture()) ? true : capture()), 'tmux settled at 120x40 after a resize burst')
+    await waitUntil(() => (/o[‿_]o lazyhub/.test(capture()) ? true : capture()), 'tmux settled at 120x40 after a resize burst')
     await waitUntil(() => frameFits(120, 40), 'tmux frame fits after a resize burst')
     spawnSync('tmux', ['send-keys', '-t', session, 'q'])
   } finally {

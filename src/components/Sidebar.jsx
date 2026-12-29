@@ -2,6 +2,7 @@
 import React from 'react'
 import { Box, Text } from 'ink'
 import { useTheme } from '../theme.js'
+import { Brand } from './Brand.jsx'
 import { effectiveHintKey } from '../config/actions.js'
 import { displayWidth, truncateEllipsis } from '../utils.js'
 
@@ -60,7 +61,7 @@ export function Sidebar({ currentPane, onSelect, height, visiblePanes, paneLabel
     >
       {/* Brand */}
       <Box paddingX={1} flexDirection="column">
-        <Text color={t.ui.selected} bold wrap="truncate">⌂ lazyhub</Text>
+        <Brand width={INNER} />
         {repoDisplay && <Text color={t.ui.muted} wrap="truncate">{truncateEllipsis(repoDisplay, INNER)}</Text>}
       </Box>
 

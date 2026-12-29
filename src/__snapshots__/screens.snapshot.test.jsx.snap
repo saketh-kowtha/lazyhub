@@ -305,7 +305,7 @@ exports[`major screen golden snapshots > covers wide PR list and diff frames > 1
 
 exports[`major screen golden snapshots > covers wide PR list and diff frames > 120x30 pr list 1`] = `
 "╭─────────────────╭────────────────────────────────────────────────────────────────────────────────╮
-│ ⌂ lazyhub       │ ⎇  Pull Requests                                                               │
+│ o‿o lazyhub     │ ⎇  Pull Requests                                                               │
 │ owner/repo      │PR LIST                                                                         │
 │ ──────────────  │#42 Fix deterministic snapshots  ci:fail  review:required                       │
 │ ▎⎇ Pull Req…  1 │#41 Phase K daemon cache  ci:pass                                               │
