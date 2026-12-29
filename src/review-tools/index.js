@@ -19,7 +19,7 @@ import { isPositiveId, isRepoSlug } from '../input-validation.js'
 import { sanitizeRaw } from '../utils-core.js'
 import { cleanDeep } from './clean.js'
 import { errorClass } from './error-class.js'
-import { claimsCheck, collisions, defaultReads, prEvidence, reviewQueue, reviewStory, whyCiRed } from './tools.js'
+import { claimsCheck, collisions, defaultReads, fileHistory, mergeReadinessTool, mergedPrs, prEvidence, reviewQueue, reviewStory, whyCiRed } from './tools.js'
 
 /** Version of the envelope and of every tool's `data` shape. Additive changes keep 1. */
 export const REVIEW_SCHEMA_VERSION = 1
@@ -42,6 +42,8 @@ export const ERROR_CODES = Object.freeze({
   INVALID_NUMBER: 'INVALID_NUMBER',
   INVALID_LIMIT: 'INVALID_LIMIT',
   INVALID_CURSOR: 'INVALID_CURSOR',
+  INVALID_SINCE: 'INVALID_SINCE',
+  INVALID_PATH: 'INVALID_PATH',
   UNKNOWN_TOOL: 'UNKNOWN_TOOL',
   GITHUB_ERROR: 'GITHUB_ERROR',
   /** CLI only: gh is missing or not signed in (the MCP server refuses to start instead). */
@@ -103,6 +105,25 @@ const cursor = description => ({
   check: (/** @type {any} */ v) => (typeof v === 'string' && CURSOR_RE.test(v) ? null : 'must be a next_cursor value returned by an earlier call'),
   code: ERROR_CODES.INVALID_CURSOR,
 })
+
+// A real calendar date written YYYY-MM-DD.
+const isCalendarDate = (/** @type {any} */ v) => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false
+  const d = new Date(`${v}T00:00:00Z`)
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(v)
+}
+
+const SINCE_CHECK = (/** @type {any} */ v) => (isCalendarDate(v) ? null : 'must be a real date written YYYY-MM-DD')
+
+/** @param {string} description */
+const repoPath = description => ({
+  schema: { type: 'string', minLength: 1, maxLength: 1024, description },
+  check: (/** @type {any} */ v) => (typeof v === 'string' && v.trim().length > 0 && v.length <= 1024 && !hasControl(v) ? null : 'must be a non-empty repository path of at most 1024 characters, with no control characters'),
+  code: ERROR_CODES.INVALID_PATH,
+})
+
+/** @param {string} v */
+const hasControl = v => [...v].some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)
 
 const ORG = {
   schema: { type: 'string', description: 'Narrow the queue to one organization or user (login). Ignored when repo is given.' },
@@ -203,6 +224,48 @@ export const REVIEW_TOOLS = [
     usesRepo: true,
     untrusted: [],
     run: reviewStory,
+  },
+  {
+    name: 'merge_readiness',
+    command: 'merge-readiness',
+    description: 'What blocks one PR from merging, in one answer (read-only): ready true or false and the blockers, each with a kind (draft, conflict, behind, review_required, changes_requested, check_failing, check_pending, queue, not_open, unknown) and a plain summary, plus the review decision, required checks failing or pending, mergeability and merge queue position. A fact GitHub did not give is null or an "unknown" blocker (mergeability still being computed), never guessed; no merge date is predicted. Use instead of `gh pr view` plus `gh pr checks` plus a branch-protection lookup.',
+    inputs: { repo: KINDS.repo, number: KINDS.number },
+    required: ['number'],
+    usesRepo: true,
+    untrusted: ['data.blockers[].summary', 'data.blockers[].detail', 'data.reviews.given[].author', 'data.reviews.requested', 'data.checks.failing', 'data.checks.pending', 'data.queue.state'],
+    run: mergeReadinessTool,
+  },
+  {
+    name: 'file_history',
+    command: 'file-history',
+    description: 'Who changed a file and when (read-only): the commits that touched one path, newest first, each with date, SHA, headline, author and the pull request that landed it, plus who changed it last and who changed it most. Reads up to `limit` commits (default 300); when GitHub has more, complete is false and next_cursor continues, and the counts cover only the commits read. Smaller than a clone plus `log` and a PR lookup per commit.',
+    inputs: {
+      repo: KINDS.repo,
+      path: repoPath('Repository-relative file path, for example src/app.js.'),
+      since: { schema: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'Only commits on or after this date, written YYYY-MM-DD (UTC).' }, check: SINCE_CHECK, code: ERROR_CODES.INVALID_SINCE },
+      limit: intRange(1, 1000, 'Commits to read, 1 to 1000 (default 300).'),
+      cursor: cursor('Continue an earlier read: data.next_cursor from the previous call.'),
+    },
+    required: ['path'],
+    usesRepo: true,
+    untrusted: ['data.commits[].headline', 'data.commits[].author_name', 'data.commits[].pr.title', 'data.last_changed.headline', 'data.last_changed.author_name', 'data.last_changed.pr.title', 'data.most_changed[].name'],
+    run: fileHistory,
+  },
+  {
+    name: 'merged_prs',
+    command: 'merged',
+    description: 'Pull requests merged since a date (read-only), each with title, merge time, who merged it, the author and who approved it; optionally only those that changed a file or folder (path). Most recently updated first. Reads up to `limit` PRs (default 50); when more match, complete is false and next_cursor continues. GitHub search returns at most 1000 results: a longer span says so and needs a later `since`. Use instead of paging `gh pr list --state merged` plus a review lookup per PR.',
+    inputs: {
+      repo: KINDS.repo,
+      since: { schema: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'Merged on or after this date, written YYYY-MM-DD.' }, check: SINCE_CHECK, code: ERROR_CODES.INVALID_SINCE },
+      path: repoPath('Only PRs that changed this file or folder (repository-relative path).'),
+      limit: intRange(1, 1000, 'PRs to read, 1 to 1000 (default 50).'),
+      cursor: cursor('Continue an earlier read: data.next_cursor from the previous call.'),
+    },
+    required: ['since'],
+    usesRepo: true,
+    untrusted: ['data.items[].title'],
+    run: mergedPrs,
   },
 ]
 

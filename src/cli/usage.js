@@ -40,6 +40,9 @@ For agents and scripts (non-interactive, read-only, never prompts):
   claims <pr> --json              description claims checked against the diff
   collisions [<pr>] --json        open PRs touching the same files, merge order
   story <pr> --json               the diff as an ordered walkthrough
+  merge-readiness <pr> --json     what blocks the PR from merging, in one answer
+  file-history <path> --json      who changed a file, when, and the PR behind each commit
+  merged <since> --json           PRs merged since YYYY-MM-DD, with merger and approvers
                                   (all take --repo owner/name; details: lazyhub queue --help)
   doctor --json                   setup and coverage report as JSON
   status --format json            cached review/CI/notification counts as JSON

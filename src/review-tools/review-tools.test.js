@@ -24,6 +24,7 @@ import { ERROR_CODES, PARTIAL_MAX, REVIEW_TOOLS, ReviewToolError, errorEnvelope,
 import { DATA_SCHEMAS, ENVELOPE_SCHEMA, ERROR_SCHEMA } from './schemas.js'
 import { defaultReads } from './tools.js'
 import { cleanDeep } from './clean.js'
+import { MUTATING_TOOLS } from '../daemon/mcp-adapter.js'
 
 const NOW = Date.parse('2026-11-20T10:05:00Z')
 const run = (/** @type {string} */ name, /** @type {any} */ args) => runReviewTool(name, args, { defaultRepo: REPO, now: () => NOW })
@@ -35,6 +36,9 @@ const CALLS = {
   claims_check: { number: 7 },
   collisions: { number: 7 },
   review_story: { number: 7 },
+  merge_readiness: { number: 7 },
+  file_history: { path: 'src/app.js' },
+  merged_prs: { since: '2026-11-01' },
 }
 
 /**
@@ -52,10 +56,10 @@ function strings(/** @type {any} */ v, /** @type {string[]} */ out = []) {
 beforeEach(() => { gh.calls.length = 0 })
 
 describe('review tools: output schema v1 (#603, #627)', () => {
-  it('registers exactly the six documented tools, each with a data schema', () => {
+  it('registers exactly the nine documented tools, each with a data schema', () => {
     expect(REVIEW_TOOLS.map(t => t.name)).toEqual(Object.keys(CALLS))
     expect(Object.keys(DATA_SCHEMAS)).toEqual(Object.keys(CALLS))
-    expect(REVIEW_TOOLS.map(t => t.command)).toEqual(['queue', 'evidence', 'why-red', 'claims', 'collisions', 'story'])
+    expect(REVIEW_TOOLS.map(t => t.command)).toEqual(['queue', 'evidence', 'why-red', 'claims', 'collisions', 'story', 'merge-readiness', 'file-history', 'merged'])
   })
 
   it.each(Object.entries(CALLS))('%s returns the envelope and its data schema, cleaned', async (name, args) => {
@@ -146,6 +150,74 @@ describe('review tools: content', () => {
     const files = out.data.steps.flatMap((/** @type {any} */ s) => s.files)
     expect(files.find((/** @type {any} */ f) => f.path === 'src/app.js').since_review).toBe(true)
     expect(out.complete).toBe(true)
+  })
+
+  it('merge_readiness: blockers by kind, cleaned and listed as untrusted (#837)', async () => {
+    const out = await run('merge_readiness', { number: 7 })
+    expect(out.data.ready).toBe(false)
+    expect(out.data.blockers.map((/** @type {any} */ b) => b.kind)).toEqual(['conflict', 'changes_requested', 'check_failing'])
+    expect(out.data.checks).toMatchObject({ required: 1, failing: ['feat: add thing red'] })
+    expect(out.data.reviews.given).toEqual([{ author: 'revred', state: 'CHANGES_REQUESTED' }])
+    expect(out.untrusted.fields).toEqual(expect.arrayContaining(['data.blockers[].detail', 'data.checks.failing', 'data.reviews.given[].author']))
+    expect(out.complete).toBe(true)
+  })
+
+  it('file_history: last and most changed with the PR behind each commit, one gh call (#837)', async () => {
+    const out = await run('file_history', { path: 'src/app.js', since: '2026-11-01' })
+    expect(out.data).toMatchObject({ path: 'src/app.js', since: '2026-11-01', total: 2, continued: false, next_cursor: null })
+    expect(out.data.last_changed).toMatchObject({ committed_date: '2026-11-12T10:00:00Z', author_login: 'dev-one', headline: 'feat: add thing red', pr: { number: 7 } })
+    expect(out.data.most_changed).toEqual([{ login: 'dev-one', name: 'Dev one', count: 2, last_date: '2026-11-12T10:00:00Z' }])
+    expect(out.untrusted.fields).toContain('data.commits[].headline')
+    const call = gh.calls[0]
+    expect(call).toContain('since=2026-11-01T00:00:00Z')
+    expect(call).toContain('path=src/app.js')
+    expect(out.complete).toBe(true)
+  })
+
+  it('file_history: a capped read is incomplete and the notice names the next command (D16, #837)', async () => {
+    const out = await run('file_history', { path: 'src/big.js', limit: 2 })
+    expect(out.complete).toBe(false)
+    expect(out.data).toMatchObject({ next_cursor: 'Y3Vyc29yOjI=', truncation: { capped: true, next_cursor: 'Y3Vyc29yOjI=' } })
+    expect(out.notices.join(' ')).toContain("lazyhub file-history 'src/big.js' --cursor Y3Vyc29yOjI= --json")
+    expect(out.notices.join(' ')).toMatch(/cover only the 2 commits read/)
+    const next = await run('file_history', { path: 'src/big.js', limit: 2, cursor: 'Y3Vyc29yOjI=' })
+    expect(next.data.continued).toBe(true)
+    expect(next.complete).toBe(true)
+  })
+
+  it('merged_prs: merger and approvers, the hostile title cleaned and untrusted (#837)', async () => {
+    const out = await run('merged_prs', { since: '2026-11-01' })
+    expect(out.data).toMatchObject({ since: '2026-11-01', path: null, search_total: 2, next_cursor: null, truncation: null })
+    expect(out.data.items[0]).toMatchObject({ number: 7, title: 'feat: add thing red', merged_by: 'merger', author: 'agent-bot', approvers: ['rev-one'] })
+    expect(out.data).not.toHaveProperty('untrusted')
+    expect(out.untrusted.fields).toEqual(['data.items[].title'])
+    expect(out.complete).toBe(true)
+  })
+
+  it('merged_prs: --path narrows to PRs that touched it, and a cut list names the next command (D16, #837)', async () => {
+    const narrowed = await run('merged_prs', { since: '2026-11-01', path: 'src' })
+    expect(narrowed.data.items.map((/** @type {any} */ i) => i.number)).toEqual([7])
+    const cut = await run('merged_prs', { since: '2026-11-01', limit: 1 })
+    expect(cut.complete).toBe(false)
+    expect(cut.data.next_cursor).toBe('Y3Vyc29yOjE=')
+    expect(cut.notices.join(' ')).toContain('lazyhub merged 2026-11-01 --cursor Y3Vyc29yOjE= --json')
+  })
+
+  it.each([
+    ['merged_prs', {}, 'INVALID_SINCE'],
+    ['merged_prs', { since: '2026-02-30' }, 'INVALID_SINCE'],
+    ['merged_prs', { since: '2026-11-01', limit: 0 }, 'INVALID_LIMIT'],
+    ['merged_prs', { since: '2026-11-01', cursor: 'a b' }, 'INVALID_CURSOR'],
+    ['file_history', {}, 'INVALID_PATH'],
+    ['file_history', { path: 'a\u0000b' }, 'INVALID_PATH'],
+    ['file_history', { path: 'src/app.js', since: 'yesterday' }, 'INVALID_SINCE'],
+    ['merge_readiness', {}, 'INVALID_NUMBER'],
+  ])('%s %j is refused as %s before any gh call', async (name, args, code) => {
+    const err = await run(name, args).catch(e => e)
+    expect(err.code).toBe(code)
+    expect(errorEnvelope(name, err).error.class).toBe('invalid_args')
+    expect(validateSchema(errorEnvelope(name, err), ERROR_SCHEMA)).toEqual([])
+    expect(gh.calls).toEqual([])
   })
 })
 
@@ -241,7 +313,7 @@ describe('review tools: errors', () => {
     expect(validateSchema(errorEnvelope('pr_evidence', err), ERROR_SCHEMA)).toEqual([])
   })
 
-  it.each(['pr_evidence', 'why_ci_red', 'claims_check', 'collisions', 'review_story'])('%s on a missing PR says the PR is missing, not the repository, with no auth fix (#758)', async name => {
+  it.each(['pr_evidence', 'why_ci_red', 'claims_check', 'collisions', 'review_story', 'merge_readiness'])('%s on a missing PR says the PR is missing, not the repository, with no auth fix (#758)', async name => {
     const err = await run(name, { number: MISSING }).catch(e => e)
     expect(err.code).toBe(ERROR_CODES.GITHUB_ERROR)
     expect(err.extra.kind).toBe('not_found')
@@ -269,8 +341,14 @@ describe('review tools: strictly read-only', () => {
 
   it('the registry offers no write tool and the core imports no executor write', () => {
     const WRITE_WORDS = /merge|approve|comment|close|review_line|rerun|delete|create|edit|update|add|remove|post/i
-    for (const t of REVIEW_TOOLS) expect(t.name).not.toMatch(/merge|approve|comment|close|post/)
-    expect(Object.keys(defaultReads()).filter(k => WRITE_WORDS.test(k.replace(/^get|^list|^load|^fetch/, '')))).toEqual([])
+    // merge_readiness and merged_prs only READ merge state (#837): named, and not in the MCP mutation set.
+    const READ_MERGE = new Set(['merge_readiness', 'merged_prs'])
+    for (const t of REVIEW_TOOLS) {
+      if (READ_MERGE.has(t.name)) expect(MUTATING_TOOLS.has(t.name)).toBe(false)
+      else expect(t.name).not.toMatch(/merge|approve|comment|close|post/)
+    }
+    const READ_READS = new Set(['getMergeReadinessFacts', 'listMergedPRs'])
+    expect(Object.keys(defaultReads()).filter(k => !READ_READS.has(k) && WRITE_WORDS.test(k.replace(/^get|^list|^load|^fetch/, '')))).toEqual([])
     for (const file of ['./index.js', './tools.js', './clean.js']) {
       const src = readFileSync(new URL(file, import.meta.url), 'utf8')
       const executorImports = [...src.matchAll(/import\s*\{([^}]*)\}\s*from\s*'\.\.\/executor\.js'/g)].flatMap(m => m[1].split(',').map(s => s.trim()).filter(Boolean))
@@ -306,6 +384,10 @@ describe('review tools over the MCP handler (#603)', () => {
       expect(by[t.name].description).toBe(t.description)
       expect(by[t.name].inputSchema).toEqual(inputSchema(t))
     }
+    expect(by.merge_readiness.inputSchema.required).toEqual(['number'])
+    expect(by.file_history.inputSchema.required).toEqual(['path'])
+    expect(by.merged_prs.inputSchema.required).toEqual(['since'])
+    expect(Object.keys(by.merged_prs.inputSchema.properties)).toEqual(['repo', 'since', 'path', 'limit', 'cursor'])
     expect(by.pr_evidence.inputSchema.required).toEqual(['number'])
     expect(by.review_queue.inputSchema.required).toBeUndefined()
   })

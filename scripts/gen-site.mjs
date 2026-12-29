@@ -444,7 +444,7 @@ ${docs}
 ## Agent entry points
 
 - [AI and MCP](${SITE_URL}/docs/ai.html#mcp): start the read-only MCP server with \`lazyhub --mcp\`
-- [The --json commands](${SITE_URL}/docs/ai.html#json): \`queue\`, \`evidence\`, \`why-red\`, \`claims\`, \`collisions\`, \`story\`
+- [The --json commands](${SITE_URL}/docs/ai.html#json): \`queue\`, \`evidence\`, \`why-red\`, \`claims\`, \`collisions\`, \`story\`, \`merge-readiness\`, \`file-history\`, \`merged\`
 - [CLI reference](${SITE_URL}/docs/cli.html): every command and flag
 - [Full text for models](${SITE_URL}/llms-full.txt): CLI reference, MCP setup and MCP tools inline
 

@@ -216,6 +216,9 @@ Advertised tools (all read-only):
 | `claims_check` | `repo`, `number` | review envelope: description claims checked against the diff | none |
 | `collisions` | `repo`, `number` (optional) | review envelope: overlapping open PRs, clusters, merge order | none |
 | `review_story` | `repo`, `number` | review envelope: ordered walkthrough steps, files changed since your last review | none |
+| `merge_readiness` | `repo`, `number` | review envelope: ready, blockers by kind, reviews, required checks, mergeability, queue | none |
+| `file_history` | `repo`, `path`, `since` (YYYY-MM-DD), `limit` (1-1000), `cursor` | review envelope: commits that touched a file, last and most changed, the PR behind each | none |
+| `merged_prs` | `repo`, `since` (YYYY-MM-DD), `path`, `limit` (1-1000), `cursor` | review envelope: PRs merged since a date with merger and approvers | none |
 
 Names that are recognised but always refused with `MCP_MUTATIONS_DISABLED` (they are
 not advertised and never reach GitHub; writes return only with the governed approval path):
@@ -230,7 +233,7 @@ not advertised and never reach GitHub; writes return only with the governed appr
 
 ## Review tools (`schema_version` 1, #603, #627)
 
-Six read-only tools served by one UI-free core, `src/review-tools/` (`index.js`: registry,
+Nine read-only tools served by one UI-free core, `src/review-tools/` (`index.js`: registry,
 validation, envelope, errors; `tools.js`: what each tool reads; `schemas.js`: the JSON
 Schema of every shape below). The MCP server and the `--json` CLI commands both call
 `runReviewTool()`, so the two surfaces return the same JSON.
@@ -243,9 +246,12 @@ Schema of every shape below). The MCP server and the `--json` CLI commands both 
 | `claims_check` | `lazyhub claims <pr>` | `features/prs/claims.js` (#361) |
 | `collisions` | `lazyhub collisions [<pr>]` | `features/prs/collisions/` (#360) |
 | `review_story` | `lazyhub story <pr>` | `features/prs/story/build.js` (#362) |
+| `merge_readiness` | `lazyhub merge-readiness <pr>` | `review-tools/merge-readiness.js` (#834) |
+| `file_history` | `lazyhub file-history <path> [--since YYYY-MM-DD] [--limit N] [--cursor C]` | `review-tools/file-history.js` (#835) |
+| `merged_prs` | `lazyhub merged <since> [--path P] [--limit N] [--cursor C]` | `review-tools/merged-prs.js` (#836) |
 
 CLI (#627): `lazyhub <command> [<pr>] [--repo owner/name] --json`, plus `--org`, `--limit`,
-`--after-review-requested`, `--after-authored` (queue) and `--base-runs` (why-red); `<pr>` is
+`--after-review-requested`, `--after-authored` (queue), `--base-runs` (why-red), `--since`, `--limit`, `--cursor` (file-history) and `--path`, `--limit`, `--cursor` (merged; its `<since>` is the argument); `<pr>` is
 `123`, `#123`, `owner/name#123` or a pull request URL. `--json` is required (no human format
 yet). Headless: the TUI never loads and nothing prompts. stdout carries exactly one compact
 JSON line, the envelope below or `{"schema_version":1,"tool":"pr_evidence","error":{"code","message","kind"?,"fix"?,"hint"?}}`;
@@ -292,10 +298,13 @@ Envelope (every successful result):
   - `why_ci_red`: `{state, base_branch, total_failing, pending, not_analysed, checks[{name, url, duration, failing_step, job, log, excerpt, likely_changed_lines, likely_changed_lines_note, base_branch:{verdict, text}}]}`.
   - `claims_check`: `{summary, claims[{id, type, status, reason, source, line, evidence[{path, line, text}], untrusted:{text}}], files_read, files_truncated}`.
   - `collisions`: `{number, depth: "line"|"file", open, pr, collisions[], repository:{clusters, generated_files, merge_order, independent}, scanned, total_open, prs[]}`.
+  - `merge_readiness`: `{ready, blockers[{kind, summary, detail?}], reviews:{decision, given[{author, state}], requested[], truncated?}, checks:{state, required, failing[], pending[]}, mergeable:{state, status}, queue}`. `kind` is one of `not_open`, `draft`, `conflict`, `behind`, `review_required`, `changes_requested`, `check_failing`, `check_pending`, `queue`, `unknown`. A fact GitHub did not give is `null` or an `unknown` blocker (then `complete` is false); no date is predicted.
+  - `file_history`: `{path, since, continued, total, last_changed, most_changed[{login, name, count, last_date}], commits[{oid, committed_date, headline, author_login, author_name, pr:{number, title}|null}], truncation:{capped, reason, next_cursor}, next_cursor}`. Capped at `limit` (default 300): `complete` is false, `next_cursor` continues, and `most_changed` and `last_changed` cover only the commits read; the notice names the exact next command.
+  - `merged_prs`: `{since, path, search_total, items[{number, title, url, merged_at, merged_by, author, approvers[], approvers_complete?, path_unverified?}], truncation, next_cursor}`. Default 50 PRs, at most 1000 (GitHub search cap, said in `truncation`); `complete` is false while `next_cursor` is set, and the notice names the next command.
   - `review_story`: `{total_files, loaded_files, steps[{index, id, kind, title, why, since_review, files[]}], since_review:{status, reason, reviewed_commit, head, changed_files, approximate}}`.
 
 Errors. Codes: `INVALID_ARGUMENTS`, `INVALID_REPO` (bad `repo`, or none resolved),
-`INVALID_ORG`, `INVALID_NUMBER`, `INVALID_LIMIT` (also `base_runs`), `INVALID_CURSOR`,
+`INVALID_ORG`, `INVALID_NUMBER`, `INVALID_SINCE` (not a real YYYY-MM-DD date), `INVALID_PATH`, `INVALID_LIMIT` (also `base_runs`), `INVALID_CURSOR`,
 `UNKNOWN_TOOL`, `GITHUB_ERROR` (a failed GitHub read; carries `kind` from
 `executor/classify.js`, such as `not_found`, `rate_limit` or `not_signed_in`, and an optional
 `fix` and `hint`). Over MCP they are `Error [MCP_<code>]: message` with `isError: true`.
