@@ -120,7 +120,7 @@ describe('private per-user write: not on any agent or IPC surface (#794)', () =>
     const offenders = []
     const scan = p => {
       if (statSync(p).isDirectory()) { for (const f of readdirSync(p)) scan(join(p, f)); return }
-      if (/\.js$/.test(p) && !/\.test\.js$/.test(p) && /pr-viewed|markFileAsViewed|unmarkFileAsViewed/.test(readFileSync(p, 'utf8'))) offenders.push(p)
+      if (/\.(js|jsx|mjs)$/.test(p) && !/\.test\.jsx?$/.test(p) && /pr-viewed|markFileAsViewed|unmarkFileAsViewed|setFileViewedDeclared|prs\.setViewed|data\/mutations\/prs/.test(readFileSync(p, 'utf8'))) offenders.push(p)
     }
     surfaces.forEach(scan)
     expect(offenders).toEqual([])

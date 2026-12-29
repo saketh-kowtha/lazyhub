@@ -38,6 +38,7 @@ function DiffSession(props) {
 }
 
 let realUseGh
+let server
 beforeEach(async () => {
   vi.clearAllMocks()
   queryClient.reset()
@@ -45,9 +46,11 @@ beforeEach(async () => {
   resetExplorerMemory()
   realUseGh = (await vi.importActual('../../../hooks/useGh.js')).useGh
   getPRFilePatch.mockImplementation(fakeFilePatch(diffText))
-  listPRFileViewedStates.mockResolvedValue({ pullRequestId: 'PR_node42', states: new Map(INITIAL) })
-  markFileAsViewed.mockResolvedValue({ ok: true })
-  unmarkFileAsViewed.mockResolvedValue({ ok: true })
+  // A small fake of GitHub: the read answers with what the successful writes left behind.
+  server = new Map(INITIAL)
+  listPRFileViewedStates.mockImplementation(async () => ({ pullRequestId: 'PR_node42', states: new Map(server) }))
+  markFileAsViewed.mockImplementation(async (_id, path) => { server.set(path, 'VIEWED'); return { ok: true } })
+  unmarkFileAsViewed.mockImplementation(async (_id, path) => { server.set(path, 'UNVIEWED'); return { ok: true } })
   useGh.mockImplementation((fn, deps, opts) => {
     if (fn.name === 'loadPRViewed') return realUseGh(fn, deps, opts)
     return {
@@ -169,9 +172,10 @@ describe('viewed marks (#795)', () => {
     await gv()
     await waitForExpectation(() => expect(currentState.commentStatus).toMatch(/Still saving/))
     expect(markFileAsViewed).toHaveBeenCalledTimes(1)
+    server.set('docs/guide.md', 'VIEWED')
     finish({ ok: true })
     await waitForExpectation(() => expect(view.lastFrame()).not.toContain('· saving'))
-    expect(states()['docs/guide.md']).toBe('VIEWED')
+    await waitForExpectation(() => expect(states()['docs/guide.md']).toBe('VIEWED'))
   })
 
   it('a failed write restores the mark and the count, flashes the classified failure, and never retries by itself', async () => {
@@ -223,6 +227,59 @@ describe('viewed marks (#795)', () => {
     const view = await mount({ columns: 70 })
     await openTree()
     for (const line of view.lastFrame().split('\n')) expect([...line].length).toBeLessThanOrEqual(70)
+  })
+})
+
+describe('concurrent writes and reloads (#795 review)', () => {
+  const focusFile = async index => {
+    currentState.jumpTo(currentState.fileStartIndices[index])
+    await waitForExpectation(() => expect(currentState.focusFile).toBe(index))
+  }
+
+  it('a failed toggle reverts only its own file when another toggle landed after it', async () => {
+    let failA
+    markFileAsViewed.mockImplementation(async (_id, path) => {
+      if (path === 'docs/guide.md') return new Promise(resolve => { failA = () => resolve({ ok: false, failure: { kind: 'offline', cause: 'GitHub is not reachable.' } }) })
+      server.set(path, 'VIEWED')
+      return { ok: true }
+    })
+    await mount()
+    await focusFile(2)
+    await gv()
+    await waitForExpectation(() => expect(states()['docs/guide.md']).toBe('VIEWED'))
+    await focusFile(3)
+    await gv()
+    await waitForExpectation(() => expect(markFileAsViewed).toHaveBeenCalledTimes(2))
+    await waitForExpectation(() => expect(states()['README.md']).toBe('VIEWED'))
+    failA()
+    await waitForExpectation(() => expect(currentState.commentStatus).toMatch(/Could not mark docs\/guide\.md/))
+    await waitForExpectation(() => expect(states()['docs/guide.md']).toBe('UNVIEWED'))
+    expect(states()['README.md']).toBe('VIEWED')
+  })
+
+  it('a read that began before a toggle cannot overwrite it with the old state', async () => {
+    await mount()
+    let late
+    listPRFileViewedStates.mockReturnValueOnce(new Promise(resolve => { late = resolve }))
+    await sendInput('r')
+    await waitForExpectation(() => expect(listPRFileViewedStates).toHaveBeenCalledTimes(2))
+    await focusFile(2)
+    await gv()
+    await waitForExpectation(() => expect(markFileAsViewed).toHaveBeenCalledWith('PR_node42', 'docs/guide.md'))
+    late({ pullRequestId: 'PR_node42', states: new Map(INITIAL) })
+    await new Promise(resolve => setTimeout(resolve, 100))
+    await waitForExpectation(() => expect(states()['docs/guide.md']).toBe('VIEWED'))
+    expect(currentState.viewedCount).toBe(2)
+  })
+
+  it('r reloads marks that failed to load', async () => {
+    listPRFileViewedStates.mockRejectedValueOnce(new Error('boom'))
+    renderWithProviders(<DiffSession repo="owner/repo" prNumber={4303} onBack={() => {}} onViewComments={() => {}} />)
+    await waitForExpectation(() => expect(currentState?.rows.length).toBeGreaterThan(0))
+    await waitForExpectation(() => expect(currentState.viewedError).toBe(true))
+    await sendInput('r')
+    await waitForExpectation(() => expect(currentState.viewedReady).toBe(true))
+    expect(listPRFileViewedStates).toHaveBeenCalledTimes(2)
   })
 })
 

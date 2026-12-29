@@ -110,6 +110,8 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   // Paths with a write in flight: a repeat press on one is ignored until it settles.
   const savingViewed = useRef(new Set())
   const [savingViewedPaths, setSavingViewedPaths] = useState(() => new Set())
+  // Another PR's diff starts with nothing in flight.
+  useEffect(() => { savingViewed.current = new Set(); setSavingViewedPaths(new Set()) }, [repo, prNumber])
   const [cursor, setCursor] = useState(0)
   const [scrollOffset, setScrollOffset] = useState(0)
   const [dialog, setDialog] = useState(null)
@@ -142,7 +144,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     savingViewed.current.add(path)
     setSavingViewedPaths(new Set(savingViewed.current))
     // Optimistic; a failure rolls the mark back inside the declared write, and nothing retries by itself.
-    setFileViewedDeclared(repo, prNumber, viewedQ.data.pullRequestId, path, mark)
+    setFileViewedDeclared(repo, prNumber, viewedQ.data.pullRequestId, path, mark, viewedQ.data)
       .catch(err => {
         const cause = String(err?.failure?.cause || err?.message || '').replace(/\s+/g, ' ').slice(0, 80)
         flash(`Could not ${mark ? 'mark' : 'unmark'} ${name} viewed · ${firstActionKey('diff.viewed', 'g v')} retry${cause ? ` (${cause})` : ''}`, 5000)
@@ -692,7 +694,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
 
     if (id === 'pr.open-browser') { openFilesInBrowser(); return }
     if (id === 'diff.file-jump') { setFileJumpActive(true); return }
-    if (id === 'list.refresh') { refetch(); if (ciHead) ci.refetch?.(); return }
+    if (id === 'list.refresh') { refetch(); if (ciHead) ci.refetch?.(); viewedQ.refetch?.(); return }
 
     if (id === 'cursor.top') { jumpTo(0); return }
     if (id === 'cursor.bottom') { jumpTo(rows.length - 1); return }

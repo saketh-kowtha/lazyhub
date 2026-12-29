@@ -12,12 +12,13 @@
  * Nothing else is touched: branches, runs, issues, labels, collaborators, repository info and branch
  * protection stay fresh. The head-SHA keyed diff reads are immutable and never invalidated.
  *
- * No write here has an optimistic patch, so a failure (whose remote outcome may be ambiguous) also
- * invalidates the declared reads (`invalidateOnError`), as the repo-wide fallback did.
+ * No write here has a snapshot optimistic patch, so a failure (whose remote outcome may be ambiguous) also
+ * invalidates the declared reads (`invalidateOnError`), as the repo-wide fallback did. The viewed mark
+ * (`setFileViewedDeclared`) patches and reverts its own file in the cache.
  */
 
 import { defineMutation, runMutation } from './core.js'
-import { identityKey } from '../queryClient.js'
+import { identityKey, queryClient } from '../queryClient.js'
 import {
   mergePR, closePR, markPRReady, convertPRToDraft, editPRBase, reviewPR,
   enableAutoMerge, disableAutoMerge, editPRMembers, createPR,
@@ -164,19 +165,33 @@ const setViewedMutation = defineMutation({
     if ('failure' in result) throw new ViewedWriteError(result.failure)
     return result
   },
-  // The mark shows at once; a failure rolls it back. Nothing else a PR read shows depends on it.
-  optimistic: (repo, number, _id, path, viewed) => [
-    { key: prViewedKey(repo, number), update: prev => withViewedState(prev, path, viewed ? 'VIEWED' : 'UNVIEWED') },
-  ],
+  // No snapshot patch here (core.js would undo a whole-object snapshot, which a concurrent toggle of another
+  // file replaces): `setFileViewedDeclared` patches and reverts per path. A write also re-reads the marks, which
+  // drops any read that started before it, and does so on failure too (the remote outcome may be ambiguous).
+  invalidates: (_result, [repo, number]) => [prViewedKey(repo, number)],
+  invalidateOnError: true,
 })
 
 /**
- * Tick or clear the Viewed box of one file.
+ * Tick or clear the Viewed box of one file. The mark shows at once; if the write fails only this file's
+ * mark goes back to what it was, so other toggles in flight keep theirs.
  * @param {string} repo
  * @param {number} number
  * @param {string} pullRequestId
  * @param {string} path
  * @param {boolean} viewed
+ * @param {{ pullRequestId: string|null, states: Array<[string, string]> }|null} [shown] the marks on screen (a
+ *   disk seed the memory cache may not hold yet), so the patch has something to land on
  */
-export const setFileViewedDeclared = (repo, number, pullRequestId, path, viewed) =>
-  runMutation(setViewedMutation, [repo, number, pullRequestId, path, viewed])
+export async function setFileViewedDeclared(repo, number, pullRequestId, path, viewed, shown = null) {
+  const key = prViewedKey(repo, number)
+  if (shown) queryClient.setQueryData(key, shown, { timestamp: 0, ifAbsent: true })
+  const before = new Map(queryClient.getQueryData(key)?.states || []).get(path) ?? 'UNVIEWED'
+  queryClient.updateQueryData(key, prev => withViewedState(prev, path, viewed ? 'VIEWED' : 'UNVIEWED'))
+  try {
+    return await runMutation(setViewedMutation, [repo, number, pullRequestId, path, viewed])
+  } catch (err) {
+    queryClient.updateQueryData(key, prev => withViewedState(prev, path, before))
+    throw err
+  }
+}
