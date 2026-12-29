@@ -13,6 +13,7 @@ import { headlessPreflight } from '../bootstrap.js'
 import { parseItemReference } from '../input-validation.js'
 import { ERROR_CODES, ReviewToolError, errorEnvelope, reviewToolByCommand, runReviewTool, validateInputs, validateShaping } from '../review-tools/index.js'
 import { sanitizeRaw } from '../utils-core.js'
+import { reviewHelp } from './review-examples.js'
 
 export const EXIT = Object.freeze({ OK: 0, GITHUB: 1, USAGE: 2, SETUP: 3 })
 
@@ -202,7 +203,7 @@ export async function runReviewCli(command, argv, { hosts = [], preflight = head
     return EXIT.USAGE
   }
   const parsed = parseReviewArgs(command, argv, { hosts: [...hosts, process.env.GH_HOST].filter(Boolean) })
-  if (parsed.help) { await emit(io.stdout, REVIEW_USAGE); return EXIT.OK }
+  if (parsed.help) { await emit(io.stdout, reviewHelp(REVIEW_USAGE, command)); return EXIT.OK }
   if (parsed.error) {
     await report(io, tool.name, new ReviewToolError(ERROR_CODES.INVALID_ARGUMENTS, parsed.error), parsed.json)
     return EXIT.USAGE

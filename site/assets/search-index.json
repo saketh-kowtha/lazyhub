@@ -156,6 +156,11 @@
     "text": "lazyhub skill install [--claude|--codex|--agy] [--print] [--force] [--project] skill install flags Flag What it does --claude Writes ~/.claude/skills/lazyhub/SKILL.md for Claude Code. --codex Writes ~/.agents/skills/lazyhub/SKILL.md for Cod"
    },
    {
+    "heading": "help agents",
+    "anchor": "help-agents",
+    "text": "lazyhub help agents Prints this guide: when to call lazyhub instead of gh or gh api , the JSON contract, and how to set up the MCP server and the skill file. It is built from the same command table as the SKILL.md, so the two cannot differ."
+   },
+   {
     "heading": "feedback",
     "anchor": "feedback",
     "text": "lazyhub feedback [--print] [--include-host] feedback flags Flag What it does --print Prints the report only. This is also what happens when the output is not a terminal. --include-host Keeps your GitHub Enterprise host name in the report. I"

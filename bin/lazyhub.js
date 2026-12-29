@@ -84,6 +84,13 @@ if (process.argv[2] === 'feedback') {
   await exitWhenFlushed(await runFeedback(process.argv.slice(3), { hosts }))
 }
 
+// `lazyhub help [agents]` (#828)
+if (process.argv[2] === 'help') {
+  const { runHelp } = await import('../src/cli/help.js')
+  const { USAGE } = await import('../src/cli/usage.js')
+  await exitWhenFlushed(runHelp(process.argv.slice(3), process, USAGE))
+}
+
 if (process.argv[2] === 'skill') {
   const { runSkill } = await import('../src/cli/skill.js')
   await exitWhenFlushed(await runSkill(process.argv.slice(3)))
