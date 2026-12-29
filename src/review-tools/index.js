@@ -19,6 +19,7 @@ import { isPositiveId, isRepoSlug } from '../input-validation.js'
 import { sanitizeRaw } from '../utils-core.js'
 import { cleanDeep } from './clean.js'
 import { errorClass } from './error-class.js'
+import { finalizeTruncation, truncationNotice } from './truncation.js'
 import { COMPACT_FIELDS, checkFields, hasPath, selectFields } from './fields.js'
 import { claimsCheck, collisions, defaultReads, fileHistory, mergeReadinessTool, mergedPrs, prEvidence, reviewQueue, reviewStory, whyCiRed } from './tools.js'
 
@@ -355,6 +356,12 @@ function toToolError(err) {
 }
 
 /**
+ * What a continuation must repeat so the next page has the same shape (#827).
+ * @param {{mode: string, fields: string[]}|null} shaping
+ */
+const shapingCarry = shaping => (!shaping ? {} : shaping.mode === 'compact' ? { compact: true } : { fields: shaping.fields })
+
+/**
  * Run one review tool. Resolves to the cleaned envelope; rejects with a ReviewToolError.
  *
  * @param {string} name MCP tool name
@@ -378,6 +385,9 @@ export async function runReviewTool(name, rawArgs, { defaultRepo = process.env.G
     throw toToolError(err)
   }
   const notices = [...(result.notices || [])]
+  const truncation = finalizeTruncation(tool, repo, args, result.truncation, shapingCarry(shaping))
+  // The notice names the plain command, so it reads the same with or without --fields / --compact; `next` carries the shaping.
+  for (const t of finalizeTruncation(tool, repo, args, result.truncation)) notices.push(truncationNotice(t))
   // A partial read (#175) is never complete. Its list is bounded, and a cut says so (D16).
   const partial = Array.isArray(result.partial) ? result.partial : []
   if (partial.length > PARTIAL_MAX) notices.push(`partial lists the first ${PARTIAL_MAX} of ${partial.length} parts not read`)
@@ -394,8 +404,10 @@ export async function runReviewTool(name, rawArgs, { defaultRepo = process.env.G
     tool: tool.name,
     repo: repo || args.repo || null,
     generated_at: new Date(now()).toISOString(),
-    complete: Boolean(result.complete) && partial.length === 0,
+    complete: Boolean(result.complete) && partial.length === 0 && truncation.length === 0,
     notices,
+    // Present only when a list was cut: one entry per list, with `next` (null when it cannot continue).
+    ...(truncation.length > 0 ? { truncation } : {}),
     // Present only when GitHub answered part of the read with errors: where, and why.
     ...(partial.length > 0 ? { partial: partial.slice(0, PARTIAL_MAX).map(p => ({ where: clip(p?.where), reason: clip(p?.reason) })) } : {}),
     // Present only for a selected result: its `data` holds just these fields (`compact` or a `fields` list).

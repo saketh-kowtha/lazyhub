@@ -9,9 +9,9 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, parse, resolve } from 'node:path'
-import { SKILL_TARGETS, renderSkill } from '../skill/skill.js'
+import { SKILL_TARGETS, renderAgentsMd, renderSkill } from '../skill/skill.js'
 
-export const SKILL_USAGE = `Usage: lazyhub skill install [--claude|--codex|--agy] [--print] [--force] [--project]
+export const SKILL_USAGE = `Usage: lazyhub skill install [--claude|--codex|--agy] [--print [--agents-md]] [--force] [--project]
 
 Write a short SKILL.md that tells a coding agent when to use lazyhub instead of raw gh.
 
@@ -24,6 +24,7 @@ Options:
   --project    install into the current repository instead of your home folder
                (.claude/skills for Claude Code, .agents/skills for Codex and agy)
   --print      write the SKILL.md to stdout and nothing else
+  --agents-md  with --print: a short block to paste into your own AGENTS.md instead (never edited by lazyhub)
   --force      replace an existing file (never done without this flag)
   -h, --help   print this help
 `
@@ -46,11 +47,11 @@ function repoRoot(dir) {
 
 /**
  * @param {string[]} args arguments after `install`
- * @returns {{error?: string, targets?: string[], print?: boolean, force?: boolean, project?: boolean}}
+ * @returns {{error?: string, targets?: string[], print?: boolean, 'agents-md'?: boolean, force?: boolean, project?: boolean}}
  */
 function parseInstallArgs(args) {
   const targets = []
-  const flags = { print: false, force: false, project: false }
+  const flags = { print: false, force: false, project: false, 'agents-md': false }
   for (const arg of args) {
     const name = arg.slice(2)
     if (arg.startsWith('--') && Object.hasOwn(flags, name)) flags[name] = true
@@ -81,9 +82,10 @@ export async function runSkill(args, io = {}) {
   const parsed = parseInstallArgs(args.slice(1))
   if (parsed.error) return fail(`${parsed.error}\n\n${SKILL_USAGE.trimEnd()}`)
   const { targets, print, force, project } = parsed
+  if (parsed['agents-md'] && !print) return fail(`--agents-md only works with --print; lazyhub never edits your AGENTS.md\n\n${SKILL_USAGE.trimEnd()}`)
 
   if (print) {
-    out.write(renderSkill())
+    out.write(parsed['agents-md'] ? renderAgentsMd() : renderSkill())
     return 0
   }
   if (targets.length === 0) {
