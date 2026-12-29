@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { rmSync } from 'node:fs'
-import { cleanup, renderWithProviders, waitForExpectation } from '../../../test/test-helpers.jsx'
+import { cleanup, resetCacheDir, renderWithProviders, waitForExpectation } from '../../../test/test-helpers.jsx'
 import { scopedCacheKey as mkDiskKey, writeCache } from '../../../cache.js'
 import { sendInput } from '../../../test/input-bus.js'
 import { firstActionKey } from '../../../config/actions.js'
@@ -52,14 +51,14 @@ function Session({ n = 451 }) {
   return <DiffView prNumber={n} state={state} />
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   resetGhMemoryCache()
-  rmSync(process.env.LAZYHUB_CACHE_DIR, { recursive: true, force: true })
+  await resetCacheDir()
   h.calls.length = 0
   for (const k of Object.keys(h.pending)) delete h.pending[k]
   currentState = null
 })
-afterEach(() => { cleanup(); rmSync(process.env.LAZYHUB_CACHE_DIR, { recursive: true, force: true }) })
+afterEach(async () => { cleanup(); await resetCacheDir() })
 const mount = (n) => renderWithProviders(<Session n={n} />)
 
 describe('diff open order (#451, #509)', () => {
