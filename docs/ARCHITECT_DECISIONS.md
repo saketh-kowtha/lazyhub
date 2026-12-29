@@ -437,8 +437,7 @@ sessions don't need conversation history to know them.
 4. **Curated env for AI subprocesses:** PATH / HOME / USER only. Never leak
    `ANTHROPIC_API_KEY` or `GH_TOKEN` to non-Anthropic CLIs.
 5. **Every AI call goes through `logAiUsage()`** for cost tracking and audit.
-6. **No telemetry, ever.** No analytics, no crash reporting, no phone-home.
-   This is a hard line; do not propose adding it.
+6. **No telemetry, ever:** no analytics, no crash reporting, nothing about the user or their usage is sent anywhere. One exception (#892): at most once a day lazyhub reads GitHub's public latest-release info for lazyhub through the user's own `gh` login (`runGh`, host forced to github.com) to say an update is out; it is off in CI, non-TTY, JSON/MCP/daemon modes and with `[updates].check = false` or `LAZYHUB_NO_UPDATE_CHECK=1`. Nothing is sent about the user, and lazyhub never updates itself: `lazyhub update` runs the install method's own command only after the user confirms. This is a hard line; do not propose adding anything else.
 7. **React pinned to ^18.** Ink 4 is incompatible with React 19. Do not bump.
 8. **ESLint pinned to ^8.** ESLint 9+ requires flat config migration; out of V1 scope.
 9. **Vitest pinned to ^4.1.12** (authorized via #388 on 2026-12-26 to close the tinypool, vitest and @vitest/mocker advisories). Coverage-v8 4 remaps V8 coverage onto the source more precisely and measures lower than 3.x on the same tests; the floors were kept and cleared with new tests (`docs/bugs/388-vitest-4.md`), not lowered. Vitest 5 requires Node 22.12+, so it waits until the Node 20 floor (`engines`, CI's Test (Node 20) job) is dropped.

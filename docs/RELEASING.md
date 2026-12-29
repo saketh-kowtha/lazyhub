@@ -19,8 +19,10 @@ promotion moves a soaked build to `latest` and updates Homebrew.
 5. Run the `Promote` workflow manually. Enter the version twice.
 6. Promotion verifies the live `gh pr list` smoke path, requires `TAP_TOKEN` (it fails
    before anything is promoted if the secret is missing), moves `lazyhub@<version>` to
-   `latest`, updates the Homebrew tap, and fails unless the tap is on that version
-   (`docs/homebrew.md`). A weekly `Tap check` workflow flags a tap that has fallen behind.
+   `latest`, marks the GitHub release for that version as non-prerelease and Latest
+   (`gh release edit "v<version>" --prerelease=false --latest`; the in-app update notice reads
+   that release, so it never fires for `next` builds, #892), updates the Homebrew tap, and fails
+   unless the tap is on that version (`docs/homebrew.md`). A weekly `Tap check` workflow flags a tap that has fallen behind.
 
 Workflow actions are pinned to full commit SHAs (the version is in a trailing
 comment); update them deliberately, not by tag.

@@ -204,7 +204,7 @@ export function tomlComments(text) {
 }
 
 const SKIP_TOP = new Set(['keymaps', 'actions', 'tabs', 'scopes', 'daemon'])
-const ORDER = ['meta', 'theme', 'defaults', 'app', 'panes', 'features', 'layout', 'diff', 'editor', 'ipc', 'ui', 'ai', 'agent']
+const ORDER = ['meta', 'theme', 'defaults', 'app', 'panes', 'features', 'layout', 'diff', 'editor', 'ipc', 'ui', 'updates', 'ai', 'agent']
 
 const fmt = v => (typeof v === 'string' ? JSON.stringify(v) : Array.isArray(v) ? `[${v.map(fmt).join(', ')}]` : String(v))
 

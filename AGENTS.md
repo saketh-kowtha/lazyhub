@@ -45,8 +45,11 @@ If an item fits two, follow the stricter one and say so in the PR body. Before e
    deliberately inherits the user's `gh` environment (`GH_HOST`, `GH_TOKEN`,
    `GH_CONFIG_DIR`): do not strip it.
 5. **Every AI call goes through `logAiUsage()`** for cost tracking and audit.
-6. **No telemetry, ever.** No analytics, no crash reporting, no phone-home. This
-   is a hard line — do not propose adding it, even to fix an issue.
+6. **No telemetry, ever:** no analytics, no crash reporting, nothing about the user or their
+   usage is sent anywhere. One exception: at most once a day lazyhub reads GitHub's public
+   latest-release info for lazyhub through the user's own `gh` login to say an update is out
+   (#892); it is off in CI, non-TTY, JSON/MCP/daemon modes and with `[updates].check = false`
+   or `LAZYHUB_NO_UPDATE_CHECK=1`. This is a hard line: do not propose adding anything else.
 7. **`useTheme()` hook, never `import { t }`** static constant, in components.
 8. **FuzzySearch always gets objects, never strings.**
 9. **GraphQL integer variables use `-F`; string variables use `-f`.**

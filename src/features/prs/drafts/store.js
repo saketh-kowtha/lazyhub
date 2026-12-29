@@ -18,10 +18,9 @@
  */
 
 import { closeSync, constants, linkSync, openSync, readFileSync, renameSync, rmSync, statSync, writeSync } from 'fs'
-import { homedir } from 'os'
 import { join } from 'path'
 import { createHash, randomUUID } from 'crypto'
-import { ensurePrivateDir, writePrivateFile } from '../../../secure-fs.js'
+import { ensurePrivateDir, stateDir, writePrivateFile } from '../../../secure-fs.js'
 
 export const SCHEMA_VERSION = 1
 const STALE_LOCK_MS = 10_000
@@ -30,9 +29,7 @@ const LOCK_POLL_MS = 10
 
 /** State dir for drafts: LAZYHUB_STATE_DIR, else $XDG_STATE_HOME/lazyhub, else ~/.local/state/lazyhub. */
 export function draftsDir() {
-  const xdg = process.env.XDG_STATE_HOME
-  const base = process.env.LAZYHUB_STATE_DIR || (xdg ? join(xdg, 'lazyhub') : join(homedir(), '.local', 'state', 'lazyhub'))
-  return join(base, 'drafts')
+  return join(stateDir(), 'drafts')
 }
 
 function fileFor(dir, host, repo, pr) {

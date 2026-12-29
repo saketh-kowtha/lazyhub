@@ -113,3 +113,17 @@ export function editTextInEditor(initial, { filename = 'compose.md', altScreen =
     try { if (tmpDir) rmSync(tmpDir, { recursive: true, force: true }) } catch { /* best effort */ }
   }
 }
+
+/**
+ * Run a package-manager command with the terminal's stdio, as an argument array (never a shell), and
+ * resolve with its exit code. Throws when the program cannot be started (for example not installed).
+ * Used only by `lazyhub update`, for a command chosen from a fixed list (#892).
+ * @param {string} cmd
+ * @param {string[]} args
+ * @returns {Promise<{exitCode: number}>}
+ */
+export async function runInherited(cmd, args) {
+  const result = await execa(cmd, args, { stdio: 'inherit', reject: false })
+  if (typeof result.exitCode !== 'number') throw new Error(result.shortMessage || result.message || `could not run ${cmd}`)
+  return { exitCode: result.exitCode }
+}

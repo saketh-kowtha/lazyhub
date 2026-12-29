@@ -23,10 +23,12 @@ jobs:
     runs-on: ubuntu-latest
     environment: npm-publish
     permissions:
-      contents: read
+      contents: write # `gh release edit`: mark the GitHub release non-prerelease and Latest (#892)
       id-token: write # npm OIDC trusted publishing (dist-tag)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false # contents: write must not stay in .git/config while npm ci runs
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -97,6 +99,14 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: npm dist-tag add "lazyhub@${VERSION}" latest
+
+      # The update notice (#892) reads GitHub's latest non-prerelease release, so the release only
+      # becomes Latest when npm `latest` moves. Runs on a rerun too (already_latest), which is idempotent.
+      - name: Mark the GitHub release as latest
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest
 
       - name: Compute tarball SHA256 for Homebrew
         id: sha
