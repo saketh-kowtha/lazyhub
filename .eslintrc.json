@@ -12,10 +12,13 @@
     }
   },
   "plugins": [
+    "lazyhub",
     "react-hooks",
     "jsdoc"
   ],
   "rules": {
+    "lazyhub/jsx-uses-vars": "error",
+    "lazyhub/jsx-uses-react": "error",
     "no-unused-vars": [
       "warn",
       {
@@ -74,10 +77,10 @@
     {
       "files": [
         "src/executor.js",
-        "src/executor/**/*.js",
-        "src/services/**/*.js",
+        "src/executor/**/*.{js,jsx}",
+        "src/services/**/*.{js,jsx}",
         "src/bootstrap.js",
-        "src/**/*.test.js",
+        "src/**/*.test.{js,jsx}",
         "build.js",
         "bin/*.js",
         "src/hooks/useSafeInput.js"
@@ -88,9 +91,9 @@
     },
     {
       "files": [
-        "src/features/**/*.js",
-        "src/components/**/*.js",
-        "src/ui/**/*.js"
+        "src/features/**/*.{js,jsx}",
+        "src/components/**/*.{js,jsx}",
+        "src/ui/**/*.{js,jsx}"
       ],
       "excludedFiles": [
         "**/*.test.js",
@@ -138,6 +141,15 @@
             "message": "Use the useTheme() hook, never the static `t` constant, in UI code (AGENTS.md invariant 7)."
           }
         ]
+      }
+    },
+    {
+      "files": [
+        "**/*.jsx"
+      ],
+      "rules": {
+        "jsdoc/require-jsdoc": "warn",
+        "jsdoc/require-param": "warn"
       }
     }
   ]
