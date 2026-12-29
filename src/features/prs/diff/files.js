@@ -30,7 +30,7 @@ export const PATCH_BUDGET_BYTES = 8 * 1024 * 1024
 /** Files after the cursor that are loaded ahead of need. */
 export const PREFETCH_FILES = 2
 
-const NOTES = {
+export const NOTES = {
   loading: 'Loading this file…',
   omitted: 'GitHub does not render this file\'s diff (it is too large). Open the PR on GitHub to see it.',
   empty: 'No textual changes (binary file, mode change or rename).',
