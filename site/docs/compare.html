@@ -6,7 +6,29 @@
   <title>lazyhub vs other tools · lazyhub</title>
   <meta name="description" content="A fair comparison of lazyhub with tuicr, hunk, lumen, gh-dash, gh and lazygit: what each tool is best at, when to pick it, and what lazyhub adds.">
   <link rel="canonical" href="https://lazyhub.dev/docs/compare.html">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1117'/%3E%3Cpath d='M9 8v14h9' fill='none' stroke='%237ee787' stroke-width='3'/%3E%3C/svg%3E">
+  <!-- gen:head:start -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Cpath d='M7 12 Q16 28 25 12' fill='none' stroke='%237ee787' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='7' cy='11' r='3.4' fill='%237ee787'/%3E%3Ccircle cx='25' cy='11' r='3.4' fill='%237ee787'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+  <link rel="preload" href="../assets/fonts/martian-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <meta property="og:site_name" content="lazyhub">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="lazyhub vs other tools · lazyhub">
+  <meta property="og:description" content="A fair comparison of lazyhub with tuicr, hunk, lumen, gh-dash, gh and lazygit: what each tool is best at, when to pick it, and what lazyhub adds.">
+  <meta property="og:url" content="https://lazyhub.dev/docs/compare.html">
+  <meta property="og:image" content="https://lazyhub.dev/assets/img/hook.png">
+  <meta property="og:image:width" content="1100">
+  <meta property="og:image:height" content="620">
+  <meta property="og:image:alt" content="lazyhub demo: the review queue lists each PR with the reason it needs you, then one key shows why CI is red.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="lazyhub vs other tools · lazyhub">
+  <meta name="twitter:description" content="A fair comparison of lazyhub with tuicr, hunk, lumen, gh-dash, gh and lazygit: what each tool is best at, when to pick it, and what lazyhub adds.">
+  <meta name="twitter:image" content="https://lazyhub.dev/assets/img/hook.png">
+  <meta name="twitter:image:alt" content="lazyhub demo: the review queue lists each PR with the reason it needs you, then one key shows why CI is red.">
+  <link rel="alternate" type="text/markdown" href="compare.md">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"lazyhub vs other tools","description":"A fair comparison of lazyhub with tuicr, hunk, lumen, gh-dash, gh and lazygit: what each tool is best at, when to pick it, and what lazyhub adds.","url":"https://lazyhub.dev/docs/compare.html","mainEntityOfPage":"https://lazyhub.dev/docs/compare.html","inLanguage":"en","author":{"@type":"Person","name":"Saketh Kowtha","url":"https://github.com/saketh-kowtha"},"isPartOf":{"@type":"WebSite","name":"lazyhub","url":"https://lazyhub.dev/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"lazyhub","item":"https://lazyhub.dev/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://lazyhub.dev/docs/index.html"},{"@type":"ListItem","position":3,"name":"lazyhub vs other tools","item":"https://lazyhub.dev/docs/compare.html"}]}</script>
+  <script src="../assets/search.js" defer></script>
+    <!-- gen:head:end -->
   <link rel="stylesheet" href="../assets/site.css">
   <script src="../assets/site.js" defer></script>
 </head>
@@ -15,7 +37,7 @@
 <!-- gen:layout:header:start -->
 <header class="site-header">
     <div class="bar">
-      <a class="brand" href="../index.html">lazyhub</a>
+      <a class="brand" href="../index.html" aria-label="lazyhub"><svg class="mark" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="#0d1117"/><path d="M7 12 Q16 28 25 12" fill="none" stroke="#7ee787" stroke-width="3" stroke-linecap="round"/><circle cx="7" cy="11" r="3.4" fill="#7ee787"/><circle cx="25" cy="11" r="3.4" fill="#7ee787"/></svg><span class="word" aria-hidden="true">lazy<b>hub</b></span></a>
       <nav class="top-nav" aria-label="Main">
         <a href="index.html" aria-current="page">Docs</a>
         <a href="keybindings.html">Keys</a>
@@ -25,10 +47,12 @@
       <div class="bar-tools">
         <div class="search js-only" data-root="../" role="search">
           <label class="sr-only" for="site-search">Search the site</label>
-          <input id="site-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search" aria-controls="site-results" data-search-input>
-          <ul id="site-results" class="results" data-search-results hidden></ul>
+          <input id="site-search" type="search" role="combobox" autocomplete="off" spellcheck="false" placeholder="Search" aria-keyshortcuts="/" aria-autocomplete="list" aria-expanded="false" aria-controls="site-results" data-search-input>
+          <kbd class="slash" aria-hidden="true">/</kbd>
+          <ul id="site-results" class="results" role="listbox" aria-label="Search results" data-search-results hidden></ul>
         </div>
         <button type="button" class="theme-toggle js-only" data-theme-toggle>Theme</button>
+        <p class="sr-only" role="status" aria-live="polite" data-live></p>
       </div>
     </div>
   </header>
@@ -76,7 +100,7 @@
     <p>Checked on 2026-12-29 against lazyhub 27.0.3 and the current public README of each project. Tools change quickly. If a row is out of date, please <a href="https://github.com/saketh-kowtha/lazyhub/issues">open an issue</a> and it will be fixed.</p>
 
     <h2 id="table">Side by side</h2>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="group" aria-label="Table">
     <table>
       <thead><tr><th scope="col">Tool</th><th scope="col">Best at</th><th scope="col">Pick it over lazyhub when</th><th scope="col">What lazyhub adds</th></tr></thead>
       <tbody>
@@ -127,6 +151,8 @@
         <a href="https://github.com/saketh-kowtha/lazyhub">GitHub</a>
         <a href="https://www.npmjs.com/package/lazyhub">npm</a>
         <a href="https://github.com/saketh-kowtha/lazyhub/releases">Changelog</a>
+        <a href="../llms.txt">llms.txt</a>
+        <a href="../llms-full.txt">llms-full.txt</a>
         <a href="https://github.com/saketh-kowtha/lazyhub/edit/main/site/docs/compare.html">Edit this page</a>
       </nav>
       <p class="muted">This site loads no third-party scripts, fonts or trackers.</p>

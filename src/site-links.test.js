@@ -35,7 +35,8 @@ describe('site/ internal links', () => {
       for (const value of [attrs.href, attrs.src].filter(v => v !== undefined)) {
         if (/^(mailto:|data:|javascript:)/.test(value) || /^https?:/.test(value)) continue
         const [path, fragment] = value.split('#')
-        const target = path ? resolve(dirname(page), path) : page
+        // The 404 page is served from any path, so its links start with / and mean the site root.
+        const target = path ? (path.startsWith('/') ? join(SITE, path) : resolve(dirname(page), path)) : page
         expect(existsSync(target), `${rel(page)} links to missing ${value}`).toBe(true)
         if (fragment && target.endsWith('.html')) {
           expect(idsOf(target).has(fragment), `${rel(page)} links to missing #${fragment} in ${value}`).toBe(true)
@@ -58,13 +59,27 @@ describe('site/ makes no third-party requests', () => {
   })
 
   it('the stylesheet and script load nothing remote', () => {
-    for (const name of ['assets/site.css', 'assets/site.js']) {
+    for (const name of ['assets/site.css', 'assets/site.js', 'assets/search.js']) {
       expect(readFileSync(join(SITE, name), 'utf8'), name).not.toMatch(/https?:\/\/|@import/)
     }
   })
 
   it('site.js stays under the 8 KB budget', () => {
     expect(statSync(join(SITE, 'assets/site.js')).size).toBeLessThan(SCRIPT_BUDGET_BYTES)
+  })
+
+  it('search.js (the search box and the / shortcut) stays under its own 8 KB budget', () => {
+    expect(statSync(join(SITE, 'assets/search.js')).size).toBeLessThan(SCRIPT_BUDGET_BYTES)
+  })
+
+  it('the fonts are self-hosted and licensed: every @font-face file exists next to its OFL text', () => {
+    const css = readFileSync(join(SITE, 'assets/site.css'), 'utf8')
+    const files = [...css.matchAll(/@font-face[^}]*url\("([^"]+)"\)/g)].map(m => m[1])
+    expect(files.length).toBeGreaterThan(0)
+    for (const f of files) expect(existsSync(join(SITE, 'assets', f)), f).toBe(true)
+    expect(existsSync(join(SITE, 'assets/fonts/OFL-MartianMono.txt'))).toBe(true)
+    expect(existsSync(join(SITE, 'assets/fonts/OFL-Figtree.txt'))).toBe(true)
+    expect(css).toMatch(/font-display:\s*swap/)
   })
 })
 
@@ -73,6 +88,29 @@ const isRedirect = page => /<meta http-equiv="refresh"/i.test(readFileSync(page,
 describe('site/ pages', () => {
   it.each(pages.filter(p => !isRedirect(p)).map(p => [rel(p), p]))('%s has exactly one h1', (_name, page) => {
     expect((readFileSync(page, 'utf8').match(/<h1[\s>]/g) || []).length).toBe(1)
+  })
+})
+
+describe('sitemap.xml', () => {
+  const sitemap = readFileSync(join(SITE, 'sitemap.xml'), 'utf8')
+  const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1])
+
+  it('lists URLs that resolve to a file in site/, each with a lastmod date', () => {
+    expect(locs.length).toBeGreaterThan(10)
+    for (const loc of locs) {
+      expect(loc.startsWith('https://lazyhub.dev/'), loc).toBe(true)
+      const path = loc.slice('https://lazyhub.dev/'.length) || 'index.html'
+      expect(existsSync(join(SITE, path)), `${loc} has no file`).toBe(true)
+    }
+    expect([...sitemap.matchAll(/<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/g)].length).toBe(locs.length)
+  })
+
+  it('lists every indexable page and no redirect stub or 404', () => {
+    for (const page of pages.filter(p => !isRedirect(p) && rel(p) !== '404.html')) {
+      const path = rel(page)
+      expect(locs, path).toContain(path === 'index.html' ? 'https://lazyhub.dev/' : `https://lazyhub.dev/${path}`)
+    }
+    expect(locs.some(l => l.endsWith('/404.html'))).toBe(false)
   })
 })
 

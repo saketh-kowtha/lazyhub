@@ -705,9 +705,9 @@
     "text": "The evidence view shows facts about the PR, under GitHub's own section names. For each fact you see: the source the fact came from, when it was read, and how fresh that reading is, a plain sentence on what the fact means, and what it does n"
    },
    {
-    "heading": "3. Check why CI is red",
+    "heading": "3. Check why CI is red, from the terminal",
     "anchor": "why-red",
-    "text": "If a check failed, press f on a queue row or in the full PR to see why. The view shows the failing check, a log excerpt, and the PR lines that likely caused it. Press f inside a log to switch between the excerpt and the full log."
+    "text": "If a check failed, you can see why without leaving the terminal: press f on a queue row or in the full PR. The view shows the failing check, a log excerpt, and the PR lines that likely caused it. Press f inside a log to switch between the e"
    },
    {
     "heading": "4. Check the claims in the description",
@@ -971,7 +971,7 @@
    {
     "heading": "Questions",
     "anchor": "faq-title",
-    "text": "Do I need a lazyhub account or a server? No. lazyhub has no login of its own. It uses the gh session you already have. If gh has no session, an interactive start offers to run gh auth login . Does lazyhub send my data anywhere? No telemetry"
+    "text": "How do I review GitHub pull requests in the terminal or in Neovim? Run lazyhub inside a clone. The review queue ( g q ) lists the pull requests that wait on you and says why. In Neovim, install the plugin and open the same views from inside"
    }
   ]
  }
