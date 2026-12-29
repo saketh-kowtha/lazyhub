@@ -264,6 +264,7 @@ export const DOCS = [
   { path: 'docs/cli.html', title: 'CLI' },
   { path: 'docs/security.html', title: 'Security and privacy' },
   { path: 'docs/performance.html', title: 'Performance' },
+  { path: 'docs/compare.html', title: 'lazyhub vs other tools' },
   { path: 'docs/troubleshooting.html', title: 'Troubleshooting' },
 ]
 
