@@ -7,6 +7,7 @@ import { checkGh } from './gh.js'
 import { checkCoverage, formatCoverageReport } from './coverage.js'
 import { resolveCurrentRepo } from '../../executor/activity.js'
 import { sanitize } from '../../utils-core.js'
+import { githubFailureError, jsonErrorLine } from '../../review-tools/error-class.js'
 
 const FLAGS = new Set(['--config', '--coverage', '--ai', '--json', '--repo', '--help', '-h'])
 
@@ -65,7 +66,11 @@ function parseDoctorArgs(argv) {
 export async function runDoctor(argv = process.argv.slice(2), out = process.stdout, err = process.stderr) {
   if (argv.includes('--help') || argv.includes('-h')) { out.write(DOCTOR_USAGE); return 0 }
   const parsed = parseDoctorArgs(argv)
-  if (parsed.error) { err.write(`lazyhub doctor: ${parsed.error}\n`); return 2 }
+  if (parsed.error) {
+    err.write(`lazyhub doctor: ${parsed.error}\n`)
+    if (argv.includes('--json')) out.write(jsonErrorLine('INVALID_ARGUMENTS', parsed.error))
+    return 2
+  }
   const { json, coverage, ai, configOnly, repoArg } = parsed
   let ok = true
   if (configOnly) {
@@ -88,6 +93,7 @@ export async function runDoctor(argv = process.argv.slice(2), out = process.stdo
       out.write(formatCoverageReport(await checkCoverage({ repo }), { json }))
     } catch (e) {
       err.write(`lazyhub doctor: ${sanitize(e.message)}\n`)
+      if (json) out.write(jsonErrorLine('GITHUB_ERROR', '', githubFailureError(e)))
       return 1
     }
   }

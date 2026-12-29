@@ -9,6 +9,7 @@ import { generateWatchOnlyReport } from '../watch-only/index.js'
 import { resolveCurrentRepo } from '../executor/activity.js'
 import { DEFAULT_LIMIT, DEFAULT_MAX_PAGES } from '../watch-only/observe.js'
 import { sanitize } from '../utils-core.js'
+import { githubFailureError, jsonErrorLine } from '../review-tools/error-class.js'
 import { ATTRIBUTION_LABELS, COVERAGE_STATES, ENFORCEMENT_NOTE, describeAttribution, explainReason, wrapText } from '../watch-only/report.js'
 
 /**
@@ -88,6 +89,7 @@ export async function runWatchOnly(args = [], { out = process.stdout, err = proc
   const parsed = parseWatchOnlyArgs(args)
   if (parsed.error) {
     err.write(`lazyhub watch-only: ${parsed.error}\n`)
+    if (parsed.json) out.write(jsonErrorLine('INVALID_ARGUMENTS', parsed.error))
     return 2
   }
   try {
@@ -97,6 +99,7 @@ export async function runWatchOnly(args = [], { out = process.stdout, err = proc
     return 0
   } catch (e) {
     err.write(`lazyhub watch-only: ${sanitize(e.message)}\n`)
+    if (parsed.json) out.write(jsonErrorLine('GITHUB_ERROR', '', githubFailureError(e)))
     return 1
   }
 }
