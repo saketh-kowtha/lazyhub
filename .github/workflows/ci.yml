@@ -1,23 +1,37 @@
 name: CI
 
+# The lean pull-request pipeline (epic #895). A PR runs only what proves its own change, fast:
+#   Fast         lint, typecheck, generated-site check, one build (shared as the `dist` artifact)
+#   Tests        the unit suite once, on Node 22, in two shards, no coverage
+#   PTY E2E / Performance budget   the real binary in a PTY and the deterministic gh-call and
+#                page-count budgets, both reusing `dist`
+#   CI gate      the single check to require: it passes when every needed job passed or was
+#                skipped by the path rules below, and fails on any failure or cancellation
+# Everything slower or flakier (macOS, Windows, Alpine, TERM=linux, Node 20, memory, wall-clock TUI
+# vitals, coverage) runs on push to main (ci-main.yml), on version tags (release-check.yml) and on manual runs through
+# ci-full.yml. The blocking, informational and main-only lists live in .github/ci-policy.json.
 on:
   pull_request:
-  push:
-    branches: [main]
+    # `labeled` lets adding the `macos` label start the informational macOS PTY job without a new
+    # push. Any label change re-runs (and supersedes) the PR run.
+    types: [opened, synchronize, reopened, labeled]
 
 # Least privilege: every job declares what it needs.
 permissions: {}
 
-# One run per PR / ref: a newer push cancels the stale PR run, but pushes to main
-# always run to completion.
+# One run per PR: a newer push cancels the stale run.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
-  # Markdown-only PRs skip every other job. Skipped jobs count as passing for
-  # required checks; `on.pull_request.paths-ignore` would instead leave them
-  # unreported and the PR BLOCKED, so the gate lives here.
+  # Classifies the PR by the files it changes. The class decides which jobs run; skipped jobs count
+  # as passing in `CI gate`, so a docs-only PR never leaves a required check unreported
+  # (`on.pull_request.paths-ignore` would). When anything is unsure, the class is `full`.
+  #   docs     only docs/**, site/**, scripts/gen-site.mjs or *.md      -> Site
+  #   version  only the version lines of package.json, package-lock.json, server.json, plus
+  #            CHANGELOG.md                                              -> Fast + Packed install smoke
+  #   full     everything else                                           -> the whole PR set
   changes:
     name: Detect changes
     timeout-minutes: 5
@@ -25,38 +39,66 @@ jobs:
     permissions:
       contents: read
     outputs:
-      code: ${{ steps.diff.outputs.code }}
+      class: ${{ steps.diff.outputs.class }}
+      macos: ${{ steps.diff.outputs.macos }}
+      audit: ${{ steps.diff.outputs.audit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Does the change touch anything besides Markdown?
+      - name: Classify the change
         id: diff
         env:
-          EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.sha }}
         run: |
           set -euo pipefail
-          code=true
-          if [ "$EVENT" = "pull_request" ]; then
-            # Whole PR (merge-base to head), not just the last commit. A failed
-            # diff or an empty file list leaves code=true.
-            if files=$(git diff --name-only "$BASE...$HEAD") && [ -n "$files" ]; then
-              echo "$files"
-              if ! grep -q -v -E '\.md$' <<<"$files"; then code=false; fi
+          class=full
+          macos=true   # fail toward running
+          audit=true
+          # Whole PR (merge-base to head), not just the last commit. A failed diff or an empty file
+          # list leaves class=full.
+          if files=$(git diff --name-only "$BASE...$HEAD") && [ -n "$files" ]; then
+            echo "$files"
+            docs_re='^(docs/|site/|scripts/gen-site\.mjs$)|\.md$'
+            version_re='^(package\.json|package-lock\.json|server\.json|CHANGELOG\.md)$'
+            if ! grep -q -v -E "$docs_re" <<<"$files"; then
+              class=docs
+            elif ! grep -q -v -E "$version_re" <<<"$files"; then
+              # Version-only: every changed line in the JSON files is a "version" line.
+              other=$(git diff -U0 "$BASE...$HEAD" -- package.json package-lock.json server.json \
+                | grep -E '^[+-]' | grep -v -E '^(\+\+\+|---) ' \
+                | grep -v -E '^[+-][[:space:]]*"version": "[^"]*",?$' || true)
+              if [ -z "$other" ]; then class=version; fi
+            fi
+            if [ "$class" = full ]; then
+              # Terminal-input paths: focus stack and router, shell chords, key scopes and keymap,
+              # safe-input hook, terminal size, bootstrap and crash handling, the PTY harness, the
+              # packed-install smoke and the CI workflows. They also run the informational macOS job.
+              input_paths='^(src/focus/|src/shell/|src/keyscope\.js$|src/app-keys\.js$|src/hooks/(useSafeInput|useTerminalSize)\.js$|src/config/(keymap|defaultConfig|actions)|src/ui/actions\.js$|src/bootstrap\.js$|src/crash\.js$|test/pty/|scripts/packed-install-smoke\.mjs$|\.github/workflows/ci(-full)?\.yml$)'
+              if grep -q -E "$input_paths" <<<"$files"; then macos=true; else macos=false; fi
+              # The dependency audit only matters when the dependency manifest changed.
+              if grep -q -E '^package(-lock)?\.json$' <<<"$files"; then audit=true; else audit=false; fi
+            else
+              macos=false
+              audit=false
             fi
           fi
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "code=$code"
+          {
+            echo "class=$class"
+            echo "macos=$macos"
+            echo "audit=$audit"
+          } >> "$GITHUB_OUTPUT"
+          echo "class=$class macos=$macos audit=$audit"
 
-  check:
-    name: Check
+  # Lint, typecheck, generated-site check and the one build. Later jobs reuse dist/.
+  fast:
+    name: Fast
     needs: changes
-    if: needs.changes.outputs.code == 'true'
-    timeout-minutes: 25
+    if: needs.changes.outputs.class != 'docs'
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -70,9 +112,8 @@ jobs:
           node-version: 22
           cache: npm
 
-      # Installs exactly the committed package-lock.json; `npm ci` fails if it
-      # disagrees with package.json. The lockfile carries every platform's
-      # optional native bindings (docs/RELEASING.md, "Dependency graph").
+      # Installs exactly the committed package-lock.json; `npm ci` fails if it disagrees with
+      # package.json (docs/RELEASING.md, "Dependency graph").
       - name: Install dependencies (locked)
         run: npm ci --no-audit --no-fund
 
@@ -85,68 +126,66 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      # The coverage run executes the whole suite and enforces the floors in
-      # vite.config.js, so a separate plain `npm test` would only repeat it.
-      - name: Test with coverage
-        run: npm run test:coverage
+      # Catches the stale-site skew that pages.yml would otherwise only find on main.
+      - name: Generated site is current
+        run: node scripts/gen-site.mjs --check
 
       - name: Build
         run: npm run build
 
-      - name: Upload coverage artifact
-        if: always()
+      - name: Upload dist
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-report
-          path: coverage/
+          name: dist
+          path: dist/
+          retention-days: 1
+          if-no-files-found: error
 
-      - name: Checkout base branch for coverage diff
-        if: github.event_name == 'pull_request'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+  # The unit suite once, on Node 22, split in two. No coverage and no base-branch rerun on PRs:
+  # coverage floors are enforced on main and version tags (ci-full.yml). The vitest globalSetup builds
+  # dist/ itself, so the shards run in parallel with Fast.
+  tests:
+    name: Tests (${{ matrix.shard }}/2)
+    needs: changes
+    if: needs.changes.outputs.class == 'full'
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: .base-coverage
           persist-credentials: false
 
-      - name: Install base branch dependencies (locked)
-        if: github.event_name == 'pull_request'
-        working-directory: .base-coverage
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (locked)
         run: npm ci --no-audit --no-fund
 
-      - name: Collect base branch coverage
-        if: github.event_name == 'pull_request'
-        working-directory: .base-coverage
-        continue-on-error: true
-        run: npx vitest run --coverage.enabled true --coverage.provider v8 --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=json --coverage.reporter=html --coverage.reportsDirectory=coverage
+      - name: Test (shard ${{ matrix.shard }} of 2)
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: npx vitest run --shard="$SHARD/2"
 
-      # The PR comment is posted by `coverage-report` below, so no PR code runs
-      # with a write token.
-      - name: Upload base branch coverage artifact
-        if: always() && github.event_name == 'pull_request'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: base-coverage-report
-          path: .base-coverage/coverage/
-          include-hidden-files: true
-          if-no-files-found: ignore
-
-  # Posts the coverage comment. It runs no PR code: it downloads the coverage
-  # artifacts and loads vite.config.js from the trusted base commit (the action
-  # needs it for thresholds). Dependencies install with --ignore-scripts. This is
-  # the only job with `pull-requests: write`.
-  coverage-report:
-    name: Coverage report
-    needs: [changes, check]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.check.result != 'skipped' }}
+  # Docs and site only: the generated pages are current and the site tests pass.
+  site:
+    name: Site
+    needs: changes
+    if: needs.changes.outputs.class == 'docs'
     timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -157,43 +196,18 @@ jobs:
       - name: Install dependencies (locked, no scripts)
         run: npm ci --ignore-scripts --no-audit --no-fund
 
-      - name: Download coverage
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: coverage-report
-          path: coverage
+      - name: Generated site is current
+        run: node scripts/gen-site.mjs --check
 
-      - name: Download base branch coverage
-        continue-on-error: true
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: base-coverage-report
-          path: .base-coverage/coverage
+      - name: Site tests
+        run: npx vitest run src/docs-site.test.js src/site-links.test.js src/site-search.test.js src/site-seo.test.js
 
-      - name: Report coverage in PR
-        if: hashFiles('.base-coverage/coverage/coverage-summary.json') != ''
-        uses: davelosert/vitest-coverage-report-action@74c2d9210b4fc44c84d8213f61d7ec99837b7aa0 # v2.13.2
-        with:
-          json-summary-path: coverage/coverage-summary.json
-          json-final-path: coverage/coverage-final.json
-          json-summary-compare-path: .base-coverage/coverage/coverage-summary.json
-          file-coverage-mode: changes-affected
-
-      - name: Report coverage in PR (no base compare)
-        if: hashFiles('.base-coverage/coverage/coverage-summary.json') == ''
-        uses: davelosert/vitest-coverage-report-action@74c2d9210b4fc44c84d8213f61d7ec99837b7aa0 # v2.13.2
-        with:
-          json-summary-path: coverage/coverage-summary.json
-          json-final-path: coverage/coverage-final.json
-          file-coverage-mode: changes-affected
-
-  # The engines floor (package.json: node >=20): the unit suite on the oldest
-  # supported Node. Node 22 is covered by the coverage run in `check`.
-  test-node20:
-    name: Test (Node 20)
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    timeout-minutes: 15
+  # Version-only PRs (a release bump): Fast plus a check that the packed tarball installs and starts.
+  version-smoke:
+    name: Packed install smoke
+    needs: [changes, fast]
+    if: needs.changes.outputs.class == 'version'
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -204,19 +218,26 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install dependencies (locked)
         run: npm ci --no-audit --no-fund
 
-      - name: Test
-        run: npm test
+      - name: Download dist
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
 
+      - name: Packed install smoke (zero runtime dependencies)
+        run: node scripts/packed-install-smoke.mjs
+
+  # Only when package.json or package-lock.json changed (and on main and tags, via ci-full.yml).
   audit:
     name: Dependency audit
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.class == 'full' && needs.changes.outputs.audit == 'true'
     timeout-minutes: 5
     runs-on: ubuntu-latest
     permissions:
@@ -230,19 +251,14 @@ jobs:
         with:
           node-version: 22
 
-      # Shipped (runtime) dependencies only; fails on a known high or critical
-      # advisory. Required by main's branch protection.
+      # Shipped (runtime) dependencies only; fails on a known high or critical advisory.
       - name: Audit runtime dependencies
         run: npm audit --omit=dev --audit-level=high
 
-  # Two explicit jobs, not a matrix: a matrix job skipped by a job-level `if`
-  # reports under the literal name `PTY E2E (${{ matrix.os }})`, so the required
-  # checks `PTY E2E (ubuntu-latest)` / `(macos-latest)` would never report on a
-  # Markdown-only PR.
   pty-ubuntu:
     name: PTY E2E (ubuntu-latest)
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+    needs: [changes, fast]
+    if: needs.changes.outputs.class == 'full'
     timeout-minutes: 15
     runs-on: ubuntu-latest
     permissions:
@@ -260,14 +276,14 @@ jobs:
       - name: Install dependencies (locked)
         run: npm ci --no-audit --no-fund
 
-      - name: Record toolchain and lockfile identity
-        run: node scripts/record-toolchain.mjs --verify-clean
-
       - name: Install tmux
         run: sudo apt-get update && sudo apt-get install -y tmux
 
-      - name: Build
-        run: npm run build
+      - name: Download dist
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
 
       - name: Packed install smoke (zero runtime dependencies)
         run: node scripts/packed-install-smoke.mjs
@@ -275,10 +291,55 @@ jobs:
       - name: PTY E2E
         run: npm run test:pty
 
+  # Large-repo budgets (#510), blocking: the built TUI against a generated fake gh (5,000 open PRs,
+  # 2,000 issues, a 3,000-file diff, a 400-comment conversation) at 300 ms per call. Fails on a slow
+  # first row or diff, a list that does not page to GitHub's 1,000-result cap (or pages a cursor
+  # twice), a whole-diff download, a lost conversation page, or peak RSS above 512 MB, and on any
+  # gh-call or page-count regression (test/perf/gh-calls.js). Budgets: docs/PERF_BUDGETS.md. The
+  # wall-clock TUI vitals and the 512 MB container budget run on main and version tags (ci-full.yml).
+  performance-budget:
+    name: Performance budget
+    needs: [changes, fast]
+    if: needs.changes.outputs.class == 'full'
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (locked)
+        run: npm ci --no-audit --no-fund
+
+      - name: Download dist
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      - name: Large-repo budgets
+        run: npm run test:perf
+
+  # macOS runner capacity is scarce (about 40% of runs never got a runner), so this job is off the
+  # default PR path (CI plan T2). On a PR it runs only when the diff touches terminal-input or PTY
+  # paths (`changes` output `macos`) or the PR carries the `macos` label; every push to main and every
+  # version tag run it from ci-full.yml. It is INFORMATIONAL: shown red or green, never suppressed, but
+  # it is not in `CI gate` needs and must not be added to ci-policy.json "blocking".
+  # Keep the job name: tooling and docs refer to it.
   pty-macos:
     name: PTY E2E (macos-latest)
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+    needs: [changes, fast]
+    if: >-
+      needs.changes.outputs.class == 'full' && (
+        needs.changes.outputs.macos == 'true' ||
+        contains(github.event.pull_request.labels.*.name, 'macos'))
     timeout-minutes: 20
     runs-on: macos-latest
     permissions:
@@ -296,11 +357,11 @@ jobs:
       - name: Install dependencies (locked)
         run: npm ci --no-audit --no-fund
 
-      - name: Record toolchain and lockfile identity
-        run: node scripts/record-toolchain.mjs --verify-clean
-
-      - name: Build
-        run: npm run build
+      - name: Download dist
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
 
       - name: Packed install smoke (zero runtime dependencies)
         run: node scripts/packed-install-smoke.mjs
@@ -308,186 +369,26 @@ jobs:
       - name: PTY E2E
         run: npm run test:pty
 
-  # TUI memory budget (#311): the Focus -> PRs -> detail -> diff journey inside a
-  # hard 512 MB container. Fails if the container OOMs or lazyhub's peak RSS
-  # exceeds LAZYHUB_RSS_BUDGET_MB (default lives in test/pty/memory.js). The second
-  # run (LAZYHUB_SCALE=1) uses a 1,200-PR / 1,000-file-diff fixture: the PR list
-  # must page past the first 100 rows and stay inside the same RSS budget. Both
-  # journeys share one install, build and node-pty rebuild.
-  memory-budget:
-    name: TUI memory budget (512 MB)
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    timeout-minutes: 20
+  # The one check to require. It passes when every job it needs succeeded or was skipped by the path
+  # rules, and fails on any failure or cancellation. Informational jobs (macOS PTY) are not here.
+  gate:
+    name: CI gate
+    needs: [changes, fast, tests, site, version-smoke, audit, pty-ubuntu, performance-budget]
+    if: always()
+    timeout-minutes: 5
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    env:
-      NODE_IMAGE: node:22-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
+    permissions: {}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies (locked)
-        run: npm ci --no-audit --no-fund
-
-      - name: Build
-        run: npm run build
-
-      - name: Rebuild node-pty for the container libc
-        # The runner (ubuntu-26.04) compiles pty.node against a newer glibc than
-        # node:22-bookworm has, so the host-built binary cannot load in the
-        # container (#358). Rebuild it inside the same image, without the
-        # memory cap (node-gyp needs more than 512 MB).
+      - name: Every needed job passed or was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
         run: |
           set -euo pipefail
-          docker run --rm -v "$PWD:/app" -w /app "$NODE_IMAGE" \
-            npm rebuild node-pty
-
-      - name: Journey under a 512 MB limit
-        run: |
-          set -euo pipefail
-          docker run --rm -m 512m --memory-swap 512m \
-            -v "$PWD:/app" -w /app "$NODE_IMAGE" \
-            node test/pty/memory.js
-
-      - name: Scale journey under a 512 MB limit
-        run: |
-          set -euo pipefail
-          docker run --rm -m 512m --memory-swap 512m -e LAZYHUB_SCALE=1 \
-            -v "$PWD:/app" -w /app "$NODE_IMAGE" \
-            node test/pty/memory.js
-
-  # Large-repo budgets (#510): the built TUI against a generated fake gh (5,000 open PRs, 2,000
-  # issues, a 3,000-file diff, a 400-comment conversation) at 300 ms per call. Fails on a slow first
-  # row or diff, a list that does not page to GitHub's 1,000-result cap (or pages a cursor twice),
-  # a whole-diff download, a lost conversation page, or peak RSS above 512 MB. Budgets and the
-  # measured baseline: docs/PERF_BUDGETS.md. Make it a required check once it has been stable a week.
-  performance-budget:
-    name: Performance budget
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    timeout-minutes: 20
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies (locked)
-        run: npm ci --no-audit --no-fund
-
-      - name: Build
-        run: npm run build
-
-      - name: Large-repo budgets
-        run: npm run test:perf
-
-      # TUI vitals (#597 V6, #620): first frame, key-to-frame, FLASH, CLEAR, warm-path gh calls and
-      # idle wakeups, all gated (docs/PERF_BUDGETS.md, "TUI vitals").
-      - name: TUI vitals
-        run: npm run vitals
-
-  # Terminal portability (#311): ASCII-only, uncolored 80x24 journey on TERM=linux.
-  portability-smoke:
-    name: TERM=linux PTY smoke
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    timeout-minutes: 10
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies (locked)
-        run: npm ci --no-audit --no-fund
-
-      - name: Build
-        run: npm run build
-
-      - name: TERM=linux, LANG=C, NO_COLOR journey at 80x24
-        run: npm run test:portability
-
-  # musl libc (#311): build and packed-install smoke on Alpine / Node 20 (the
-  # engines floor). node-pty is a dev-only native module, so scripts are skipped.
-  alpine-smoke:
-    name: Alpine (musl) smoke
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    timeout-minutes: 15
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    env:
-      NODE_IMAGE: node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Build and packed-install smoke on node:20-alpine
-        run: |
-          set -euo pipefail
-          docker run --rm -v "$PWD:/app" -w /app "$NODE_IMAGE" sh -c '
-            set -eu
-            npm ci --ignore-scripts --no-audit --no-fund
-            npm run build
-            node scripts/packed-install-smoke.mjs
-            node dist/lazyhub.js --version'
-
-  windows-smoke:
-    name: Windows smoke
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    timeout-minutes: 15
-    runs-on: windows-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies (locked)
-        run: npm ci --no-audit --no-fund
-
-      - name: Record toolchain and lockfile identity
-        run: node scripts/record-toolchain.mjs --verify-clean
-
-      - name: Build
-        run: npm run build
-
-      - name: Packed install smoke (zero runtime dependencies)
-        run: node scripts/packed-install-smoke.mjs
-
-      - name: Verify CLI starts
-        shell: pwsh
-        run: |
-          node dist/lazyhub.js --version
-          node dist/lazyhub.js status --format json
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key)\t\(.value.result)"'
+          bad=$(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key')
+          if [ -n "$bad" ]; then
+            echo "::error::Not green: $bad"
+            exit 1
+          fi
+          # `changes` is never skipped: a skip there would let everything else skip too.
+          [ "$(echo "$NEEDS" | jq -r '.changes.result')" = success ]

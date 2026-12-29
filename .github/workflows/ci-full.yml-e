@@ -1,0 +1,407 @@
+name: CI full
+
+# The complete suite: everything the lean PR pipeline (ci.yml) leaves out, plus everything it runs.
+# Called by ci-main.yml (every push to main) and ci-nightly.yml (schedule and manual runs); it has no
+# triggers of its own. A failure here is a visible red run on main or the nightly, never a PR check
+# (epic #895, CI plan T2/T6). Budget values are unchanged from the PR pipeline: only where they run moved.
+# Job names are stable: tooling and docs refer to them.
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  # Lint, typecheck, generated-site check and the one build. Heavy jobs reuse dist/ instead of rebuilding.
+  fast:
+    name: Fast
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      # Installs exactly the committed package-lock.json (docs/RELEASING.md, "Dependency graph").
+      - name: Install dependencies (locked)
+        run: npm ci --no-audit --no-fund
+
+      - name: Record toolchain and lockfile identity
+        run: node scripts/record-toolchain.mjs --verify-clean
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Generated site is current
+        run: node scripts/gen-site.mjs --check
+
+      - name: Build
+        run: npm run build
+
+      - name: Upload dist
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          retention-days: 1
+          if-no-files-found: error
+
+  # The single full-suite run on Node 22 with coverage. It enforces the floors in vite.config.js and
+  # uploads the report; nothing is posted on PRs. The vitest globalSetup builds dist/ itself.
+  coverage:
+    name: Check (Node 22, coverage)
+    timeout-minutes: 25
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (locked)
+        run: npm ci --no-audit --no-fund
+
+      - name: Test with coverage
+        run: npm run test:coverage
+
+      - name: Upload coverage artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # The engines floor (package.json: node >=20): the unit suite on the oldest supported Node.
+  test-node20:
+    name: Test (Node 20)
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies (locked)
+        run: npm ci --no-audit --no-fund
+
+      - name: Test
+        run: npm test
+
+  audit:
+    name: Dependency audit
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # Shipped (runtime) dependencies only; fails on a known high or critical advisory.
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  # Two explicit jobs, not a matrix, so each keeps a literal, stable check name.
+  pty-ubuntu:
+    name: PTY E2E (ubuntu-latest)
+    needs: fast
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (locked)
+        run: npm ci --no-audit --no-fund
+
+      - name: Install tmux
+        run: sudo apt-get update && sudo apt-get install -y tmux
+
+      - name: Download dist
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      - name: Packed install smoke (zero runtime dependencies)
+        run: node scripts/packed-install-smoke.mjs
+
+      - name: PTY E2E
+        run: npm run test:pty
+
+  pty-macos:
+    name: PTY E2E (macos-latest)
+    needs: fast
+    timeout-minutes: 20
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (locked)
+        run: npm ci --no-audit --no-fund
+
+      - name: Download dist
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      - name: Packed install smoke (zero runtime dependencies)
+        run: node scripts/packed-install-smoke.mjs
+
+      - name: PTY E2E
+        run: npm run test:pty
+
+  # TUI memory budget (#311): the Focus -> PRs -> detail -> diff journey inside a hard 512 MB
+  # container. Fails if the container OOMs or lazyhub's peak RSS exceeds LAZYHUB_RSS_BUDGET_MB (default
+  # in test/pty/memory.js). The second run (LAZYHUB_SCALE=1) uses a 1,200-PR / 1,000-file-diff fixture:
+  # the PR list must page past the first 100 rows and stay inside the same RSS budget.
+  memory-budget:
+    name: TUI memory budget (512 MB)
+    needs: fast
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      NODE_IMAGE: node:22-bookworm@sha256:9e8b1147e80ab337b0f2f41bfac690fea276ca07260da6131096cee403152d63
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (locked)
+        run: npm ci --no-audit --no-fund
+
+      - name: Download dist
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      - name: Rebuild node-pty for the container libc
+        # The runner compiles pty.node against a newer glibc than node:22-bookworm has, so the
+        # host-built binary cannot load in the container (#358). Rebuild it inside the same image,
+        # without the memory cap (node-gyp needs more than 512 MB).
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/app" -w /app "$NODE_IMAGE" \
+            npm rebuild node-pty
+
+      - name: Journey under a 512 MB limit
+        run: |
+          set -euo pipefail
+          docker run --rm -m 512m --memory-swap 512m \
+            -v "$PWD:/app" -w /app "$NODE_IMAGE" \
+            node test/pty/memory.js
+
+      - name: Scale journey under a 512 MB limit
+        run: |
+          set -euo pipefail
+          docker run --rm -m 512m --memory-swap 512m -e LAZYHUB_SCALE=1 \
+            -v "$PWD:/app" -w /app "$NODE_IMAGE" \
+            node test/pty/memory.js
+
+  # Large-repo budgets (#510): the built TUI against a generated fake gh (5,000 open PRs, 2,000 issues,
+  # a 3,000-file diff, a 400-comment conversation) at 300 ms per call. Budgets and baseline:
+  # docs/PERF_BUDGETS.md. Also runs on every PR (ci.yml) as "Performance budget".
+  performance-budget:
+    name: Performance budget
+    needs: fast
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (locked)
+        run: npm ci --no-audit --no-fund
+
+      - name: Download dist
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      - name: Large-repo budgets
+        run: npm run test:perf
+
+  # TUI vitals (#597 V6, #620): first frame, key-to-frame, FLASH, CLEAR, warm-path gh calls and idle
+  # wakeups, all gated (docs/PERF_BUDGETS.md, "TUI vitals"). Wall-clock, so it runs here and not on PRs.
+  perf-vitals:
+    name: TUI vitals
+    needs: fast
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (locked)
+        run: npm ci --no-audit --no-fund
+
+      - name: Download dist
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      - name: TUI vitals
+        run: npm run vitals
+
+  # Terminal portability (#311): ASCII-only, uncolored 80x24 journey on TERM=linux.
+  portability-smoke:
+    name: TERM=linux PTY smoke
+    needs: fast
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (locked)
+        run: npm ci --no-audit --no-fund
+
+      - name: Download dist
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      - name: TERM=linux, LANG=C, NO_COLOR journey at 80x24
+        run: npm run test:portability
+
+  # musl libc (#311): build and packed-install smoke on Alpine / Node 20 (the engines floor).
+  # node-pty is a dev-only native module, so scripts are skipped. Builds in the container on purpose.
+  alpine-smoke:
+    name: Alpine (musl) smoke
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      NODE_IMAGE: node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and packed-install smoke on node:20-alpine
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/app" -w /app "$NODE_IMAGE" sh -c '
+            set -eu
+            npm ci --ignore-scripts --no-audit --no-fund
+            npm run build
+            node scripts/packed-install-smoke.mjs
+            node dist/lazyhub.js --version'
+
+  # Builds on Windows on purpose: it proves the Windows build, not just a reused artifact.
+  windows-smoke:
+    name: Windows smoke
+    timeout-minutes: 15
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (locked)
+        run: npm ci --no-audit --no-fund
+
+      - name: Record toolchain and lockfile identity
+        run: node scripts/record-toolchain.mjs --verify-clean
+
+      - name: Build
+        run: npm run build
+
+      - name: Packed install smoke (zero runtime dependencies)
+        run: node scripts/packed-install-smoke.mjs
+
+      - name: Verify CLI starts
+        shell: pwsh
+        run: |
+          node dist/lazyhub.js --version
+          node dist/lazyhub.js status --format json
