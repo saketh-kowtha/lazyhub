@@ -188,6 +188,7 @@ timeout_ms = 60000</code></pre>
     </table>
     </div>
     <p>The review commands take <code>--repo owner/name</code> when you are not in a clone. Run <code>lazyhub queue --help</code> for the options of each command. <code>lazyhub --help</code> lists every command.</p>
+    <p>To keep output small for a model, add <code>--compact</code> (a documented preset per command) or <code>--fields a,b.c</code> (only those fields of <code>data</code>). The MCP review tools take the same two inputs as <code>compact: true</code> and a <code>fields</code> list. The envelope, <code>complete</code>, <code>notices</code> and paging cursors are always kept, and an unknown field is an <code>invalid_args</code> error that lists the valid names.</p>
 
     <h2 id="env">Environment variables</h2>
     <div class="table-wrap">
