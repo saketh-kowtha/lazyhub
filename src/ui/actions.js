@@ -35,6 +35,7 @@ import { checkoutBranch, getRepoInfo } from '../executor.js'
 // Writes are declared (R3 #481): each refreshes exactly the reads it changes.
 import { mergePRDeclared, closePRDeclared, reviewPRDeclared, enableAutoMergeDeclared, disableAutoMergeDeclared } from '../data/mutations/prs.js'
 import { getActionConfig } from '../config/actions.js'
+import { EXPLORER_ACTIONS, dispatchExplorerAction, explorerAvailable } from '../shell/explorerChords.js'
 import { copyToClipboard } from '../services/platform.js'
 import { sanitize } from '../utils.js'
 import { actionScopeMatches, buildEffectiveActionKeys } from '../config/keymap.js'
@@ -241,6 +242,9 @@ function ownsScope(actionScope, scopes) {
   return String(actionScope || '').split(',').some(declared => declared !== 'list' && scopes.includes(declared))
 }
 
+// A two-key chord: a prefix (`g`, or a modified key such as `Ctrl+W`, #788) and one plain key.
+const CHORD_RE = /^(Ctrl\+\S|\S) (\S)$/
+
 /**
  * Continuations of a prefix key (e.g. `g`) valid in a context, for the which-key popup.
  * @param {string} prefix prefix key
@@ -255,7 +259,7 @@ export function prefixContinuations(prefix, pane, view, config = getActionConfig
   for (const [id, action] of Object.entries(config?.actions || {})) {
     if (!scopes.some(s => actionScopeMatches(action.scope, s))) continue
     for (const token of boundKeys(id, config)) {
-      const m = token.match(/^(\S) (\S)$/)
+      const m = token.match(CHORD_RE)
       if (m && m[1] === prefix) {
         out.push({ key: m[2], label: action.label || id, actionId: id, global: action.scope === 'global' })
       }
@@ -278,7 +282,7 @@ export function registeredPrefixes(config = getActionConfig()) {
     prefixes = new Set()
     for (const id of Object.keys(config?.actions || {})) {
       for (const token of boundKeys(id, config)) {
-        const m = token.match(/^(\S) \S$/)
+        const m = token.match(CHORD_RE)
         if (m) prefixes.add(m[1])
       }
     }
@@ -580,6 +584,26 @@ export function buildActions({ onNavigate, onTheme, onClose, onQuit, themes = []
       context:  'global',
       keys:     [],
       run:      () => { onNavigate({ pane: p }); onClose() },
+    })
+  }
+
+  // Explorer chords (Ctrl+W h/l/</>, #788): listed only while an explorer pane listens (#709).
+  const explorerLabels = {
+    'go.explorer-left': ['Explorer: focus left', 'Move focus to the explorer\'s left column'],
+    'go.explorer-right': ['Explorer: focus right', 'Move focus to the explorer\'s right column'],
+    'go.explorer-shrink': ['Explorer: narrower', 'Shrink the explorer column'],
+    'go.explorer-grow': ['Explorer: wider', 'Grow the explorer column'],
+  }
+  for (const id of EXPLORER_ACTIONS) {
+    actions.push({
+      id,
+      label:    explorerLabels[id][0],
+      hint:     explorerLabels[id][1],
+      category: 'navigation',
+      context:  'global',
+      keys:     [],
+      when:     () => explorerAvailable(),
+      run:      () => { onClose(); dispatchExplorerAction(id) },
     })
   }
 

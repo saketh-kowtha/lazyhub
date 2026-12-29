@@ -41,7 +41,8 @@ export function useChords() {
     setPrefixPopup(null)
   }, [])
   const armPrefixChord = useCallback((prefix, items) => {
-    armPrefix(prefix, items.filter(c => c.global).map(c => c.key))
+    // A modified prefix (Ctrl+W) swallows every key until it ends: an unknown continuation leaks nowhere.
+    armPrefix(prefix, items.filter(c => c.global).map(c => c.key), { swallowAll: prefix.startsWith('Ctrl+') })
     setPrefixPopup({ prefix, items })
     clearTimeout(prefixTimerRef.current)
     prefixTimerRef.current = setTimeout(() => { disarmPrefix(); setPrefixPopup(null) }, CHORD_WINDOW_MS)

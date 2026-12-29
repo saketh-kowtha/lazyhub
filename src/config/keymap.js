@@ -40,7 +40,9 @@ function normalizeKeyName(/** @type {any} */ name) {
   if (shift) return `Shift+${shift[1].toUpperCase()}`
   const meta = lower.match(/^m-(.+)$/)
   if (meta) return `Meta+${meta[1].toUpperCase()}`
-  if (raw.length === 1) return raw
+  // `Ctrl+w` and `ctrl+W` are the same key as the `Ctrl+W` an event reports (a chord prefix, #788).
+  const plain = raw.match(/^ctrl\+(.)$/i)
+  if (plain) return `Ctrl+${plain[1].toUpperCase()}`
   return raw
 }
 
@@ -52,6 +54,8 @@ export function normalizeKeyToken(/** @type {any} */ token) {
   const raw = String(token || '').trim()
   if (!raw) return ''
   if (raw === '<space><space>') return raw
+  // A spaced chord (`g l`, `Ctrl+w h`): each key normalised, one space between.
+  if (/\s/.test(raw)) return raw.split(/\s+/).map(normalizeKeyName).join(' ')
   return normalizeKeyName(raw)
 }
 
@@ -256,9 +260,10 @@ export function useActionResolver(scopes, config) {
  * Arm a prefix. `continuations` are the keys that complete it.
  * @param {string} prefix the prefix key
  * @param {Iterable<string>} continuations keys that complete the prefix
+ * @param {{ swallowAll?: boolean }} [opts] swallowAll: no key reaches a view while armed
  */
-export function armPrefix(prefix, continuations) {
-  focusRouter.armPrefix(prefix, continuations)
+export function armPrefix(prefix, continuations, opts) {
+  focusRouter.armPrefix(prefix, continuations, opts)
 }
 
 /** Clear any armed prefix. */

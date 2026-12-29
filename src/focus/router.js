@@ -181,10 +181,12 @@ export function createFocusRouter({ onError = reportContained, now = Date.now } 
      * Arm a prefix. `continuations` are the keys that complete it.
      * @param {string} prefix the prefix key
      * @param {Iterable<string>} continuations keys that complete the prefix
-     * @param {{ ttlMs?: number }} [opts] optional expiry (the app may own its own timer)
+     * @param {{ ttlMs?: number, swallowAll?: boolean }} [opts] ttlMs: optional expiry (the app may own its own
+     *   timer); swallowAll: every key until the prefix ends belongs to it, so an unknown continuation never
+     *   reaches a view (modified prefixes such as Ctrl+W, #788)
      */
-    armPrefix(prefix, continuations, { ttlMs } = {}) {
-      armed = { prefix, continuations: new Set(continuations), expiresAt: ttlMs == null ? NO_TTL : now() + ttlMs }
+    armPrefix(prefix, continuations, { ttlMs, swallowAll = false } = {}) {
+      armed = { prefix, continuations: new Set(continuations), swallowAll, expiresAt: ttlMs == null ? NO_TTL : now() + ttlMs }
     },
 
     /** Clear any armed prefix. */
@@ -207,7 +209,7 @@ export function createFocusRouter({ onError = reportContained, now = Date.now } 
     prefixConsumes(input, key = {}) {
       const a = liveArmed()
       if (!a) return false
-      if (key.escape) return true
+      if (key.escape || a.swallowAll) return true
       return a.continuations.has(input)
     },
 
