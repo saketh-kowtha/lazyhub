@@ -137,7 +137,7 @@ describe('lazyhub review commands --json (#627)', () => {
   it('--help prints the command usage and exits 0', async () => {
     const r = await cli('why-red', ['--help'])
     expect(r.code).toBe(EXIT.OK)
-    expect(r.stdout).toBe(REVIEW_USAGE)
+    expect(r.stdout.startsWith(REVIEW_USAGE)).toBe(true)
     for (const [command] of REVIEW_COMMANDS) expect(REVIEW_USAGE).toContain(`  ${command}`)
   })
 

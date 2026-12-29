@@ -18,6 +18,9 @@ import { join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'smol-toml'
 import { USAGE } from '../src/cli/usage.js'
+import { renderAgentGuide } from '../src/cli/help.js'
+import { EXAMPLES, exampleCommandLine } from '../src/cli/review-examples.js'
+import { REVIEW_EXAMPLE_OUTPUT } from '../src/cli/review-examples.generated.js'
 import { TOOLS, TOOL_ALIASES } from '../src/daemon/mcp-adapter.js'
 import { renderAgentsMd, renderSkill } from '../src/skill/skill.js'
 
@@ -25,8 +28,14 @@ const ROOT = new URL('../', import.meta.url)
 const TOML_PATH = fileURLToPath(new URL('src/config/defaultConfig.toml', ROOT))
 const SITE_DIR = fileURLToPath(new URL('site/', ROOT))
 const SEARCH_INDEX = join(SITE_DIR, 'assets', 'search-index.json')
-/** Generated page -> the marker name its table block lives between. */
-const GENERATED = { 'docs/keybindings.html': ['keys'], 'docs/configuration.html': ['config'], 'docs/ai.html': ['agents-md'], 'docs/agents.html': ['agents-mcp'] }
+/** Generated page -> the marker names its generated blocks live between. */
+const GENERATED = {
+  'docs/keybindings.html': ['keys'],
+  'docs/configuration.html': ['config'],
+  'docs/ai.html': ['agents-md'],
+  'docs/agents.html': ['agents-mcp'],
+  'docs/cli.html': ['agent-guide', 'review-examples'],
+}
 /** The Claude Code plugin's skill is the same text `lazyhub skill install` writes (#830). */
 const PLUGIN_SKILL = fileURLToPath(new URL('integrations/claude-code/skills/lazyhub/SKILL.md', ROOT))
 const REPO = 'https://github.com/saketh-kowtha/lazyhub'
@@ -242,6 +251,18 @@ ${body}
   const panes = Object.entries(defaults.panes || {}).map(([id, p]) => `${id}`).join(', ')
   return `    <p class="muted">Built from <code>src/config/defaultConfig.toml</code> (panes: ${esc(panes)}). Any key you leave out keeps this value.</p>
 ${blocks}`
+}
+
+/** `lazyhub help agents` as a code block (#828): the same text the command prints. */
+export function renderAgentGuideHtml() {
+  return `    <pre><code>${esc(renderAgentGuide().trimEnd())}</code></pre>`
+}
+
+/** The worked example of each review command (#828): its command line and the sample output. */
+export function renderReviewExamplesHtml() {
+  return Object.keys(EXAMPLES).map(command => `    <p><strong><code>${esc(command)}</code></strong></p>
+    <pre><code>$ ${esc(exampleCommandLine(command))}
+${esc(REVIEW_EXAMPLE_OUTPUT[command].join('\n'))}</code></pre>`).join('\n')
 }
 
 /**
@@ -519,7 +540,14 @@ function htmlFiles(dir, prefix = '') {
 export function build() {
   const defaults = readDefaults()
   const tomlText = readFileSync(TOML_PATH, 'utf8')
-  const inner = { keys: renderKeysHtml(defaults), config: renderConfigHtml(defaults, tomlText), 'agents-md': renderAgentsMdHtml(), 'agents-mcp': renderMcpSnippetsHtml() }
+  const inner = {
+    keys: renderKeysHtml(defaults),
+    config: renderConfigHtml(defaults, tomlText),
+    'agents-md': renderAgentsMdHtml(),
+    'agents-mcp': renderMcpSnippetsHtml(),
+    'agent-guide': renderAgentGuideHtml(),
+    'review-examples': renderReviewExamplesHtml(),
+  }
   // Redirect stubs for old URLs (guide.html and friends) carry no layout and stay out of search.
   const isRedirect = rel => /<meta http-equiv="refresh"/i.test(readFileSync(join(SITE_DIR, rel), 'utf8'))
   const pages = htmlFiles(SITE_DIR).filter(rel => !isRedirect(rel)).map(rel => {
