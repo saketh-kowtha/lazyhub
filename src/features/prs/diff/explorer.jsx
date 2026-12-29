@@ -55,12 +55,12 @@ export function fitMiddle(text, width) {
 /**
  * The text of one tree row, exactly `width` cells wide.
  * @param {object} row a `model.window` row
- * @param {{ width: number, selected: boolean, focused: boolean, count?: number, viewed?: { states: Map<string, string>, saving: Set<string> } }} options
+ * @param {{ width: number, selected: boolean, count?: number, viewed?: { states: Map<string, string>, saving: Set<string> } }} options
  *   `viewed` adds the V column (right-aligned, two cells); without it the row has none
  * @returns {string} the row
  */
-export function treeRowText(row, { width, selected, focused, count, drafts, viewed }) {
-  const lead = `${selected && focused ? GLYPH.cursor : ' '}${'  '.repeat(row.depth)}`
+export function treeRowText(row, { width, selected, count, drafts, viewed }) {
+  const lead = `${selected ? GLYPH.cursor : ' '}${'  '.repeat(row.depth)}`
   const marker = row.type === 'dir' ? `${row.collapsed ? GLYPH.closed : GLYPH.open} ` : '  '
   const name = sanitizePath(row.type === 'dir' ? `${row.name}/` : row.name)
   const suffix = row.type === 'dir' && row.collapsed ? ` (${row.fileCount})` : `${drafts ? ` D${drafts}` : ''}${count ? ` C${count}` : ''}`
@@ -107,7 +107,7 @@ export function ExplorerTree({ window: view, cursor, focused, width, divider, he
     const row = rows[i]
     if (!row) return <Text key={`pad${i}`}>{' '.repeat(width)}</Text>
     const selected = row.index === cursor
-    const text = treeRowText(row, { width, selected, focused, count: annotationCounts?.get(row.path), drafts: draftCounts?.get(row.path), viewed })
+    const text = treeRowText(row, { width, selected, count: annotationCounts?.get(row.path), drafts: draftCounts?.get(row.path), viewed })
     if (selected && focused) return <Text key={row.index} color={t.ui.selected} backgroundColor={t.ui.headerBg} bold>{text}</Text>
     if (selected) return <Text key={row.index} color={t.ui.muted}>{text}</Text>
     return <Text key={row.index} color={focused ? (row.type === 'dir' ? t.ui.muted : t.diff.ctxFg) : t.ui.dim}>{text}</Text>
@@ -118,7 +118,7 @@ export function ExplorerTree({ window: view, cursor, focused, width, divider, he
       borderStyle={divider ? 'single' : undefined} borderTop={false} borderBottom={false} borderLeft={false}
       borderColor={focused ? t.ui.selected : t.ui.border}
     >
-      <Text color={focused ? t.ui.selected : t.ui.dim} bold={focused}>{fitCell(`Files ${fileCount}${more}${empty ? '  loading…' : ''}${viewed?.ready ? `  ${viewed.count}/${totalFiles || fileCount} viewed` : ''}`, width)}</Text>
+      <Text color={focused ? t.ui.selected : t.ui.dim} bold={focused}>{fitCell(`${focused ? GLYPH.cursor : ' '} Files ${fileCount}${more}${empty ? '  loading…' : ''}${viewed?.ready ? `  ${viewed.count}/${totalFiles || fileCount} viewed` : ''}`, width)}</Text>
       {body}
       <Text color={focused ? t.ui.muted : t.ui.dim}>{treeStatusText(selectedRow, width)}</Text>
     </Box>
@@ -126,12 +126,11 @@ export function ExplorerTree({ window: view, cursor, focused, width, divider, he
 }
 
 /**
- * The patch side's one-line header while the explorer is open: the file under the cursor.
- * @param {{ file: object|undefined, focused: boolean, width: number }} props
+ * The patch side's one-line header while the explorer is open. It carries the focus cue (a marker,
+ * not only colour) and names no file: the file header under it already shows the path and counts once.
+ * @param {{ focused: boolean, width: number }} props
  */
-export function PatchHeader({ file, focused, width }) {
+export function PatchHeader({ focused, width }) {
   const { t } = useTheme()
-  const counts = file ? `  +${file.addCount} -${file.delCount}` : ''
-  const text = file ? `${fitMiddle(sanitizePath(file.filename), Math.max(1, width - displayWidth(counts)))}${counts}` : ''
-  return <Text color={focused ? t.ui.selected : t.ui.dim} bold={focused}>{fitCell(text, width)}</Text>
+  return <Text color={focused ? t.ui.selected : t.ui.dim} bold={focused}>{fitCell(`${focused ? GLYPH.cursor : ' '} Diff`, width)}</Text>
 }

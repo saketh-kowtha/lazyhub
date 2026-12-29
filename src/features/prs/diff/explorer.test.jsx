@@ -306,10 +306,11 @@ describe('explorer open by default', () => {
     expect(currentState.layout.split).toBe(true)
     expect(currentState.explorerFocus).toBe('patch')
     expect(view.lastFrame()).toContain('Files')
+    await waitForExpectation(() => expect(currentState.treeCursor).toBe(1)) // the cursor sits on the file in view (row 0 is src/)
     const before = currentState.cursor
     await sendInput('j')
     expect(currentState.cursor).toBe(before + 1)
-    expect(currentState.treeCursor).toBe(0)
+    expect(currentState.treeCursor).toBe(1)
   })
 
   it.each([80, 90])('auto stays closed at %i columns', async (columns) => {
@@ -347,5 +348,20 @@ describe('explorer open by default', () => {
   it('shows the T tree hint in the diff footer', () => {
     const hint = contextFooterHints('prs', 'diff', {}).find(h => h.id === 'diff.tree')
     expect(hint).toMatchObject({ key: 'T' })
+  })
+
+  it('marks the focused side and keeps the tree cursor marker unfocused (not only colour)', async () => {
+    explorerMode.value = 'auto'
+    mountWidth.columns = 120
+    const view = mount(PATHS, 100)
+    await waitForExpectation(() => expect(currentState?.showTree).toBe(true))
+    const lines = () => view.lastFrame().split('\n')
+    expect(currentState.explorerFocus).toBe('patch')
+    expect(lines().some(l => l.includes('▶ Diff'))).toBe(true)
+    expect(lines().some(l => l.includes('▶ Files'))).toBe(false)
+    expect(lines().some(l => l.startsWith('▶') && l.includes('a.js'))).toBe(true) // tree cursor row keeps its marker while unfocused
+    await tab()
+    await waitForExpectation(() => expect(lines().some(l => l.includes('▶ Files'))).toBe(true))
+    expect(lines().some(l => l.includes('▶ Diff'))).toBe(false)
   })
 })

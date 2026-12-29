@@ -412,6 +412,14 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     revealInTree(files[focusFile]?.filename)
   }
 
+  // A tree that opened by default (not through `T`) puts its cursor on the file in view once the list arrives.
+  const revealedDefault = useRef(!showTree)
+  useEffect(() => {
+    if (!showTree || revealedDefault.current || !files[focusFile]) return
+    revealedDefault.current = true
+    revealInTree(files[focusFile].filename)
+  }) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Fold state changed for many folders: rebuild once and keep the cursor on its row, or the folder hiding it.
   const refold = (next, row) => {
     const rebuilt = createTreeModel(treeInput.current, { collapsed: next })
