@@ -387,7 +387,7 @@ describe('review tools over the MCP handler (#603)', () => {
     expect(by.merge_readiness.inputSchema.required).toEqual(['number'])
     expect(by.file_history.inputSchema.required).toEqual(['path'])
     expect(by.merged_prs.inputSchema.required).toEqual(['since'])
-    expect(Object.keys(by.merged_prs.inputSchema.properties)).toEqual(['repo', 'since', 'path', 'limit', 'cursor'])
+    expect(Object.keys(by.merged_prs.inputSchema.properties)).toEqual(['repo', 'since', 'path', 'limit', 'cursor', 'fields', 'compact'])
     expect(by.pr_evidence.inputSchema.required).toEqual(['number'])
     expect(by.review_queue.inputSchema.required).toBeUndefined()
   })

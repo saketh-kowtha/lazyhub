@@ -20,6 +20,7 @@ import { sanitizeRaw } from '../utils-core.js'
 import { cleanDeep } from './clean.js'
 import { errorClass } from './error-class.js'
 import { finalizeTruncation, truncationNotice } from './truncation.js'
+import { COMPACT_FIELDS, checkFields, hasPath, selectFields } from './fields.js'
 import { claimsCheck, collisions, defaultReads, fileHistory, mergeReadinessTool, mergedPrs, prEvidence, reviewQueue, reviewStory, whyCiRed } from './tools.js'
 
 /** Version of the envelope and of every tool's `data` shape. Additive changes keep 1. */
@@ -278,12 +279,19 @@ export const reviewToolByName = name => BY_NAME.get(name) || null
 /** @param {string} command */
 export const reviewToolByCommand = command => BY_COMMAND.get(command) || null
 
+/** Inputs every tool accepts besides its own (#826): shrink `data`, never the envelope. */
+const SHAPING_SCHEMA = {
+  fields: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 60, description: 'Keep only these fields of `data`, as dot paths (e.g. ["state", "checks.name"]); a path through a list applies to every item. The envelope (complete, notices, untrusted) is always kept. An unknown name is an error that lists the valid ones. Wins over compact.' },
+  compact: { type: 'boolean', description: 'Return the documented compact preset for this tool: the decision-relevant fields without long log excerpts, bodies, per-reason prose or URLs. Default false (the full document).' },
+}
+
 /**
  * The MCP `inputSchema` of a tool.
  * @param {ReviewTool} tool
  */
 export function inputSchema(tool) {
   const properties = Object.fromEntries(Object.entries(tool.inputs).map(([k, kind]) => [k, kind.schema]))
+  Object.assign(properties, SHAPING_SCHEMA)
   return { type: 'object', properties, ...(tool.required.length ? { required: tool.required } : {}), additionalProperties: true }
 }
 
@@ -316,6 +324,24 @@ export function validateInputs(tool, args) {
 }
 
 /**
+ * Validate `fields` and `compact` (#826), which every tool accepts. Returns the field list to
+ * keep (the preset for `compact`), or null for the full document.
+ * @param {ReviewTool} tool
+ * @param {unknown} args
+ * @returns {{mode: 'fields'|'compact', fields: string[]}|null}
+ */
+export function validateShaping(tool, args) {
+  const a = /** @type {Record<string, any>} */ (args && typeof args === 'object' ? args : {})
+  if (a.compact !== undefined && typeof a.compact !== 'boolean') throw new ReviewToolError(ERROR_CODES.INVALID_ARGUMENTS, 'compact must be true or false')
+  if (a.fields !== undefined) {
+    const { fields, problem } = checkFields(tool.name, a.fields)
+    if (problem || !fields) throw new ReviewToolError(ERROR_CODES.INVALID_ARGUMENTS, problem || 'invalid fields')
+    return { mode: 'fields', fields }
+  }
+  return a.compact ? { mode: 'compact', fields: COMPACT_FIELDS[tool.name] } : null
+}
+
+/**
  * Turn any failure inside a tool into a ReviewToolError with plain, scrubbed text.
  * @param {any} err
  */
@@ -330,6 +356,12 @@ function toToolError(err) {
 }
 
 /**
+ * What a continuation must repeat so the next page has the same shape (#827).
+ * @param {{mode: string, fields: string[]}|null} shaping
+ */
+const shapingCarry = shaping => (!shaping ? {} : shaping.mode === 'compact' ? { compact: true } : { fields: shaping.fields })
+
+/**
  * Run one review tool. Resolves to the cleaned envelope; rejects with a ReviewToolError.
  *
  * @param {string} name MCP tool name
@@ -340,6 +372,7 @@ export async function runReviewTool(name, rawArgs, { defaultRepo = process.env.G
   const tool = reviewToolByName(name)
   if (!tool) throw new ReviewToolError(ERROR_CODES.UNKNOWN_TOOL, `Unknown tool: ${sanitizeRaw(String(name)).slice(0, 80)}`)
   const args = validateInputs(tool, rawArgs === undefined ? {} : rawArgs)
+  const shaping = validateShaping(tool, rawArgs)
   let repo = null
   if (tool.usesRepo) {
     repo = args.repo || (isRepoSlug(defaultRepo) ? defaultRepo : null)
@@ -352,9 +385,9 @@ export async function runReviewTool(name, rawArgs, { defaultRepo = process.env.G
     throw toToolError(err)
   }
   const notices = [...(result.notices || [])]
-  // Every cut list (#827): where, how much was shown, why, and the exact call that continues it (or null).
-  const truncation = finalizeTruncation(tool, repo, args, result.truncation)
-  for (const t of truncation) notices.push(truncationNotice(t))
+  const truncation = finalizeTruncation(tool, repo, args, result.truncation, shapingCarry(shaping))
+  // The notice names the plain command, so it reads the same with or without --fields / --compact; `next` carries the shaping.
+  for (const t of finalizeTruncation(tool, repo, args, result.truncation)) notices.push(truncationNotice(t))
   // A partial read (#175) is never complete. Its list is bounded, and a cut says so (D16).
   const partial = Array.isArray(result.partial) ? result.partial : []
   if (partial.length > PARTIAL_MAX) notices.push(`partial lists the first ${PARTIAL_MAX} of ${partial.length} parts not read`)
@@ -362,6 +395,10 @@ export async function runReviewTool(name, rawArgs, { defaultRepo = process.env.G
     const text = sanitizeRaw(String(v ?? ''))
     return text.length > PARTIAL_TEXT_MAX ? `${text.slice(0, PARTIAL_TEXT_MAX)}…` : text
   }
+  const data = shaping ? selectFields(result.data, shaping.fields) : result.data
+  // A selection lists as untrusted only the fields still present in it.
+  const untrustedFields = [...new Set([...tool.untrusted, ...(result.untrusted || [])])]
+    .filter(path => !shaping || hasPath({ data }, path))
   return cleanDeep({
     schema_version: REVIEW_SCHEMA_VERSION,
     tool: tool.name,
@@ -373,8 +410,10 @@ export async function runReviewTool(name, rawArgs, { defaultRepo = process.env.G
     ...(truncation.length > 0 ? { truncation } : {}),
     // Present only when GitHub answered part of the read with errors: where, and why.
     ...(partial.length > 0 ? { partial: partial.slice(0, PARTIAL_MAX).map(p => ({ where: clip(p?.where), reason: clip(p?.reason) })) } : {}),
-    untrusted: { note: UNTRUSTED_NOTE, fields: [...new Set([...tool.untrusted, ...(result.untrusted || [])])] },
-    data: result.data,
+    // Present only for a selected result: its `data` holds just these fields (`compact` or a `fields` list).
+    ...(shaping ? { selection: shaping.mode === 'compact' ? { mode: 'compact' } : { mode: 'fields', fields: shaping.fields } } : {}),
+    untrusted: { note: UNTRUSTED_NOTE, fields: untrustedFields },
+    data,
   })
 }
 

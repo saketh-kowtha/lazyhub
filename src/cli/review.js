@@ -11,7 +11,7 @@
 
 import { headlessPreflight } from '../bootstrap.js'
 import { parseItemReference } from '../input-validation.js'
-import { ERROR_CODES, ReviewToolError, errorEnvelope, reviewToolByCommand, runReviewTool, validateInputs } from '../review-tools/index.js'
+import { ERROR_CODES, ReviewToolError, errorEnvelope, reviewToolByCommand, runReviewTool, validateInputs, validateShaping } from '../review-tools/index.js'
 import { sanitizeRaw } from '../utils-core.js'
 
 export const EXIT = Object.freeze({ OK: 0, GITHUB: 1, USAGE: 2, SETUP: 3 })
@@ -34,7 +34,7 @@ const PR_ARG = Object.fromEntries(REVIEW_COMMANDS)
 const POSITIONAL = /** @type {Record<string, string>} */ ({ 'file-history': 'path', merged: 'since' })
 
 /** Flags with a value: CLI spelling -> core input name and type. */
-const VALUE_FLAGS = /** @type {Record<string, {input: string, int?: boolean, only?: string[]}>} */ ({
+const VALUE_FLAGS = /** @type {Record<string, {input: string, int?: boolean, list?: boolean, only?: string[]}>} */ ({
   '--repo': { input: 'repo' },
   '--org': { input: 'org', only: ['queue'] },
   '--limit': { input: 'limit', int: true, only: ['queue', 'file-history', 'merged'] },
@@ -44,9 +44,10 @@ const VALUE_FLAGS = /** @type {Record<string, {input: string, int?: boolean, onl
   '--after-review-requested': { input: 'after_review_requested', only: ['queue'] },
   '--after-authored': { input: 'after_authored', only: ['queue'] },
   '--base-runs': { input: 'base_runs', int: true, only: ['why-red'] },
+  '--fields': { input: 'fields', list: true },
 })
 
-export const REVIEW_USAGE = `Usage: lazyhub <command> [<pr>] [--repo owner/name] --json
+export const REVIEW_USAGE = `Usage: lazyhub <command> [<pr>] [--repo owner/name] [--fields a,b.c | --compact] --json
 
 Read-only review commands for agents and scripts. Output is one JSON document
 (schema_version 1, see docs/CONTRACT.md); nothing is ever written to GitHub.
@@ -66,12 +67,29 @@ Read-only review commands for agents and scripts. Output is one JSON document
   merged <since> [--path P] [--limit N] [--cursor C]
                           PRs merged since YYYY-MM-DD, with merger and approvers
 
+Smaller output for a model context (the default is the full document; the envelope is always kept):
+  --fields a,b.c         keep only these fields of data (dot paths; a path through a list applies
+                         to every item); an unknown name is an error that lists the valid ones
+  --compact              keep the documented compact preset of the command (no long log excerpts,
+                         bodies, per-reason prose or URLs); --fields wins when both are given
+
 <pr> is 123, '#123', owner/name#123 or a pull request URL. A list that is cut
 (complete false) is named under truncation, with next.command to continue (null when it cannot). Without --repo the
 repository of the current directory (or the saved default) is used.
 
 Exit codes: 0 ok, 1 GitHub read failed, 2 invalid usage, 3 gh missing or not signed in.
 `
+
+/**
+ * A flag's value as the core input: a number for an integer flag (kept as text when it is not one,
+ * so the core reports it), a trimmed list for a comma-separated one.
+ * @param {{int?: boolean, list?: boolean}} spec
+ * @param {string} value
+ */
+function flagValue(spec, value) {
+  if (spec.list) return value.split(',').map(v => v.trim())
+  return spec.int && /^\d{1,6}$/.test(value) ? Number(value) : value
+}
 
 /**
  * @param {string} command
@@ -89,6 +107,11 @@ export function parseReviewArgs(command, argv, { hosts = [] } = {}) {
     const a = argv[i]
     if (a === '--help' || a === '-h') return { help: true, json }
     if (a === '--json') continue
+    if (a === '--compact') {
+      if (args.compact) return { json, error: '--compact may be given only once' }
+      args.compact = true
+      continue
+    }
     const eq = a.indexOf('=')
     const name = a.startsWith('--') && eq > 0 ? a.slice(0, eq) : a
     const spec = VALUE_FLAGS[name]
@@ -97,7 +120,7 @@ export function parseReviewArgs(command, argv, { hosts = [] } = {}) {
       if (args[spec.input] !== undefined) return { json, error: `${name} may be given only once` }
       const value = eq > 0 && name !== a ? a.slice(eq + 1) : argv[++i]
       if (value === undefined || value === '' || (name === a && value.startsWith('-'))) return { json, error: `${name} needs a value` }
-      args[spec.input] = spec.int ? (/^\d{1,6}$/.test(value) ? Number(value) : value) : value
+      args[spec.input] = flagValue(spec, value)
       continue
     }
     if (a.startsWith('-')) return { json, error: `unknown option: ${a.slice(0, 60)}` }
@@ -190,6 +213,7 @@ export async function runReviewCli(command, argv, { hosts = [], preflight = head
   }
   try {
     validateInputs(tool, parsed.args)
+    validateShaping(tool, parsed.args)
   } catch (err) {
     await report(io, tool.name, /** @type {ReviewToolError} */ (err), true)
     return EXIT.USAGE

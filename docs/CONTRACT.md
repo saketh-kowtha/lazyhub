@@ -287,7 +287,7 @@ Envelope (every successful result):
   result, `shown` how many it holds, `total` how many exist (null when unknown). `next` is
   `{cursor, command, mcp}` where a cursor continues the list: `command` is the exact
   `lazyhub <command> ... --cursor <c> --json` to run (`--repo` resolved, every other flag carried
-  over) and `mcp` is `{tool, arguments}` for the same call. Where nothing can continue the list
+  over, including `--fields` or `--compact`, so the next page has the same shape) and `mcp` is `{tool, arguments}` for the same call. Where nothing can continue the list
   (a GitHub limit such as 3000 PR files or 1000 search results, or a read lazyhub does not page),
   `next` is null and `reason` says how to narrow. `complete` is false whenever `truncation` is
   present, and each entry is repeated in `notices`. Cursor inputs exist only where the executor
@@ -318,6 +318,48 @@ Envelope (every successful result):
   - `file_history`: `{path, since, continued, total, last_changed, most_changed[{login, name, count, last_date}], commits[{oid, committed_date, headline, author_login, author_name, pr:{number, title}|null}], truncation:{capped, reason, next_cursor}, next_cursor}`. Capped at `limit` (default 300): `complete` is false, `next_cursor` continues, and `most_changed` and `last_changed` cover only the commits read; the notice names the exact next command.
   - `merged_prs`: `{since, path, search_total, items[{number, title, url, merged_at, merged_by, author, approvers[], approvers_complete?, path_unverified?}], truncation, next_cursor}`. Default 50 PRs, at most 1000 (GitHub search cap, said in `truncation`); `complete` is false while `next_cursor` is set, and the notice names the next command.
   - `review_story`: `{total_files, loaded_files, steps[{index, id, kind, title, why, since_review, files[]}], since_review:{status, reason, reviewed_commit, head, changed_files, approximate}}`.
+
+### Compact output and `fields` (#826)
+
+Every review tool takes two optional inputs that shrink `data` for a model context. The default
+(neither given) is the full document; within `schema_version` 1 no documented field is ever dropped
+from it. Output is already one minified line (CLI and MCP), so there is no whitespace to save.
+
+- `--fields a,b.c` (CLI) / `fields: ["a", "b.c"]` (MCP): keep only these fields of `data`. A field
+  is a dot path; a path through a list applies to every item; a path that names an object or list
+  keeps all of it. Keys keep their order and are never renamed or retyped. At most 60 fields.
+- `--compact` (CLI) / `compact: true` (MCP): the per-tool preset in `COMPACT_FIELDS`
+  (`src/review-tools/fields.js`): decision-relevant fields without long log excerpts, description
+  bodies, thread text, per-reason prose, repeated lists or raw URLs. Opt-in for `schema_version` 1.
+  Making it the default would be a `schema_version` 2 change.
+- `fields` wins when both are given.
+- The envelope (`schema_version`, `tool`, `repo`, `generated_at`, `complete`, `notices`, `partial`,
+  `untrusted`) is always kept, and so are the paging fields a preset needs (`next_cursor`,
+  `truncation`), so a selection never hides that a list is cut. A selected result adds
+  `selection`: `{"mode": "compact"}` or `{"mode": "fields", "fields": [...]}`; a full result has no
+  such key.
+- `untrusted.fields` lists only the paths still present after the selection.
+- A selected `data` validates against the tool's schema with `required` lifted
+  (`relaxSchema()` in `src/review-tools/fields.js`): every field becomes optional, types are
+  unchanged.
+- An unknown field is `INVALID_ARGUMENTS` (`error.class` `invalid_args`, CLI exit 2, MCP
+  `MCP_INVALID_ARGUMENTS`) before any `gh` call; the message lists the valid top-level names (and the
+  valid names under the failing path). Bad `compact` (not a boolean) is the same error.
+
+Measured on the test fixtures (bytes of the whole JSON document; the envelope's fixed
+`untrusted.note` of about 400 bytes is included, so real, larger results shrink by more):
+
+| tool | default | `--compact` | `--fields` (typical) | typical fields |
+| --- | ---: | ---: | ---: | --- |
+| review_queue | 3717 | 2445 (-34%) | 922 (-75%) | `groups.items.repo,groups.items.number,groups.items.because` |
+| pr_evidence | 5188 | 3960 (-24%) | 1269 (-76%) | `record.attention,head` |
+| why_ci_red | 1426 | 1130 (-21%) | 665 (-53%) | `checks.name,checks.failing_step` |
+| claims_check | 1471 | 1379 (-6%) | 655 (-55%) | `summary` |
+| collisions | 2046 | 1263 (-38%) | 606 (-70%) | `collisions.other,collisions.likely` |
+| review_story | 1920 | 1287 (-33%) | 745 (-61%) | `steps.title,steps.files.path` |
+| merge_readiness | 1215 | 1051 (-13%) | 738 (-39%) | `ready,blockers.summary` |
+| file_history | 1616 | 1307 (-19%) | 713 (-56%) | `last_changed.headline,most_changed.name` |
+| merged_prs | 976 | 921 (-6%) | 637 (-35%) | `items.number,items.merged_by` |
 
 Errors. Codes: `INVALID_ARGUMENTS`, `INVALID_REPO` (bad `repo`, or none resolved),
 `INVALID_ORG`, `INVALID_NUMBER`, `INVALID_SINCE` (not a real YYYY-MM-DD date), `INVALID_PATH`, `INVALID_LIMIT` (also `base_runs`), `INVALID_CURSOR`,

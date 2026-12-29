@@ -111,6 +111,19 @@ describe('paging continuation: the envelope shape (#827)', () => {
     expect(third.data.items.map((/** @type {any} */ i) => i.number)).toEqual([5])
   })
 
+  it('--fields and --compact are carried into next.command and next.mcp (#826)', async () => {
+    const withFields = await run('file_history', { path: 'src/a.js', limit: 3, fields: ['commits.oid', 'next_cursor'] }, fileHistoryReads())
+    expect(withFields.truncation[0].next.command).toBe('lazyhub file-history src/a.js --repo octo/app --limit 3 --fields commits.oid,next_cursor --cursor c3 --json')
+    expect(withFields.truncation[0].next.mcp.arguments).toMatchObject({ fields: ['commits.oid', 'next_cursor'], cursor: 'c3' })
+    const rest = await followCommand(withFields.truncation[0].next.command, fileHistoryReads())
+    expect(rest.selection).toEqual({ mode: 'fields', fields: ['commits.oid', 'next_cursor'] })
+    expect(rest.complete).toBe(true)
+    const compact = await run('merged_prs', { since: '2026-11-01', limit: 2, compact: true }, mergedReads())
+    expect(compact.truncation[0].next.command).toBe('lazyhub merged 2026-11-01 --repo octo/app --limit 2 --compact --cursor c2 --json')
+    const next = await followCommand(compact.truncation[0].next.command, mergedReads())
+    expect(next.selection).toEqual({ mode: 'compact' })
+  })
+
   it('merged_prs: GitHub search cap has next null and says how to narrow', async () => {
     const out = await run('merged_prs', { since: '2020-01-01', limit: 2 }, mergedReads({ capAt: 1 }))
     expect(out.complete).toBe(false)

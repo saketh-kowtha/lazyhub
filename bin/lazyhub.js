@@ -84,6 +84,11 @@ if (process.argv[2] === 'feedback') {
   await exitWhenFlushed(await runFeedback(process.argv.slice(3), { hosts }))
 }
 
+if (process.argv[2] === 'skill') {
+  const { runSkill } = await import('../src/cli/skill.js')
+  await exitWhenFlushed(await runSkill(process.argv.slice(3)))
+}
+
 if (process.argv[2] === 'watch-only') {
   const { runWatchOnly } = await import('../src/cli/watch-only.js')
   await exitWhenFlushed(await runWatchOnly(process.argv.slice(3)))

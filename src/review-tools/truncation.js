@@ -29,18 +29,23 @@ const flagOf = (/** @type {string} */ input) => `--${input.replaceAll('_', '-')}
  * @param {string|null} repo the resolved repository, or null when the tool has none
  * @param {Record<string, any>} args the validated inputs of the call being answered
  * @param {Record<string, string>} resume inputs that move the read on (the cursor)
+ * @param {Record<string, any>} [carry] result shaping to keep (`fields`, `compact`), so the next page has the same shape
  * @returns {{ cursor: string, command: string, mcp: { tool: string, arguments: Record<string, any> } }}
  */
-export function continuation(tool, repo, args, resume) {
+export function continuation(tool, repo, args, resume, carry = {}) {
   /** @type {Record<string, any>} */
-  const merged = { ...(repo ? { repo } : {}), ...args, ...resume }
+  const merged = { ...(repo ? { repo } : {}), ...args, ...carry, ...resume }
   const positional = POSITIONAL[tool.name] || (merged.number !== undefined ? 'number' : null)
   const parts = ['lazyhub', tool.command]
   if (positional && merged[positional] !== undefined) parts.push(shellQuote(String(merged[positional])))
   const keys = Object.keys(merged).filter(k => k !== positional && merged[k] !== undefined)
   // The resume inputs go last, so the cursor reads as "the one thing that changed".
   keys.sort((a, b) => Number(Object.hasOwn(resume, a)) - Number(Object.hasOwn(resume, b)))
-  for (const k of keys) parts.push(flagOf(k), shellQuote(String(merged[k])))
+  for (const k of keys) {
+    const v = merged[k]
+    if (v === true) parts.push(flagOf(k))
+    else parts.push(flagOf(k), shellQuote(Array.isArray(v) ? v.join(',') : String(v)))
+  }
   parts.push('--json')
   return { cursor: Object.values(resume)[0], command: parts.join(' '), mcp: { tool: tool.name, arguments: { ...merged } } }
 }
@@ -54,15 +59,16 @@ export function continuation(tool, repo, args, resume) {
  * @param {string|null} repo
  * @param {Record<string, any>} args
  * @param {CutList[]|undefined} cuts
+ * @param {Record<string, any>} [carry]
  */
-export function finalizeTruncation(tool, repo, args, cuts) {
+export function finalizeTruncation(tool, repo, args, cuts, carry) {
   return (cuts || []).map(c => ({
     path: c.path,
     ...(c.source ? { source: c.source } : {}),
     shown: c.shown,
     total: Number.isInteger(c.total) ? c.total : null,
     reason: c.reason,
-    next: c.resume && Object.values(c.resume).every(v => typeof v === 'string' && v) ? continuation(tool, repo, args, c.resume) : null,
+    next: c.resume && Object.values(c.resume).every(v => typeof v === 'string' && v) ? continuation(tool, repo, args, c.resume, carry) : null,
   }))
 }
 
