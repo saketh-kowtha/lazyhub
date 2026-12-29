@@ -81,20 +81,10 @@ export const okData = (data) => ({ ok: true, data })
 
 // ─── Paths (D3.5) ────────────────────────────────────────────────────────────
 
-/**
- * A repo-relative path: no absolute path, no `..` or `.` segment, no backslash, NUL or control char, no empty segment.
- * pr-diff only compares this against GitHub's file list (no local file is opened), so no realpath step applies.
- * @param {unknown} path
- */
-export function isRepoRelativePath(path) {
-  if (typeof path !== 'string' || path.length === 0 || path.length > 1024) return false
-  if (path.startsWith('/') || path.includes('\\') || /^[A-Za-z]:/.test(path)) return false
-  for (let i = 0; i < path.length; i += 1) {
-    const c = path.charCodeAt(i)
-    if (c < 0x20 || c === 0x7f) return false
-  }
-  return path.split('/').every(seg => seg !== '' && seg !== '.' && seg !== '..')
-}
+// A repo-relative path: no absolute path, no `..` or `.` segment, no backslash, NUL or control char, no empty segment.
+// pr-diff only compares this against GitHub's file list (no local file is opened), so no realpath step applies.
+// The rule lives in the executor's shared review validator; it is re-exported here for the read methods.
+export { isRepoRelativePath } from '../executor/review-payload.js'
 
 // ─── Text caps ───────────────────────────────────────────────────────────────
 
