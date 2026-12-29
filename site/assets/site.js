@@ -39,6 +39,14 @@
     });
   }
 
+  // Reduced motion: the hero video shows its poster and waits for the play control.
+  var hero = doc.querySelector('.demo video');
+  if (hero && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    hero.removeAttribute('autoplay');
+    hero.controls = true;
+    hero.pause();
+  }
+
   // Copy buttons on every code block.
   doc.querySelectorAll('pre').forEach(function (pre) {
     if (!pre.parentNode || pre.parentNode.classList.contains('code')) return;

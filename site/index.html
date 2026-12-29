@@ -11,7 +11,9 @@
   <meta property="og:title" content="lazyhub: GitHub pull request review in the terminal">
   <meta property="og:description" content="Find the pull requests that need you, read their evidence, and see why CI is red. Keyboard-driven, in the terminal and Neovim.">
   <meta property="og:url" content="https://lazyhub.dev/">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://lazyhub.dev/assets/img/hook.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://lazyhub.dev/assets/img/hook.png">
   <link rel="stylesheet" href="assets/site.css">
   <script src="assets/site.js" defer></script>
 </head>
@@ -45,24 +47,39 @@
   <main id="main">
 
     <section class="hero" aria-labelledby="hero-title">
-      <p class="status">Review Alpha. The read-only review journey. Keys, views and config may still change.</p>
-      <h1 id="hero-title">Your GitHub pull request review queue in the terminal and Neovim</h1>
-      <p class="lede">A keyboard-driven GitHub workspace for maintainers who review more agent-written PRs than they can read line by line. It uses the <code>gh</code> session you already have.</p>
+      <h1 id="hero-title">Know which PRs need you, and why CI is red, in one keypress.</h1>
+      <p class="lede">A keyboard-driven GitHub review TUI for your terminal and Neovim. Uses your existing <code>gh</code> login. No telemetry, no account.</p>
+      <p class="try">Try it in 5 seconds:</p>
       <div class="install">
-        <pre><code>npm install -g lazyhub</code></pre>
+        <pre><code>npx lazyhub --repo cli/cli</code></pre>
       </div>
       <p class="actions">
-        <a class="btn" href="docs/install.html">Get started</a>
-        <a class="btn btn-secondary" href="https://github.com/saketh-kowtha/lazyhub">View on GitHub</a>
+        <a class="btn" href="https://github.com/saketh-kowtha/lazyhub">&#9733; Star on GitHub</a>
+        <a class="textlink" href="docs/install.html">Install options</a>
       </p>
       <figure class="demo">
-        <img src="assets/img/tour.gif" alt="lazyhub demo: the review queue lists PRs that need a review, the evidence view shows what is fresh and what is unknown, the why-CI-is-red view traces a failing check, and Esc returns to the queue on the same row." loading="lazy">
-        <figcaption>Fixture recording against a fictional repository. It shows facts and sources. It does not claim a change is safe.</figcaption>
+        <video autoplay muted loop playsinline preload="metadata" poster="assets/img/hook.png" width="1100" height="620" aria-label="lazyhub demo: the review queue lists each PR with the reason it needs you, then one key shows why CI is red: the failing step, the log excerpt and the lines the PR changed. Esc returns to the same row.">
+          <source src="assets/img/hook.webm" type="video/webm">
+          <source src="assets/img/hook.mp4" type="video/mp4">
+          <img src="assets/img/hook.gif" alt="lazyhub demo: the review queue lists each PR with the reason it needs you, then one key shows why CI is red: the failing step, the log excerpt and the lines the PR changed." width="1100" height="620">
+        </video>
+        <figcaption>Demo on a sample repository.</figcaption>
       </figure>
     </section>
 
+    <section aria-labelledby="why-title">
+      <h2 id="why-title">Why people use it</h2>
+      <ul class="cards">
+        <li class="card"><h3>See what needs your review, and why</h3><p>A queue across your repos, each PR with its reason.</p></li>
+        <li class="card"><h3>Know why CI failed without opening logs</h3><p>The failing step and the lines you changed.</p></li>
+        <li class="card"><h3>Catch problems before reading the diff</h3><p>Does the PR do what it claims? Does it clash with other PRs?</p></li>
+        <li class="card"><h3>Works in Neovim</h3><p>Review comments as diagnostics, blame to PR, why-red in quickfix.</p></li>
+        <li class="card"><h3>Your agent gets the same answers</h3><p><code>--json</code> and a read-only MCP server.</p></li>
+      </ul>
+    </section>
+
     <section aria-labelledby="what-title">
-      <h2 id="what-title">What it does</h2>
+      <h2 id="what-title">Everything in the review journey</h2>
       <ul class="cards">
         <li class="card"><h3><a href="docs/review.html">Review queue</a></h3><p>Lists the PRs that wait on you, with the reason on each row.</p></li>
         <li class="card"><h3><a href="docs/views.html">Review evidence</a></h3><p>Read-only facts, their sources and how fresh they are, for the head commit inspected.</p></li>
@@ -121,7 +138,7 @@
           <pre><code>brew install saketh-kowtha/tap/lazyhub</code></pre>
         </div>
       </div>
-      <p>To try it without installing: <code>npx lazyhub</code>. If your shell cannot find <code>lazyhub</code> after an install, open a new terminal or run <code>hash -r</code>.</p>
+      <p>To try it without installing: <code>npx lazyhub --repo cli/cli</code>. If your shell cannot find <code>lazyhub</code> after an install, open a new terminal or run <code>hash -r</code>.</p>
       <p><a href="docs/install.html">Install details and upgrading</a></p>
     </section>
 
@@ -160,6 +177,8 @@
         <p>Yes. <code>lazyhub --mcp</code> serves read-only tools over stdio, and the review commands print JSON with <code>--json</code>. Write tools over MCP are not shipped.</p>
       </details>
     </section>
+
+    <p class="muted alpha-note">Alpha: keys and views may still change. <a href="https://github.com/saketh-kowtha/lazyhub/issues">Feedback welcome.</a></p>
 
     <!-- gen:layout:pager:start -->
 

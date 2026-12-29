@@ -2,7 +2,15 @@
 
 > This is `saketh-kowtha/lazyhub`, installed with `npm i -g lazyhub`. It is not the unrelated Go project `ryo-ma/lazyhub`.
 
-**Your GitHub pull request review queue, in the terminal and Neovim.**
+**Know which PRs need you, and why CI is red, in one keypress.**
+
+![lazyhub demo: the review queue says why each PR needs you, and one key shows why CI is red](docs/demo/out/hook.gif)
+
+Try it in 5 seconds:
+
+```sh
+npx lazyhub --repo cli/cli
+```
 
 [![CI](https://github.com/saketh-kowtha/lazyhub/actions/workflows/ci.yml/badge.svg)](https://github.com/saketh-kowtha/lazyhub/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/lazyhub?color=3fb950&label=npm)](https://www.npmjs.com/package/lazyhub)
