@@ -22,7 +22,10 @@ import { usePRDiffFiles } from './files.js'
 import { rememberMergeMethod } from '../merge-methods.js'
 import { openInEditor } from '../../../editor.js'
 import { getLang } from './highlight.js'
-import { buildTreeRows } from './tree.js'
+import { createTreeModel } from './tree-model.js'
+import { explorerLayout, clampTreeWidth, treeTop, RESIZE_STEP } from './explorer-layout.js'
+import { registerExplorerHandler } from '../../../shell/explorerChords.js'
+import { useTerminalSize } from '../../../hooks/useTerminalSize.js'
 
 async function loadDiffAnnotations(repo, head, signal) {
   return getDiffAnnotations(repo, head, signal)
@@ -37,6 +40,27 @@ const _editorCfg = _cfg.editor
  * One list with the footer and `?` help filters (ui/actions.js), so hints and handlers cannot drift. */
 export const READ_ONLY_BLOCKED = REVIEW_READ_ONLY_BLOCKED
 
+// The explorer's preferred width, kept for the session so reopening the tree (or another PR's diff)
+// restores it. In memory only: the mockup asks for "remember on reopen", not for a config key.
+let rememberedTreeWidth = null
+/** Forget the remembered explorer width (tests). */
+export function resetExplorerMemory() { rememberedTreeWidth = null }
+
+/** Keys the tree leaves to the diff-level handlers while it has focus (everything else is consumed). */
+const TREE_PASSTHROUGH = new Set(['diff.file-jump', 'list.refresh', 'diff.split', 'pr.open-browser'])
+
+/**
+ * Reuse the previous tree input while the file list is unchanged: a patch arriving rebuilds `files`, not the tree.
+ * @param {Array} prev tree input from the last render
+ * @param {Array} files parsed diff files
+ * @returns {Array} `prev` when nothing changed, else new input
+ */
+function stableTreeFiles(prev, files) {
+  const same = prev.length === files.length
+    && files.every((f, i) => f.filename === prev[i].path && f.addCount === prev[i].additions && f.delCount === prev[i].deletions)
+  return same ? prev : files.map(f => ({ path: f.filename, additions: f.addCount, deletions: f.delCount }))
+}
+
 /** Own the diff session, keyboard routing, and mutation lifecycle.
  * @param {object} props
  * @param {number} props.prNumber
@@ -49,6 +73,7 @@ export const READ_ONLY_BLOCKED = REVIEW_READ_ONLY_BLOCKED
 export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly = false }) {
   useKeyScope('view')
   const { stdout } = useStdout()
+  const { columns } = useTerminalSize()
   const visibleHeight = Math.max(5, (stdout?.rows || 24) - 6)
 
   // The file list (paths and counts, no patch text) is fetched first and alone so it never queues
@@ -111,9 +136,16 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   )
   const resolveConfirm = useActionResolver(['dialog'])
 
-  // Feature: file tree view
+  // Feature: file explorer (#790), a persistent split. `showTree` opens it and `explorerFocus` says which
+  // side owns j/k, so the tree and the patch never scroll together. It is not a modal scope: the Ctrl+W
+  // chords and Tab are global or diff keys that a dialog/overlay claim would block.
   const [showTree, setShowTree] = useState(false)
+  const [explorerFocus, setExplorerFocus] = useState('patch')
   const [treeCursor, setTreeCursor] = useState(0)
+  const [treeScroll, setTreeScroll] = useState(0)
+  // Folded folders live here, not in the model, so a refresh that rebuilds the tree keeps them.
+  const [collapsed, setCollapsed] = useState(() => new Set())
+  const [treeWidthPref, setTreeWidthPref] = useState(() => rememberedTreeWidth)
 
   // Feature: find/search
   const [findQuery, setFindQuery] = useState('')
@@ -133,7 +165,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   const [aiPostStatus, setAiPostStatus]       = useState(null)
 
   // Suppress global 1-9 tab key handler when any overlay is active
-  useKeyScope('dialog', !!(gotoActive || findActive || compose || showTree || dialog || fileJumpActive || aiReview || aiReviewLoading))
+  useKeyScope('dialog', !!(gotoActive || findActive || compose || dialog || fileJumpActive || aiReview || aiReviewLoading))
 
   // Cleanup transient input states on unmount so they don't bleed into re-mounts
   useEffect(() => () => {
@@ -210,8 +242,16 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     if (pendingJump.current && rows[cursor]?.annotation !== pendingJump.current.item) pendingJump.current = null
   }, [cursor, rows])
 
-  // File tree rows
-  const treeRows = useMemo(() => buildTreeRows(files), [files])
+  // File tree model: only `model.window()` rows are ever built for the screen.
+  const treeInput = useRef([])
+  treeInput.current = stableTreeFiles(treeInput.current, files)
+  const model = useMemo(() => createTreeModel(treeInput.current, { collapsed }), [treeInput.current, collapsed]) // eslint-disable-line react-hooks/exhaustive-deps
+  const layout = explorerLayout({ columns, focus: explorerFocus, preferred: treeWidthPref })
+  const treeViewport = Math.max(1, Math.max(3, visibleHeight - 6) - 2)
+  const treeTotal = model.total
+  const treeSelected = Math.max(0, Math.min(treeCursor, treeTotal - 1))
+  const treeFirst = treeTop(treeSelected, treeScroll, treeViewport, treeTotal)
+  const treeWindow = showTree && layout.showTree ? model.window(treeFirst, treeViewport) : null
 
   const commentsByLine = useMemo(() => {
     const map = new Map()
@@ -244,7 +284,8 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     }, [])
   }, [rows, findQuery])
 
-  const viewport = Math.max(3, visibleHeight - 6)
+  // The explorer's patch side spends one row on its file header.
+  const viewport = Math.max(3, visibleHeight - 6 - (showTree ? 1 : 0))
   const moveCursor = (delta) => {
     setCursor(prev => {
       const next = Math.max(0, Math.min(rows.length - 1, prev + delta))
@@ -270,6 +311,113 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
       jumpTo(prev)
     }
   }
+
+  // ─── Explorer (#790) ────────────────────────────────────────────────────────
+  const moveTreeTo = (next) => {
+    const n = Math.max(0, Math.min(treeTotal - 1, next))
+    setTreeCursor(n)
+    setTreeScroll(top => treeTop(n, top, treeViewport, treeTotal))
+  }
+  const treeRowAt = (index) => model.window(index, 1).rows[0]
+  const withFolds = (fn) => { const next = new Set(collapsed); fn(next); return next }
+
+  // Select a file's row, unfolding the folders above it.
+  const revealInTree = (path) => {
+    if (!path) return
+    const hidden = model.ancestors(path).filter(p => collapsed.has(p))
+    const unfolded = hidden.length ? withFolds(next => hidden.forEach(p => next.delete(p))) : collapsed
+    const target = hidden.length ? createTreeModel(treeInput.current, { collapsed: unfolded }) : model
+    const at = target.indexOf(path)
+    if (at < 0) return
+    if (hidden.length) setCollapsed(unfolded)
+    setTreeCursor(at)
+    setTreeScroll(treeTop(at, at - Math.floor(treeViewport / 2), treeViewport, target.total))
+  }
+
+  const toggleExplorer = () => {
+    if (showTree) { setShowTree(false); setExplorerFocus('patch'); return }
+    setShowTree(true)
+    setExplorerFocus('tree')
+    revealInTree(files[focusFile]?.filename)
+  }
+
+  // Fold state changed for many folders: rebuild once and keep the cursor on its row, or the folder hiding it.
+  const refold = (next, row) => {
+    const rebuilt = createTreeModel(treeInput.current, { collapsed: next })
+    const isDir = row?.type === 'dir'
+    let at = row ? rebuilt.indexOf(row.path, isDir) : 0
+    if (at < 0) {
+      const hiddenBy = rebuilt.ancestors(row.path, isDir).find(p => next.has(p))
+      at = hiddenBy ? rebuilt.indexOf(hiddenBy, true) : 0
+    }
+    setCollapsed(next)
+    setTreeCursor(Math.max(0, at))
+    setTreeScroll(top => treeTop(Math.max(0, at), top, treeViewport, rebuilt.total))
+  }
+
+  const jumpToFile = (name) => {
+    const fileIdx = fileStartIndices[files.findIndex(f => f.filename === name)]
+    if (fileIdx != null) jumpTo(fileIdx)
+    // A jump reveals the file in an open tree and hands focus to the patch.
+    if (showTree) { setExplorerFocus('patch'); revealInTree(name) }
+  }
+
+  // Handle a key while the tree has focus; false lets a shared key reach the diff-level handlers.
+  const treeKey = (id, key) => {
+    const row = treeRowAt(treeSelected)
+    if (id === 'diff.tree') { toggleExplorer(); return true }
+    if (id === 'diff.explorer-focus' || id === 'app.back' || key.escape) { setExplorerFocus('patch'); return true }
+    if (id === 'cursor.down') { moveTreeTo(treeSelected + 1); return true }
+    if (id === 'cursor.up') { moveTreeTo(treeSelected - 1); return true }
+    if (id === 'cursor.top') { moveTreeTo(0); return true }
+    if (id === 'cursor.bottom') { moveTreeTo(treeTotal - 1); return true }
+    if (id === 'diff.tree-collapse-all') { refold(new Set(model.dirPaths), row); return true }
+    if (id === 'diff.tree-expand-all') { refold(new Set(), row); return true }
+    if (row && id === 'diff.tree-open') {
+      if (row.type === 'dir') { if (row.collapsed) setCollapsed(withFolds(next => next.delete(row.path))) } else {
+        // Open the file in the patch; the tree keeps focus, folds and scroll.
+        const fileIdx = fileStartIndices[files.findIndex(f => f.filename === row.path)]
+        if (fileIdx != null) jumpTo(fileIdx)
+      }
+      return true
+    }
+    if (row && id === 'diff.tree-toggle') {
+      if (row.type === 'dir') setCollapsed(withFolds(next => (next.has(row.path) ? next.delete(row.path) : next.add(row.path))))
+      return true
+    }
+    if (row && id === 'diff.tree-close') {
+      if (row.type === 'dir' && !row.collapsed) setCollapsed(withFolds(next => next.add(row.path)))
+      else {
+        const parent = model.ancestors(row.path, row.type === 'dir').at(-1)
+        if (parent) moveTreeTo(model.indexOf(parent, true))
+      }
+      return true
+    }
+    return !TREE_PASSTHROUGH.has(id)
+  }
+
+  const resizeTree = (direction) => {
+    if (!showTree || !layout.split) return
+    const next = clampTreeWidth(layout.treeWidth + direction * RESIZE_STEP, columns)
+    rememberedTreeWidth = next
+    setTreeWidthPref(next)
+  }
+
+  // Ctrl+W h/l/</> reach the explorer through the shell seam while it is on screen (#788). The latest
+  // closure is kept in a ref so the registration does not churn on every render.
+  const explorerChord = useRef(null)
+  explorerChord.current = (actionId) => {
+    if (actionId === 'go.explorer-left') setExplorerFocus('tree')
+    else if (actionId === 'go.explorer-right') setExplorerFocus('patch')
+    else if (actionId === 'go.explorer-shrink') resizeTree(-1)
+    else if (actionId === 'go.explorer-grow') resizeTree(1)
+  }
+  useEffect(() => (showTree ? registerExplorerHandler(id => explorerChord.current?.(id)) : undefined), [showTree])
+
+  // The patch loses a row to its header when the explorer opens: keep the cursor inside what is drawn.
+  useEffect(() => {
+    if (showTree) setScrollOffset(o => (cursor >= o + viewport ? cursor - viewport + 1 : o))
+  }, [showTree]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const openFilesInBrowser = () => {
     // prMeta.url comes from the GitHub API and already reflects the
@@ -320,33 +468,8 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     // aiReview overlay — captured by AIReviewPane component
     if (aiReview) return
 
-    // showTree — capture j/k/Enter/Esc/t
-    if (showTree) {
-      if (key.escape || id === 'diff.tree') {
-        setShowTree(false)
-        return
-      }
-      if (id === 'cursor.down') {
-        // Never below 0: the tree can be open before the file list arrives.
-        setTreeCursor(prev => Math.max(0, Math.min(treeRows.length - 1, prev + 1)))
-        return
-      }
-      if (id === 'cursor.up') {
-        setTreeCursor(prev => Math.max(0, prev - 1))
-        return
-      }
-      if (key.return) {
-        const treeRow = treeRows[treeCursor]
-        if (treeRow && treeRow.type === 'file') {
-          // Jump diff cursor to the file's first row
-          const fileIdx = fileStartIndices[files.findIndex(f => f.filename === treeRow.filename)]
-          setShowTree(false)
-          if (fileIdx != null) jumpTo(fileIdx)
-        }
-        return
-      }
-      return
-    }
+    // Explorer focused: the tree owns j/k and its fold keys, so the patch behind it never moves.
+    if (showTree && explorerFocus === 'tree' && !compose && !dialog && treeKey(id, key)) return
 
     // Inline compose keyboard handling
     if (compose) {
@@ -463,6 +586,9 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
       return
     }
 
+    // Tab swaps focus between the open explorer's two sides (consumed here, before global pane cycling).
+    if (showTree && id === 'diff.explorer-focus') { setExplorerFocus('tree'); return }
+
     if (id === 'pr.merge' && prMeta?.state === 'OPEN') {
       // The picker is built from repoInfo (allowed methods, admin rights): never open it before that loads.
       if (!repoInfo) { flash('Loading repository settings… try again in a moment', 3000); return }
@@ -549,11 +675,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     if (id === 'diff.split') { setSplitView(v => !v); return }
 
     // toggle file tree
-    if (id === 'diff.tree') {
-      setShowTree(v => !v)
-      setTreeCursor(0)
-      return
-    }
+    if (id === 'diff.tree') { toggleExplorer(); return }
 
     // open find (only when not in compose/tree/findActive)
     if (id === 'list.search') {
@@ -707,11 +829,12 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     commentsTruncated: !!commentsPage?.truncated,
     prMeta, repoInfo, mode, error: diffError, diffRefreshError, cursor, scrollOffset, dialog, setDialog,
     mergeChoice, compose, setCompose, COMMENT_TYPES, commentStatus, splitView,
-    footerKeys, showTree, treeCursor, findQuery, setFindQuery, findActive,
+    footerKeys, showTree, explorerFocus, layout, treeWindow, treeTotal, treeFileCount: model.fileCount, treeCursor: treeSelected,
+    treeSelectedRow: treeWindow ? model.window(treeSelected, 1).rows[0] : null, treeViewport, columns, jumpToFile, findQuery, setFindQuery, findActive,
     findMatches, gotoActive, gotoInput, setGotoInput, fileJumpActive, setFileJumpActive,
     aiReview, setAiReview, aiReviewLoading, aiReviewError, setAiReviewError,
     aiPostStatus, setAiPostStatus, files, rows, langCache, fileStartIndices,
-    treeRows, commentsByLine, jumpTo, handleAiJumpTo, handleAiPost,
+    commentsByLine, jumpTo, handleAiJumpTo, handleAiPost,
     repo, submitMerge, confirmMerge, submitApproval, submitChanges, readOnly
   }
 }

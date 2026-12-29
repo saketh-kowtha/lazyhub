@@ -86,11 +86,13 @@ export function createTreeModel(files, options = {}) {
   squash(root)
 
   const byPath = new Map()
+  const fileNodes = new Map()
   // Post-order: total each folder and count the rows it shows.
   function finish(node) {
     for (const child of node.children) {
       if (child.dir) finish(child)
       node.fileCount += child.dir ? child.fileCount : 1
+      if (!child.dir) fileNodes.set(child.path, child)
       node.addCount += child.addCount
       node.delCount += child.delCount
     }
@@ -129,6 +131,33 @@ export function createTreeModel(files, options = {}) {
     /** Folded folder paths; pass to `createTreeModel(next, { collapsed })` after a refresh. */
     get collapsed() { return new Set(collapsed) },
     isCollapsed: path => collapsed.has(path),
+    /** Every folder path (compacted), for fold-all. */
+    get dirPaths() { return [...byPath.keys()] },
+    /** Folders that contain a file or folder, outermost first; [] for an unknown path.
+     * @param {string} path file or folder path
+     * @param {boolean} [dir] true when `path` is a folder
+     * @returns {string[]} folder paths
+     */
+    ancestors(path, dir = false) {
+      const out = []
+      for (let n = (dir ? byPath : fileNodes).get(path)?.parent; n && n.parent; n = n.parent) out.unshift(n.path)
+      return out
+    },
+    /** Visible row index of a file or folder; -1 when unknown or hidden inside a folded folder.
+     * @param {string} path file or folder path
+     * @param {boolean} [dir] true when `path` is a folder
+     * @returns {number} row index
+     */
+    indexOf(path, dir = false) {
+      const node = (dir ? byPath : fileNodes).get(path)
+      if (!node) return -1
+      let index = 0
+      for (let n = node; n.parent; n = n.parent) {
+        for (const sibling of n.parent.children) { if (sibling === n) break; index += sibling.count }
+        if (n.parent.parent) { if (collapsed.has(n.parent.path)) return -1; index += 1 }
+      }
+      return index
+    },
     /** Fold or unfold a folder by its (compacted) path.
      * @param {string} path folder path
      * @param {boolean} [force] true folds, false unfolds, omitted flips

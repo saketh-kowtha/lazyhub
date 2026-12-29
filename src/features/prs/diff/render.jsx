@@ -23,6 +23,7 @@ import { classifyGhFailure } from '../../../executor.js'
 import { syntaxHighlight, expandTabs } from './highlight.js'
 import { openEditorSync } from './editor.js'
 import { useClock } from '../../../ui/clock.js'
+import { ExplorerTree, PatchHeader } from './explorer.jsx'
 // Pure helper, imported from its module so a test that mocks the executor barrel keeps it real.
 import { evidenceStrip } from '../../../executor/evidence-detail.js'
 
@@ -238,11 +239,11 @@ export function DiffView({ prNumber, state, evidence }) {
     stdout, visibleHeight, diffStats, focusFile, totalFiles, listComplete, listError, diffRefreshError, commentsTruncated,
     prMeta, repoInfo, mode, error, cursor, scrollOffset, dialog, setDialog,
     mergeChoice, compose, setCompose, COMMENT_TYPES, commentStatus, splitView,
-    footerKeys, showTree, treeCursor, findQuery, setFindQuery, findActive,
+    footerKeys, showTree, explorerFocus, layout, treeWindow, treeFileCount, treeSelectedRow, treeViewport, treeCursor, columns, jumpToFile, findQuery, setFindQuery, findActive,
     findMatches, gotoActive, gotoInput, setGotoInput, fileJumpActive, setFileJumpActive,
     aiReview, setAiReview, aiReviewLoading, aiReviewError, setAiReviewError,
-    aiPostStatus, setAiPostStatus, files, rows, langCache, fileStartIndices,
-    treeRows, commentsByLine, jumpTo, handleAiJumpTo, handleAiPost,
+    aiPostStatus, setAiPostStatus, files, rows, langCache,
+    commentsByLine, handleAiJumpTo, handleAiPost,
     repo, submitMerge, confirmMerge, submitApproval, submitChanges, readOnly
   } = state
 
@@ -302,10 +303,11 @@ export function DiffView({ prNumber, state, evidence }) {
     </Box>
   )
 
-  const colWidth = Math.floor(((stdout?.columns || 80) - 2 - (showTree ? 24 : 0)) / 2)
+  const colWidth = Math.floor(((showTree ? layout.patchWidth : columns) - 2) / 2)
   // Always reserve COMPOSE_HEIGHT rows so the diff never jumps when compose opens/closes
   const COMPOSE_HEIGHT  = 6
-  const effectiveHeight = Math.max(3, visibleHeight - COMPOSE_HEIGHT)
+  // With the explorer open the patch gives one row to its file header; the tree has a header of its own.
+  const effectiveHeight = Math.max(3, visibleHeight - COMPOSE_HEIGHT - (showTree ? 1 : 0))
   // No row cap — virtual slice keeps rendering O(visibleHeight) regardless of diff size
   const visibleRows = rows.slice(scrollOffset, scrollOffset + effectiveHeight)
 
@@ -337,31 +339,19 @@ export function DiffView({ prNumber, state, evidence }) {
         </Box>
       )}
       <Box flexDirection="row" flexGrow={1} overflow="hidden">
-        {/* File tree side pane — 24 cols, persistent when showTree */}
-        {showTree && (
-          <Box width={24} flexShrink={0} flexDirection="column" borderStyle="single" borderColor={t.ui.border} overflow="hidden">
-            <Box paddingX={1}>
-              <Text color={t.ui.selected} bold>Files </Text>
-              <Text color={t.ui.dim}>{files.length}</Text>
-            </Box>
-            <Box flexDirection="column" flexGrow={1} overflow="hidden">
-              {treeRows.slice(Math.max(0, treeCursor - effectiveHeight + 1), Math.max(treeCursor + 1, effectiveHeight)).map((treeRow, i) => {
-                const count = annotationCounts?.get(treeRow.filename)
-                const isTreeSelected = i === Math.min(treeCursor, effectiveHeight - 1)
-                const fileGlyph = treeRow.type === 'dir' ? '▸' : '●'
-                return (
-                  <Box key={i} backgroundColor={isTreeSelected ? t.ui.headerBg : undefined} paddingX={1}>
-                    <Text color={isTreeSelected ? t.ui.selected : (treeRow.type === 'dir' ? t.ui.muted : t.diff.ctxFg)} wrap="truncate">
-                      {count ? `${treeRow.prefix.slice(-6)}C${count} ` : `${treeRow.prefix}${fileGlyph} `}{sanitizePath(treeRow.name)}
-                    </Text>
-                  </Box>
-                )
-              })}
-            </Box>
-          </Box>
+        {/* Explorer (#790): the tree beside the patch; below 61 columns only the focused side is drawn. */}
+        {showTree && layout.showTree && (
+          <ExplorerTree
+            window={treeWindow} cursor={treeCursor} focused={explorerFocus === 'tree'}
+            width={layout.treeWidth} divider={layout.split} height={treeViewport}
+            selectedRow={treeSelectedRow} fileCount={treeFileCount} totalFiles={totalFiles || 0}
+            annotationCounts={annotationCounts}
+          />
         )}
         {/* Diff content */}
-        <Box flexDirection="column" flexGrow={1} overflow="hidden">
+        {(!showTree || layout.showPatch) && (
+        <Box flexDirection="column" flexGrow={1} overflow="hidden" width={showTree ? layout.patchWidth : undefined} flexShrink={showTree ? 0 : undefined}>
+          {showTree && <PatchHeader file={files[focusFile]} focused={explorerFocus === 'patch'} width={layout.patchWidth} />}
           {splitView
             ? renderSplitView(rows, scrollOffset, effectiveHeight, cursor, langCache, colWidth, t)
             : visibleRows.map((row, i) => {
@@ -386,6 +376,7 @@ export function DiffView({ prNumber, state, evidence }) {
               })
           }
         </Box>
+        )}
       </Box>
 
       {rows[cursor]?.annotation && (
@@ -399,8 +390,7 @@ export function DiffView({ prNumber, state, evidence }) {
             items={files.map(f => ({ name: f.filename }))}
             searchFields={['name']}
             onSubmit={(item) => {
-              const fileIdx = fileStartIndices[files.findIndex(f => f.filename === item.name)]
-              if (fileIdx != null) jumpTo(fileIdx)
+              jumpToFile(item.name)
               setFileJumpActive(false)
             }}
             onCancel={() => setFileJumpActive(false)}
