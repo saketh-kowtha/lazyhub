@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { runSkill } from './skill.js'
 import { renderAgentsMd, renderSkill, SKILL_COMMANDS } from '../skill/skill.js'
 import { USAGE } from './usage.js'
+import { TOOLS } from '../daemon/mcp-adapter.js'
 
 let tmp, home, repo, outBuf, errBuf, io
 const sink = buf => ({ write: s => { buf.push(s) } })
@@ -143,5 +144,17 @@ describe('lazyhub skill install --print --agents-md (#830)', () => {
     for (const name of ['queue', 'evidence', 'why-red', 'claims', 'collisions', 'story', 'merge-readiness', 'file-history', 'merged']) {
       expect(text).toContain(`lazyhub ${name}`)
     }
+  })
+})
+
+describe('skill table MCP names (#830)', () => {
+  it('every command names a canonical MCP tool that exists, and SKILL.md shows it', () => {
+    const names = new Set(TOOLS.map(t => t.name))
+    for (const c of SKILL_COMMANDS) {
+      expect(names.has(c.mcp), c.mcp).toBe(true)
+      expect(renderSkill()).toContain(`\`${c.mcp}\``)
+    }
+    expect(renderSkill()).toContain('With the lazyhub MCP server configured, call the tool; otherwise run the command.')
+    expect(renderSkill()).toContain('lazyhub never approves, merges or comments')
   })
 })
