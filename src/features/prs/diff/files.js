@@ -17,6 +17,7 @@ import { queryClient, keyString } from '../../../data/queryClient.js'
 import { ghQueryKey } from '../../../data/ghKeys.js'
 import { deriveRenderMode } from '../../../data/renderMode.js'
 import { parseDiff } from '../diff-parser.js'
+import { useViewedMarks } from './viewed.js'
 import {
   validSha, headHint, HeadMovedError, listPRDiffFiles, listPRDiffFilesAfter, getPRDiffPatch,
   prMetaKey, readImmutable, fetchImmutable, forgetImmutable,
@@ -109,7 +110,7 @@ export function usePRDiffFiles({ repo, prNumber, focusIndex = 0, budgetBytes = P
     return [...(first?.files || []), ...live.files].filter(f => !seen.has(f.path) && seen.add(f.path))
   }, [first, live.files])
   const totalFiles = live.total ?? first?.totalCount ?? metas.length
-
+  const { marks, setEdit, reset: resetViewed, confirm: confirmViewed } = useViewedMarks({ repo, prNumber, sha, metas, touched, pullRequestId: first?.pullRequestId ?? null, hasList: Boolean(first) })
   // Patches: path -> { status, file?, bytes, error? }. A ref plus a tick, so a completed
   // load re-renders without copying the map.
   const patches = useRef(new Map())
@@ -233,19 +234,18 @@ export function usePRDiffFiles({ repo, prNumber, focusIndex = 0, budgetBytes = P
     inFlight.current = null
     // A manual refresh reads GitHub again, so the SHA-keyed values of this visit are dropped first.
     forgetImmutable([...touched.current.values()])
-    touched.current = new Map()
+    touched.current = new Map(); resetViewed()
     setMore({ scope: scopeRef.current, files: [], cursor: null, hasNext: null, total: null, loading: false, error: null })
     setTick(t => t + 1)
     if (metaProbe) refetchMeta?.() // a disabled detail query is not woken by a refresh (the list leads on a cold open)
     refetchFirst()
-  }, [refetchFirst, refetchMeta, metaProbe])
+  }, [refetchFirst, refetchMeta, metaProbe, resetViewed])
 
   return {
     files, stats, totalFiles, loadedFiles, firstContent,
-    listComplete: !hasNext && !live.loading,
-    listError: live.error,
+    listComplete: !hasNext && !live.loading, listError: live.error,
     mode, prMeta: meta.data ?? null, displayedHead: validSha(first?.headRefOid) || sha,
     error: first ? null : error, refreshError: first ? error : null,
-    isStale, hasList: Boolean(first), refetch,
+    isStale, hasList: Boolean(first), refetch, viewed: marks, setViewedEdit: setEdit, confirmViewed,
   }
 }

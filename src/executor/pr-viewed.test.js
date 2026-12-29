@@ -85,6 +85,14 @@ describe('markFileAsViewed / unmarkFileAsViewed', () => {
     expect(writeAuditEntry.mock.calls.filter(([e]) => e.phase === 'intent')).toHaveLength(2)
   })
 
+  it('is blocked, with no gh call, when the audit log is unavailable (#795)', async () => {
+    vi.mocked(writeAuditEntry).mockImplementationOnce(() => { throw new Error('disk full') })
+    const result = await markFileAsViewed('PR_node7', 'a.js')
+    expect(result.ok).toBe(false)
+    expect(typeof result.failure.cause).toBe('string')
+    expect(calls()).toHaveLength(0)
+  })
+
   it.each([
     ['sso_graphql', 'sso'],
     ['not_signed_in', 'not_signed_in'],
@@ -112,7 +120,7 @@ describe('private per-user write: not on any agent or IPC surface (#794)', () =>
     const offenders = []
     const scan = p => {
       if (statSync(p).isDirectory()) { for (const f of readdirSync(p)) scan(join(p, f)); return }
-      if (/\.js$/.test(p) && !/\.test\.js$/.test(p) && /pr-viewed|markFileAsViewed|unmarkFileAsViewed/.test(readFileSync(p, 'utf8'))) offenders.push(p)
+      if (/\.(js|jsx|mjs)$/.test(p) && !/\.test\.jsx?$/.test(p) && /pr-viewed|markFileAsViewed|unmarkFileAsViewed|setFileViewedDeclared|prs\.setViewed|data\/mutations\/prs/.test(readFileSync(p, 'utf8'))) offenders.push(p)
     }
     surfaces.forEach(scan)
     expect(offenders).toEqual([])
