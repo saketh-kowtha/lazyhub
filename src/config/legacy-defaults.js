@@ -1221,6 +1221,14 @@ export const LEGACY_ACTION_VALUES = {
     scope: ["diff"],
     group: ["action"],
   },
+  "diff.drafts": {
+    keys: [["g d"]],
+    hint: ["g d"],
+    label: ["drafts"],
+    description: ["List the local review drafts of this PR: jump, edit, delete"],
+    scope: ["diff"],
+    group: ["action"],
+  },
   "diff.edit-comment": {
     keys: [["e"]],
     hint: ["e"],

@@ -318,6 +318,7 @@ export const DEFAULT_CONFIG = {
     'diff.viewed':           { keys: ['g v'], hint: 'g v', label: 'viewed', description: 'Mark the file viewed or not viewed on GitHub (private to you; works in the read-only review diff)', scope: 'diff', group: 'action' },
     'diff.comment':          { keys: ['c'], hint: 'c', label: 'draft', description: 'Add a local review draft on the cursor line (nothing is sent to GitHub)', scope: 'diff', group: 'action' },
     'diff.post-comment':     { keys: ['g c'], hint: 'g c', label: 'post comment', description: 'Post a comment on the cursor line now, or reply when the line has a thread', scope: 'diff', group: 'action' },
+    'diff.drafts':           { keys: ['g d'], hint: 'g d', label: 'drafts', description: 'List the local review drafts of this PR: jump, edit, delete', scope: 'diff', group: 'action' },
     'diff.edit-comment':     { keys: ['e'], hint: 'e', label: 'edit', description: 'Edit your comment on the cursor line', scope: 'diff', group: 'action' },
     'diff.delete-comment':   { keys: ['Ctrl+X'], hint: 'Ctrl+X', label: 'delete', description: 'Delete your comment on the cursor line (confirms)', scope: 'diff', group: 'action' },
     'diff.ai-review':        { keys: ['A'], hint: 'A', label: 'AI review', description: 'Run an AI code review of the diff', scope: 'diff', group: 'action' },

@@ -32,6 +32,25 @@ describe('listPRFilesPage (#509)', () => {
     })
   })
 
+  it('reads the private viewed mark and the PR id only when asked (#795), in the same query', async () => {
+    const withMark = { data: { repository: { pullRequest: { id: 'PR_1', files: {
+      totalCount: 2, pageInfo: { hasNextPage: false, endCursor: null },
+      nodes: [{ path: 'a.js', additions: 1, deletions: 0, changeType: 'ADDED', viewerViewedState: 'DISMISSED' }, { path: 'b.js', additions: 1, deletions: 0, changeType: 'ADDED', viewerViewedState: 'FUTURE' }],
+    } } } } }
+    runGh.mockResolvedValue(withMark)
+    const asked = await listPRFilesPage('o/r', 7, { viewed: true })
+    expect(runGh).toHaveBeenCalledTimes(1)
+    expect(runGh.mock.calls[0][0].find(a => a.startsWith('query='))).toMatch(/viewerViewedState/)
+    expect(asked.pullRequestId).toBe('PR_1')
+    expect(asked.files.map(f => f.viewed)).toEqual(['DISMISSED', 'UNVIEWED'])
+    // Agents, IPC and the CLI never ask: nothing private is read or returned.
+    runGh.mockClear()
+    const plain = await listPRFilesPage('o/r', 7)
+    expect(runGh.mock.calls[0][0].find(a => a.startsWith('query='))).not.toMatch(/viewerViewedState|\bid\b/)
+    expect(plain).not.toHaveProperty('pullRequestId')
+    expect(plain.files[0]).not.toHaveProperty('viewed')
+  })
+
   it('drops malformed nodes and reports a missing PR', async () => {
     runGh.mockResolvedValue(gqlPage([null, { path: '' }, { path: 'ok.js', additions: 1, deletions: 0, changeType: 'ADDED' }]))
     expect((await listPRFilesPage('o/r', 7)).files.map(f => f.path)).toEqual(['ok.js'])

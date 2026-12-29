@@ -11,7 +11,6 @@ import { useActionResolver, useKeymapInput } from '../../../config/keymap.js'
 import { useGh } from '../../../hooks/useGh.js'
 import { getDiffAnnotations, getPRDiff, listPRCommentsPage, getRepoInfo } from '../../../executor.js'
 import { addPRLineCommentDeclared, replyToCommentDeclared, editPRCommentDeclared, deletePRCommentDeclared, mergePRDeclared, reviewPRDeclared, setFileViewedDeclared } from '../../../data/mutations/prs.js'
-import { loadPRViewed, viewedMap } from '../../../data/prViewed.js'
 import { contextFooterHints, REVIEW_READ_ONLY_BLOCKED } from '../../../ui/actions.js'
 import { usePendingWrite } from '../../../hooks/usePendingWrite.js'
 import { getAICodeReview, AIError } from '../../../ai/index.js'
@@ -34,6 +33,7 @@ async function loadDiffAnnotations(repo, head, signal) {
 }
 import { openEditorSync } from './editor.js'
 import * as draftStore from '../drafts/store.js'
+import { draftHost as currentDraftHost } from './drafts-view.js'
 
 const _cfg = loadConfig()
 const _diffCfg = _cfg.diff
@@ -102,11 +102,9 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   const comments = commentsPage?.comments
   // `truncated` rides in the payload next to the list, so an edit of the list keeps it.
   const mutateComments = useCallback((fn) => mutatePage(prev => ({ truncated: false, ...prev, comments: fn(prev?.comments || []) })), [mutatePage])
-  // The viewer's Viewed marks (#795): read after the diff is on screen, never in front of it.
-  const viewedQ = useGh(loadPRViewed, [repo, prNumber], { enabled: diffReady })
-  const viewedStates = useMemo(() => viewedMap(viewedQ.data), [viewedQ.data])
+  // The viewer's Viewed marks (#795) arrive on the file-list pages the diff already reads: no read of their own.
+  const { states: viewedStates, pullRequestId: viewedPrId, ready: viewedReady } = diffFiles.viewed
   const viewedCount = useMemo(() => { let n = 0; for (const v of viewedStates.values()) if (v === 'VIEWED') n += 1; return n }, [viewedStates])
-  const viewedReady = Boolean(viewedQ.data?.pullRequestId)
   // Paths with a write in flight: a repeat press on one is ignored until it settles.
   const savingViewed = useRef(new Set())
   const [savingViewedPaths, setSavingViewedPaths] = useState(() => new Set())
@@ -137,17 +135,24 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   const toggleViewed = (path) => {
     if (!path) return
     const name = sanitizePath(path)
-    if (!viewedReady) { flash(viewedQ.error ? `Viewed marks could not be loaded · ${firstActionKey('list.refresh', 'r')} retry` : 'Viewed marks are still loading', 2500); return }
+    if (!viewedReady) { flash(diffFiles.listError || error ? `Viewed marks could not be loaded · ${firstActionKey('list.refresh', 'r')} retry` : 'Viewed marks are still loading', 2500); return }
     if (savingViewed.current.has(path)) { flash(`Still saving ${name}`, 2000); return }
     // DISMISSED (changed since viewed) and UNVIEWED both mean "mark it"; only VIEWED unmarks.
-    const mark = viewedStates.get(path) !== 'VIEWED'
+    const before = viewedStates.get(path)
+    const mark = before !== 'VIEWED'
+    const after = mark ? 'VIEWED' : 'UNVIEWED'
     savingViewed.current.add(path)
     setSavingViewedPaths(new Set(savingViewed.current))
-    // Optimistic; a failure rolls the mark back inside the declared write, and nothing retries by itself.
-    setFileViewedDeclared(repo, prNumber, viewedQ.data.pullRequestId, path, mark, viewedQ.data)
+    // Optimistic; a failure puts this file's mark back and re-reads the file list (the remote outcome may be
+    // ambiguous). A success never re-reads. Nothing retries by itself.
+    diffFiles.setViewedEdit(path, after)
+    setFileViewedDeclared(viewedPrId, path, mark)
+      .then(() => { diffFiles.confirmViewed(path, after); diffFiles.setViewedEdit(path, after) })
       .catch(err => {
+        diffFiles.setViewedEdit(path, before ?? null)
         const cause = String(err?.failure?.cause || err?.message || '').replace(/\s+/g, ' ').slice(0, 80)
         flash(`Could not ${mark ? 'mark' : 'unmark'} ${name} viewed · ${firstActionKey('diff.viewed', 'g v')} retry${cause ? ` (${cause})` : ''}`, 5000)
+        refetch()
       })
       .finally(() => {
         savingViewed.current.delete(path)
@@ -162,7 +167,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     return ran
   }
   // Local review drafts (#799/#800): read once per PR, then kept in step with our own writes.
-  const draftHost = process.env.GH_HOST || 'github.com'
+  const draftHost = currentDraftHost()
   const [drafts, setDrafts] = useState([])
   const savingDraft = useRef(false)
   useEffect(() => {
@@ -172,6 +177,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
       .catch(err => { if (live) flash(`Drafts unavailable: ${sanitize(err.message)}`, 5000) })
     return () => { live = false }
   }, [draftHost, repo, prNumber]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [draftsOpen, setDraftsOpen] = useState(false)
   const [splitView, setSplitView] = useState(_diffCfg.defaultView === 'split')
   const resolveAction = useActionResolver(['global', 'diff'])
   const footerKeys = useMemo(
@@ -528,6 +534,10 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     // aiReview overlay — captured by AIReviewPane component
     if (aiReview) return
 
+    // Drafts list (#801): the sheet owns every key while open; `g d` opens it from the patch or the tree.
+    if (draftsOpen) return
+    if (id === 'diff.drafts' && !compose && !dialog && !readOnly) { setDraftsOpen(true); return }
+
     // Explorer focused: the tree owns j/k and its fold keys, so the patch behind it never moves.
     if (showTree && explorerFocus === 'tree' && !compose && !dialog && treeKey(id, key)) return
 
@@ -694,7 +704,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
 
     if (id === 'pr.open-browser') { openFilesInBrowser(); return }
     if (id === 'diff.file-jump') { setFileJumpActive(true); return }
-    if (id === 'list.refresh') { refetch(); if (ciHead) ci.refetch?.(); viewedQ.refetch?.(); return }
+    if (id === 'list.refresh') { refetch(); if (ciHead) ci.refetch?.(); return }
 
     if (id === 'cursor.top') { jumpTo(0); return }
     if (id === 'cursor.bottom') { jumpTo(rows.length - 1); return }
@@ -828,6 +838,23 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     }
   })
 
+  // Enter in the drafts list (#801): move to the draft's row; a file whose patch is not placed yet is
+  // opened at its header and the cursor follows the draft once the rows arrive.
+  const pendingDraft = useRef(null)
+  const jumpToDraft = (target) => {
+    setDraftsOpen(false)
+    if (target.index != null) { pendingDraft.current = null; jumpTo(target.index); if (showTree) { setExplorerFocus('patch'); revealInTree(target.path) } return }
+    pendingDraft.current = target
+    jumpToFile(target.path)
+  }
+  useEffect(() => {
+    const want = pendingDraft.current
+    if (!want) return
+    if (rows[cursor]?.filename !== want.path) { pendingDraft.current = null; return }
+    const i = rows.findIndex(r => r.filename === want.path && (want.side === 'LEFT' ? r.type === 'del' && r.oldLine === want.line : r.type !== 'del' && r.newLine === want.line))
+    if (i >= 0) { pendingDraft.current = null; jumpTo(i) }
+  }, [rows]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleAiJumpTo = (file, line) => {
     if (!file) return
     const idx = line != null
@@ -916,7 +943,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
 
   return {
     stdout, visibleHeight, diffStats, focusFile, totalFiles: diffFiles.totalFiles, listComplete: diffFiles.listComplete, listError: diffFiles.listError,
-    annotationCounts: counts, drafts, draftsByLine, draftCounts, annotationTotal: ci.data?.items?.length || 0,
+    annotationCounts: counts, drafts, setDrafts, draftsOpen, setDraftsOpen, jumpToDraft, draftsByLine, draftCounts, annotationTotal: ci.data?.items?.length || 0,
     ciLoading: ciHead && ci.loading, ciIncomplete: Boolean(ci.error || ci.data?.incomplete),
     commentsTruncated: !!commentsPage?.truncated,
     prMeta, repoInfo, mode, error: diffError, diffRefreshError, cursor, scrollOffset, dialog, setDialog,
@@ -927,7 +954,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     aiReview, setAiReview, aiReviewLoading, aiReviewError, setAiReviewError,
     aiPostStatus, setAiPostStatus, files, rows, langCache, fileStartIndices,
     commentsByLine, jumpTo, handleAiJumpTo, handleAiPost,
-    viewedStates, viewedCount, viewedReady, viewedLoading: Boolean(viewedQ.loading), viewedError: Boolean(viewedQ.error && !viewedReady), savingViewedPaths,
+    viewedStates, viewedCount, viewedReady, savingViewedPaths,
     repo, submitMerge, confirmMerge, submitApproval, submitChanges, readOnly
   }
 }

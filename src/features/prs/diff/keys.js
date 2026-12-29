@@ -105,7 +105,7 @@ function headMoved(repo, number, head) {
  * @param {{ priority?: 'low' }} [opts]
  */
 export async function fetchDiffFiles(repo, number, sha, opts) {
-  const page = await listPRFilesPage(repo, number, opts)
+  const page = await listPRFilesPage(repo, number, { ...opts, viewed: true })
   const head = validSha(page?.headRefOid)
   if (!head) return page
   rememberHead(repo, number, head)
@@ -132,7 +132,7 @@ export async function listPRDiffFiles(repo, number, sha) { return fetchDiffFiles
  * @param {{priority?: 'low'}} [opts]
  */
 export async function listPRDiffFilesAfter(repo, number, sha, cursor, opts) {
-  const page = await listPRFilesPage(repo, number, { after: cursor, ...opts })
+  const page = await listPRFilesPage(repo, number, { after: cursor, ...opts, viewed: true })
   const head = validSha(page?.headRefOid)
   if (head && sha && head !== sha) throw headMoved(repo, number, head)
   return page

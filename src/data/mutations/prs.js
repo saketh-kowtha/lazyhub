@@ -12,20 +12,19 @@
  * Nothing else is touched: branches, runs, issues, labels, collaborators, repository info and branch
  * protection stay fresh. The head-SHA keyed diff reads are immutable and never invalidated.
  *
- * No write here has a snapshot optimistic patch, so a failure (whose remote outcome may be ambiguous) also
+ * No write here has an optimistic patch, so a failure (whose remote outcome may be ambiguous) also
  * invalidates the declared reads (`invalidateOnError`), as the repo-wide fallback did. The viewed mark
- * (`setFileViewedDeclared`) patches and reverts its own file in the cache.
+ * (`setFileViewedDeclared`) is the exception: the diff hook owns its optimistic state.
  */
 
 import { defineMutation, runMutation } from './core.js'
-import { identityKey, queryClient, keyString } from '../queryClient.js'
+import { identityKey } from '../queryClient.js'
 import {
   mergePR, closePR, markPRReady, convertPRToDraft, editPRBase, reviewPR,
   enableAutoMerge, disableAutoMerge, editPRMembers, createPR,
   addPRComment, addPRLineComment, replyToComment, editPRComment, deletePRComment, resolveThread,
   rerunCheckRun, markFileAsViewed, unmarkFileAsViewed,
 } from '../../executor.js'
-import { prViewedKey, withViewedState, persistViewed } from '../prViewed.js'
 
 /**
  * Query functions (by name, as `useGh` keys them) whose deps start with `(repo, prNumber)`.
@@ -34,7 +33,6 @@ import { prViewedKey, withViewedState, persistViewed } from '../prViewed.js'
 export const PR_ENTITY_READS = Object.freeze([
   'getPR', 'getPRRow', 'getPRPreview', 'getPRChecks',
   'listPRTimelinePage', 'listPRCommentsPage', 'listPRFilesPage', 'getReviewDelta', 'getCollisionScan',
-  'loadPRViewed',
 ])
 
 /** Head-SHA keyed reads: fixed for their key, never invalidated by a write. */
@@ -160,43 +158,19 @@ export class ViewedWriteError extends Error {
 const setViewedMutation = defineMutation({
   name: 'prs.setViewed',
   // A private, per-user mark (#795): through the typed executor only (audited, blocked when the audit is down).
-  run: async (_repo, _number, pullRequestId, path, viewed) => {
+  // The mark lives in the diff's file-list pages, which the diff hook patches and re-reads itself, so this
+  // write declares nothing to invalidate.
+  run: async (pullRequestId, path, viewed) => {
     const result = await (viewed ? markFileAsViewed : unmarkFileAsViewed)(pullRequestId, path)
     if ('failure' in result) throw new ViewedWriteError(result.failure)
     return result
   },
-  // No snapshot patch here (core.js would undo a whole-object snapshot, which a concurrent toggle of another
-  // file replaces): `setFileViewedDeclared` patches and reverts per path. A failure re-reads the marks (the
-  // remote outcome may be ambiguous); a success never does, since a re-read is up to 30 pages per press.
-  invalidates: (result, [repo, number]) => (result ? [] : [prViewedKey(repo, number)]),
-  invalidateOnError: true,
 })
 
 /**
- * Tick or clear the Viewed box of one file. The mark shows at once; if the write fails only this file's
- * mark goes back to what it was, so other toggles in flight keep theirs.
- * @param {string} repo
- * @param {number} number
+ * Tick or clear the Viewed box of one file. Rejects with a `ViewedWriteError` when GitHub or the audit refuses.
  * @param {string} pullRequestId
  * @param {string} path
  * @param {boolean} viewed
- * @param {{ pullRequestId: string|null, states: Array<[string, string]> }|null} [shown] the marks on screen (a
- *   disk seed the memory cache may not hold yet), so the patch has something to land on
  */
-export async function setFileViewedDeclared(repo, number, pullRequestId, path, viewed, shown = null) {
-  const key = prViewedKey(repo, number)
-  if (shown) queryClient.setQueryData(key, shown, { timestamp: 0, ifAbsent: true })
-  const before = new Map(queryClient.getQueryData(key)?.states || []).get(path) ?? 'UNVIEWED'
-  queryClient.updateQueryData(key, prev => withViewedState(prev, path, viewed ? 'VIEWED' : 'UNVIEWED'))
-  try {
-    const result = await runMutation(setViewedMutation, [repo, number, pullRequestId, path, viewed])
-    // The cache already holds the confirmed mark: keep the disk copy in step. A read that started before this
-    // write could land with the old state, so only then (rare: first load, `r`) drop it and read once more.
-    persistViewed(repo, number, queryClient.getQueryData(key))
-    if (queryClient.isInflight(keyString(key))) queryClient.invalidate(key)
-    return result
-  } catch (err) {
-    queryClient.updateQueryData(key, prev => withViewedState(prev, path, before))
-    throw err
-  }
-}
+export const setFileViewedDeclared = (pullRequestId, path, viewed) => runMutation(setViewedMutation, [pullRequestId, path, viewed])

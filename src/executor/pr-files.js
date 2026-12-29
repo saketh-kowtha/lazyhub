@@ -6,6 +6,7 @@
  * and without any patch text; a file's patch is fetched only when it is about to be viewed.
  */
 import { getRepo, runGh } from './core.js'
+import { VIEWED_STATES } from './pr-viewed.js'
 
 const FILES_PAGE = 100
 
@@ -13,20 +14,22 @@ const FILES_PAGE = 100
  * One cursor page of a PR's changed files (paths and counts only, no patch text).
  * @param {string} repo
  * @param {number} number
- * @param {{ after?: string|null, limit?: number, priority?: 'low' }} [opts]
- * @returns {Promise<{ files: {path:string, additions:number, deletions:number, changeType:string}[], hasNextPage: boolean, endCursor: string|null, totalCount: number, headRefOid: string|null }>}
+ * @param {{ after?: string|null, limit?: number, priority?: 'low', viewed?: boolean }} [opts]
+ *   `viewed` also reads the signed-in user's own Viewed mark of each file and the PR node id (#795). It is
+ *   private to the user, so only the TUI diff asks for it: agents, IPC and the CLI never do.
+ * @returns {Promise<{ files: {path:string, additions:number, deletions:number, changeType:string, viewed?: 'VIEWED'|'UNVIEWED'|'DISMISSED'}[], hasNextPage: boolean, endCursor: string|null, totalCount: number, headRefOid: string|null, pullRequestId?: string|null }>}
  */
-export async function listPRFilesPage(repo, number, { after = null, limit = FILES_PAGE, priority } = {}) {
+export async function listPRFilesPage(repo, number, { after = null, limit = FILES_PAGE, priority, viewed = false } = {}) {
   const [owner, name] = getRepo(repo).split('/')
   const query = `
     query($owner: String!, $name: String!, $number: Int!, $limit: Int!, $after: String) {
       repository(owner: $owner, name: $name) {
         pullRequest(number: $number) {
-          headRefOid
+          headRefOid${viewed ? '\n          id' : ''}
           files(first: $limit, after: $after) {
             totalCount
             pageInfo { hasNextPage endCursor }
-            nodes { path additions deletions changeType }
+            nodes { path additions deletions changeType${viewed ? ' viewerViewedState' : ''} }
           }
         }
       }
@@ -46,8 +49,13 @@ export async function listPRFilesPage(repo, number, { after = null, limit = FILE
   const conn = pr.files || {}
   const files = (conn.nodes || [])
     .filter(n => n && typeof n.path === 'string' && n.path)
-    .map(n => ({ path: n.path, additions: Number(n.additions) || 0, deletions: Number(n.deletions) || 0, changeType: n.changeType || 'MODIFIED' }))
+    .map(n => ({
+      path: n.path, additions: Number(n.additions) || 0, deletions: Number(n.deletions) || 0, changeType: n.changeType || 'MODIFIED',
+      // A state GitHub adds later is read as UNVIEWED, as in pr-viewed.js.
+      ...(viewed ? { viewed: VIEWED_STATES.includes(n.viewerViewedState) ? n.viewerViewedState : 'UNVIEWED' } : {}),
+    }))
   return {
+    ...(viewed ? { pullRequestId: typeof pr.id === 'string' && pr.id ? pr.id : null } : {}),
     files,
     hasNextPage: Boolean(conn.pageInfo?.hasNextPage && conn.pageInfo.endCursor),
     endCursor: conn.pageInfo?.endCursor || null,

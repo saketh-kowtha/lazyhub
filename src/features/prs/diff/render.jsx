@@ -24,6 +24,8 @@ import { syntaxHighlight, expandTabs } from './highlight.js'
 import { openEditorSync } from './editor.js'
 import { useClock } from '../../../ui/clock.js'
 import { ExplorerTree, PatchHeader } from './explorer.jsx'
+import { DraftsSheet } from './drafts-view.jsx'
+import { draftHost } from './drafts-view.js'
 // Pure helper, imported from its module so a test that mocks the executor barrel keeps it real.
 import { evidenceStrip } from '../../../executor/evidence-detail.js'
 
@@ -271,8 +273,8 @@ export function DiffView({ prNumber, state, evidence }) {
     findMatches, gotoActive, gotoInput, setGotoInput, fileJumpActive, setFileJumpActive,
     aiReview, setAiReview, aiReviewLoading, aiReviewError, setAiReviewError,
     aiPostStatus, setAiPostStatus, files, rows, langCache,
-    commentsByLine, drafts, draftsByLine, draftCounts, handleAiJumpTo, handleAiPost,
-    viewedStates, viewedCount, viewedReady, viewedLoading, viewedError, savingViewedPaths,
+    commentsByLine, drafts, setDrafts, draftsOpen, setDraftsOpen, jumpToDraft, draftsByLine, draftCounts, handleAiJumpTo, handleAiPost,
+    viewedStates, viewedCount, viewedReady, savingViewedPaths,
     repo, submitMerge, confirmMerge, submitApproval, submitChanges, readOnly
   } = state
 
@@ -354,7 +356,6 @@ export function DiffView({ prNumber, state, evidence }) {
             {viewedCount}/{totalFiles} viewed{savingViewedPaths.size ? ' · saving' : ''}
           </Text>
         )}
-        {!viewedReady && (viewedLoading || viewedError) && <Text color={t.ui.dim}>{viewedError ? 'viewed ?' : 'viewed …'}</Text>}
         {totalFiles > 0 && (
           <Text color={listError ? t.ci.pending : t.ui.dim}>
             file {focusFile + 1} of {totalFiles}{!listComplete && !listError ? ' · listing…' : ''}{listError ? ` · file list incomplete [${firstActionKey('list.refresh', 'r')}] retry` : ''}
@@ -489,6 +490,14 @@ export function DiffView({ prNumber, state, evidence }) {
           />
           <Text color={t.ui.dim}>  go to line — [Enter] jump  [Esc] cancel</Text>
         </Box>
+      )}
+
+      {draftsOpen && (
+        <DraftsSheet
+          drafts={drafts} rows={rows} files={files} listComplete={listComplete} cursorRow={rows[cursor]}
+          host={draftHost()} repo={repo} prNumber={prNumber}
+          onDraftsChange={setDrafts} onJump={jumpToDraft} onClose={() => setDraftsOpen(false)}
+        />
       )}
 
       {compose && (() => {
