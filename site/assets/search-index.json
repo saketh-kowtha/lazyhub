@@ -290,7 +290,7 @@
    {
     "heading": "Defaults",
     "anchor": "defaults",
-    "text": "Built from src/config/defaultConfig.toml (panes: prs, issues, branches, actions, notifications). Any key you leave out keeps this value. [meta] Key Default Notes schema_version \"1.0\" bumped on breaking schema changes config_url \"\" optional "
+    "text": "Built from src/config/defaultConfig.toml (panes: prs, issues, branches, actions, notifications). Any key you leave out keeps this value. [meta] Key Default Notes schema_version \"1.0\" bumped on breaking schema changes. The settings screen re"
    },
    {
     "heading": "Full reference",
@@ -549,7 +549,7 @@
    {
     "heading": "Settings",
     "anchor": "h-settings",
-    "text": "Opened with a comma. Movement and Esc use the shared list and back keys. Settings keys s Configure the OpenAI-compatible endpoint no own key; uses Ctrl+G Save the form (Ctrl+G, the shared submit key, saves it; s no longer does) / Filter the"
+    "text": "Opened with a comma. Movement and Esc use the shared list and back keys. Settings keys r Reset the selected setting to its default (removes it from lazyhub.toml) / Filter the settings list n Jump to the first setting of the next group p Jum"
    },
    {
     "heading": "Resolve conflicts",

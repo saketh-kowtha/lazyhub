@@ -296,7 +296,7 @@ describe('modal-view actions moved off hard-coded letters (#312)', () => {
   it('keep their default keys', async () => {
     const { matchesAction } = await import('./actions.js')
     const cases = [
-      ['settings.configure', 's', key()], ['conflict.stage', ' ', key()],
+      ['settings.reset', 'r', key()], ['conflict.stage', ' ', key()],
       ['conflict.abort', 'X', key()], ['conflict.commit', 'c', key()], ['new-pr.push', 'p', key()],
       ['collisions.switch-tab', 'K', key()], ['collisions.switch-tab', '', key({ tab: true })],
       ['logs.level', 'f', key()], ['ai-review.skip', ' ', key()], ['assistant.scroll-top', '', key({ pageUp: true })],
@@ -304,9 +304,9 @@ describe('modal-view actions moved off hard-coded letters (#312)', () => {
     ]
     for (const [id, input, k] of cases) expect(matchesAction(id, input, k, config), id).toBe(true)
     expect(matchesAction('conflict.commit', 'c', key({ ctrl: true }), config)).toBe(false)
-    // Decided 2026-12-27 (#485): abort left A for X; s no longer saves settings (Ctrl+G, the submit key, does).
+    // Decided 2026-12-27 (#485): abort left A for X; settings.configure and settings.save were retired with the old provider editor (#900); Ctrl+G stays the submit key.
     expect(matchesAction('conflict.abort', 'A', key(), config)).toBe(false)
-    expect(matchesAction('settings.save', 's', key(), config)).toBe(false)
+    expect(matchesAction('settings.save', 's', key(), config)).toBe(false) // retired: no such action
     expect(matchesAction('dialog.submit', 'g', key({ ctrl: true }), config)).toBe(true)
   })
 

@@ -27,6 +27,8 @@ smartEnter = true     # Enter on a PR row jumps to the failing log, the conflict
 
 The `[state]` table is owned by lazyhub, which may rewrite it at the end of the file when it remembers a choice (for example a PR filter per repository). Keep hand-written notes elsewhere.
 
+Changing a setting on the settings screen (`,`) rewrites `lazyhub.toml` in place and keeps your comments, blank lines and key order. If the file is a symlink (a dotfiles setup), the app replaces the link with a regular file; edit the target by hand to keep the link.
+
 ## Which repository opens
 
 1. `--repo owner/name` (this launch only, never saved)
@@ -83,7 +85,7 @@ Built from `src/config/defaultConfig.toml` (panes: prs, issues, branches, action
 
 | Key | Default | Notes |
 | --- | --- | --- |
-| `schema_version` | `"1.0"` | bumped on breaking schema changes |
+| `schema_version` | `"1.0"` | bumped on breaking schema changes. The settings screen rewrites lazyhub.toml in place: a symlinked file becomes a regular file |
 | `config_url` | `""` | optional HTTPS URL; remote may set only theme, layout, ui, diff, pane labels/icons |
 
 ### `[theme]`

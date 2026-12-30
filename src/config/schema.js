@@ -337,8 +337,7 @@ export const DEFAULT_CONFIG = {
     'issue.comment-edit':    { keys: ['e'], hint: 'e', label: 'edit', description: 'Edit your selected comment', scope: 'issue-detail', group: 'action' },
     'issue.comment-delete':  { keys: ['Ctrl+X'], hint: 'Ctrl+X', label: 'delete', description: 'Delete your selected comment (confirms)', scope: 'issue-detail', group: 'action' },
     'issue.show-new':        { keys: ['n'], hint: 'n', label: 'show new', description: 'Load comments that arrived while you were reading', scope: 'issue-detail', group: 'nav' },
-    'settings.configure': { keys: ['s'], hint: 's', label: 'configure', description: 'Configure the OpenAI-compatible endpoint', scope: 'settings', group: 'action' },
-    'settings.save': { keys: /** @type {string[]} */ ([]), hint: 'Ctrl+G', label: 'save', description: 'Save the form (Ctrl+G, the shared submit key, saves it; s no longer does)', scope: 'settings', group: 'action' },
+    'settings.reset': { keys: ['r'], hint: 'r', label: 'reset', description: 'Reset the selected setting to its default (removes it from lazyhub.toml)', scope: 'settings', group: 'action' },
     'settings.search': { keys: ['/'], hint: '/', label: 'search', description: 'Filter the settings list', scope: 'settings', group: 'filter' },
     'settings.next-group': { keys: ['n'], hint: 'n', label: 'next group', description: 'Jump to the first setting of the next group', scope: 'settings', group: 'nav' },
     'settings.prev-group': { keys: ['p'], hint: 'p', label: 'previous group', description: 'Jump to the first setting of the previous group', scope: 'settings', group: 'nav' },
@@ -473,6 +472,19 @@ function validateFlat(/** @type {any} */ val, /** @type {any} */ spec, /** @type
     out[k] = v
   }
   return out
+}
+
+/**
+ * Check one value against a field spec, with the same rules validateFlat applies to the file.
+ * @param {Record<string, any>} spec field spec ({ type, enum?, validate? })
+ * @param {any} v the value
+ * @returns {string|null} why the value is not allowed, or null when it is
+ */
+export function fieldError(spec, v) {
+  if (!checkType(v, spec.type)) return `must be ${spec.type === 'integer' ? 'a whole number' : `a ${spec.type}`}`
+  if (spec.enum && !spec.enum.includes(v)) return `must be one of ${spec.enum.join(' | ')}`
+  if (spec.validate) return spec.validate(v) || null
+  return null
 }
 
 // ─── Per-section field specs ────────────────────────────────────────────────────
@@ -612,6 +624,35 @@ const OPENAI_COMPATIBLE_SPEC = {
 const SECOND_OPINION_SPEC = {
   enabled: { type: 'boolean' },
   map:     { type: 'object' },
+}
+
+/**
+ * The field specs the loader validates against, by dotted section path. The settings page reads the
+ * same specs to validate an edit, so there is no second rule set. Sections with bespoke validators
+ * ([theme], [queue], [keymaps], [actions], [scopes], [[tabs]], [panes]) are not listed here.
+ * @type {Record<string, Record<string, any>>}
+ */
+export const FIELD_SPECS = {
+  meta: META_SPEC,
+  defaults: DEFAULTS_SPEC,
+  app: APP_SPEC,
+  layout: LAYOUT_SPEC,
+  'features.prs': PRS_FEATURE_SPEC,
+  'features.issues': ISSUES_FEATURE_SPEC,
+  'features.actions': ACTIONS_FEATURE_SPEC,
+  diff: DIFF_SPEC,
+  editor: EDITOR_SPEC,
+  ipc: IPC_SPEC,
+  updates: UPDATES_SPEC,
+  ui: UI_SPEC,
+  agent: AGENT_SPEC,
+  daemon: DAEMON_SPEC,
+  ai: AI_SPEC,
+  'ai.review': AI_REVIEW_SPEC,
+  'ai.login': AI_LOGIN_SPEC,
+  'ai.openai_compatible': OPENAI_COMPATIBLE_SPEC,
+  'ai.budget': BUDGET_SPEC,
+  'ai.second_opinion': SECOND_OPINION_SPEC,
 }
 
 // ─── Section validators with bespoke shapes ─────────────────────────────────────

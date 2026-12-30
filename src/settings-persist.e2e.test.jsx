@@ -10,7 +10,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { InputDriver } from './test/input-driver.jsx'
 import { SettingsPane } from './features/settings/index.jsx'
-import { saveConfig } from './config.js'
+import { writeConfig, writeSetting } from './config/writer.js'
 import { renderWithProviders, flush, cleanup, waitForExpectation } from './test/test-helpers.jsx'
 
 const paths = vi.hoisted(() => ({ file: '' }))
@@ -55,7 +55,10 @@ describe('Settings persistence', () => {
     renderWithProviders(
       <>
         <SettingsPane onBack={() => {}} />
-        <InputDriver events={[{ input: 'j' }, { key: { return: true } }]} />
+        <InputDriver events={[
+          { input: '/' }, ...[...'app.mouse'].map(input => ({ input })), { key: { return: true } },
+          { key: { return: true } },
+        ]} />
       </>
     )
     await flush(60)
@@ -66,13 +69,18 @@ describe('Settings persistence', () => {
     expect(text.replace('mouse = true', 'mouse = false')).toBe(SEED)
   })
 
-  it('saveConfig never writes an API key that only came from the environment', () => {
-    saveConfig({ ai: { provider: 'anthropic', anthropicApiKey: 'env-anthropic-value', openaiApiKey: 'env-openai-value' } })
-    expect(readFileSync(paths.file, 'utf8')).not.toContain('api_key')
+  it('the page cannot write an API key, typed or from the environment (#900, Q3: keys come from the environment or the file, by hand)', () => {
+    for (const path of ['ai.anthropic_api_key', 'ai.openai_api_key', 'ai.openai_compatible.api_key']) {
+      expect(() => writeSetting(path, 'env-anthropic-value', { configPath: paths.file })).toThrow()
+    }
+    expect(readFileSync(paths.file, 'utf8')).toBe(SEED)
   })
 
-  it('saveConfig still writes a key the user typed', () => {
-    saveConfig({ ai: { provider: 'anthropic', anthropicApiKey: 'typed-value' } })
-    expect(readFileSync(paths.file, 'utf8')).toContain('anthropic_api_key = "typed-value"')
+  it('writeConfig no longer writes API keys either', () => {
+    writeConfig({ ai: { anthropic_api_key: 'typed-value', openai_compatible: { base_url: 'http://x/v1', api_key: 'typed-compat', model: 'm' } } }, { configPath: paths.file })
+    const text = readFileSync(paths.file, 'utf8')
+    expect(text).not.toContain('typed-value')
+    expect(text).not.toContain('typed-compat')
+    expect(text).toContain('base_url = "http://x/v1"')
   })
 })
