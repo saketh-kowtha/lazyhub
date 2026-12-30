@@ -49,4 +49,24 @@ describe('TextInput multiline', () => {
     expect(frame).toContain('l4')
     expect(frame).not.toContain('l1')
   })
+
+  it('with a width, wraps a long line into rows and keeps the end of it and the cursor on screen', async () => {
+    let value = ''
+    function Wide() {
+      const [v, setV] = React.useState('')
+      value = v
+      return <TextInput value={v} onChange={setV} focus multiline maxLines={6} width={20} />
+    }
+    const view = render(<ThemeProvider initialTheme="ansi-16"><Wide /></ThemeProvider>)
+    await tick()
+    view.stdin.write('0123456789'.repeat(5) + 'END'); await tick()
+    expect(value).toHaveLength(53)
+    const lines = view.lastFrame().split('\n')
+    expect(lines).toHaveLength(3)
+    expect(lines.every(l => l.length <= 20)).toBe(true)
+    expect(lines[2]).toContain('END')
+    // an exactly full row leaves the cursor a row of its own
+    view.stdin.write('x'.repeat(7)); await tick()
+    expect(view.lastFrame().split('\n')).toHaveLength(4)
+  })
 })

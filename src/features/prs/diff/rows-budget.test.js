@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CHROME_ROWS, bodyRows, overlayRows, contentRows, draftNotesHeight, threadHeight, fitWindow } from './rows-budget.js'
+import { CHROME_ROWS, bodyRows, composerWidth, noticeRows, jumpScroll, overlayRows, contentRows, draftNotesHeight, threadHeight, fitWindow } from './rows-budget.js'
 
 const none = { ciRow: false, annotationRow: false, evidenceRow: false }
 
@@ -70,5 +70,47 @@ describe('box heights', () => {
     expect(threadHeight([])).toBe(0)
     expect(threadHeight([{ id: 1, body: 'hi' }])).toBe(2 + 1 + 1 + 1)
     expect(threadHeight([{ id: 1, body: 'hi' }, { id: 2, inReplyToId: 1, body: 'a\nb' }])).toBe(2 + 3 + 3)
+  })
+})
+
+describe('N1: a long composer line counts the rows it wraps to', () => {
+  it('counts wrapped rows, not newlines', () => {
+    const w = composerWidth(80, 'draft')
+    expect(w).toBe(74)
+    expect(bodyRows('x'.repeat(200), w)).toBe(3)
+    expect(bodyRows('a\n' + 'x'.repeat(100), w)).toBe(3)
+    expect(bodyRows('x'.repeat(w), w)).toBe(2) // a full row keeps one more for the cursor
+    expect(bodyRows('x'.repeat(2000), w)).toBe(6)
+  })
+
+  it('shrinks the diff body by the wrapped rows while the composer is open', () => {
+    const one = overlayRows({ columns: 80, compose: { mode: 'draft', body: 'x'.repeat(10) } })
+    const long = overlayRows({ columns: 80, compose: { mode: 'draft', body: 'x'.repeat(200) } })
+    expect(long - one).toBe(2)
+  })
+})
+
+describe('N2: a message under the header takes its own rows', () => {
+  it('is 0 without a message, 1 for a short one and at most 2 for any length', () => {
+    expect(noticeRows('', 80)).toBe(0)
+    expect(noticeRows(null, 80)).toBe(0)
+    expect(noticeRows('Could not mark a viewed', 80)).toBe(1)
+    expect(noticeRows('y'.repeat(250), 60)).toBe(2)
+    expect(noticeRows('y'.repeat(250), 80)).toBe(2)
+  })
+
+  it('takes the rows out of the body only while it shows', () => {
+    expect(contentRows({ terminalRows: 24, ...none, overlay: 0, notice: 2 })).toBe(24 - CHROME_ROWS - 2)
+    expect(contentRows({ terminalRows: 24, ...none, overlay: 0, notice: 0 })).toBe(24 - CHROME_ROWS)
+  })
+})
+
+describe('N8: a jump never scrolls past a full last page', () => {
+  it('centres in the middle, clamps at the end, and stays 0 for a short diff', () => {
+    expect(jumpScroll(50, 18, 200)).toBe(41)
+    expect(jumpScroll(199, 18, 200)).toBe(182)
+    expect(jumpScroll(190, 18, 200)).toBe(181)
+    expect(jumpScroll(3, 18, 10)).toBe(0)
+    expect(jumpScroll(0, 18, 200)).toBe(0)
   })
 })

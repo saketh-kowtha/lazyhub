@@ -115,10 +115,13 @@ const FOOTER_IDS = {
   'queue-list': ['cursor.down', 'queue.open', 'queue.browser', 'queue.next-group', 'queue.scope', 'list.search', 'queue.more', 'list.refresh', 'app.back', 'queue.story', 'pr.why-red', 'pr.collisions'],
   'pr-detail': ['cursor.down', 'pr.diff', 'pr.checks', 'pr.approve', 'pr.merge', 'pr.comments', 'pr.open-browser', 'app.back', 'pr.why-red'],
   'issue-detail': ['cursor.down', 'issue.reply', 'issue.quote', 'issue.labels', 'issue.assignees', 'issue.open-browser', 'app.back'],
-  'diff': ['cursor.down', 'diff.next-file', 'diff.next-thread', 'diff.tree', 'diff.comment', 'diff.file-jump', 'diff.split', 'list.search', 'app.back', 'diff.next-annotation'],
+  'diff': ['cursor.down', 'diff.next-file', 'diff.next-thread', 'diff.tree', 'diff.file-jump', 'diff.split', 'list.search', 'diff.comment', 'app.back', 'diff.next-annotation'],
   global: ['cursor.down'],
   'pr-comments': ['cursor.down', 'comment.reply', 'comment.resolve', 'comment.jump', 'comment.filter', 'app.back'],
 }
+
+// The diff footer while the file tree has focus: the keys that act on the tree, not the patch.
+const DIFF_TREE_FOOTER_IDS = ['cursor.down', 'diff.tree-open', 'diff.tree-close', 'diff.viewed', 'diff.explorer-focus', 'diff.tree', 'app.back']
 
 const FOOTER_GROUP = { nav: 1, meta: 3 }
 
@@ -132,7 +135,8 @@ const FOOTER_EXTRA = { focus: { after: 'tab.open-browser', ids: ['go.queue'] } }
 // `o browser`, then `g q queue` (T2).
 const FOOTER_SHED = { focus: ['go.queue', 'tab.open-browser', 'list.refresh', 'app.settings'] }
 // The diff footer keeps `q back` and the navigation keys longest; these go first, last-listed first.
-const DIFF_SHED = ['diff.tree', 'diff.split', 'diff.file-jump', 'diff.comment', 'diff.next-thread', 'list.search', 'diff.next-annotation']
+// `c draft` is not shed at all: it goes only after every hint listed here, so it outlives `/ find` and `t find file`.
+const DIFF_SHED = ['diff.tree', 'diff.split', 'diff.file-jump', 'diff.next-thread', 'list.search', 'diff.next-annotation']
 
 // Shared 'list' verbs a full-screen view does not implement (kept out of its help).
 const UNSUPPORTED = {
@@ -181,7 +185,7 @@ export function contextFooterHints(pane, view, ctx = {}, config = getActionConfi
   const scope = contextScopes(pane, view, config).at(-1)
   const isList = view === 'list'
   const ids = [
-    ...(FOOTER_IDS[scope] || ['cursor.down']),
+    ...(scope === 'diff' && ctx.treeFocus ? DIFF_TREE_FOOTER_IDS : FOOTER_IDS[scope] || ['cursor.down']),
     ...(isList ? ['app.next-pane', 'list.refresh', 'app.settings'] : []),
   ]
   const extra = isList && scope === 'tab-list' ? FOOTER_EXTRA[pane] : null
