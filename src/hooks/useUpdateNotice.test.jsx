@@ -19,12 +19,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 afterEach(() => { cleanup(); check.mockReset() })
 
 describe('updateNoticeText', () => {
-  it('names the version and the command for how lazyhub was installed', () => {
-    expect(updateNoticeText('27.0.5', brew)).toBe('lazyhub 27.0.5 is out · brew upgrade lazyhub · lazyhub update shows the release notes link')
-    expect(updateNoticeText('27.0.5', npm)).toContain('npm install -g lazyhub@latest')
-    const both = updateNoticeText('27.0.5', unknown)
-    expect(both).toContain('brew upgrade lazyhub')
-    expect(both).toContain('npm install -g lazyhub@latest')
+  it('is one short line that points at `lazyhub update`, never at a package manager', () => {
+    for (const install of [brew, npm, unknown]) {
+      expect(updateNoticeText('27.0.5', install)).toBe('lazyhub 27.0.5 is out · run `lazyhub update`')
+    }
   })
   it('says nothing under npx', () => { expect(updateNoticeText('27.0.5', npx)).toBeNull() })
 })

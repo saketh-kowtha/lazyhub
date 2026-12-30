@@ -82,6 +82,15 @@ afterEach(() => {
   execa.mockReset()
 })
 
+describe('first-run footer', () => {
+  it('shows every hint in full once the list loads (not cut at the width of the earlier one-hint row)', async () => {
+    stubGh()
+    const view = renderWithProviders(<Onboarding onDone={vi.fn()} />, { columns: 80 })
+    await waitForExpectation(() => expect(frame(view)).toContain('Pick a repository to open'))
+    expect(frame(view)).toContain('/ search │ j/k move │ Enter open │ q quit (nothing is written)')
+  })
+})
+
 describe('embedded repository switcher (#466)', () => {
   it('picks a repo for the running app: no first-run copy, onDone fired, the app is not exited', async () => {
     stubGh()

@@ -69,6 +69,9 @@ export function FooterKeys({ keys = [], hidden = false }) {
     <Box flexDirection="column" flexShrink={0}>
       <Text color={t.ui.dim} wrap="truncate">{'─'.repeat(termWidth)}</Text>
       <Box paddingX={1} justifyContent="space-between" height={1} overflow="hidden">
+        {/* Keyed by its content: Yoga keeps a Text node's first measured width when only nested children
+            change, so a hint row that grew (first run: `q quit` became four hints) stayed cut at the old width. */}
+        <React.Fragment key={regular.map(k => `${k.key} ${k.label}`).join('|')}>
         <Text wrap="truncate">
           {regular.map((k, i) => {
             const sep = i === 0 ? '' : (k.group ?? 1) !== (regular[i - 1].group ?? 1) ? SEP_BETWEEN_GROUPS : SEP_IN_GROUP
@@ -81,6 +84,7 @@ export function FooterKeys({ keys = [], hidden = false }) {
             )
           })}
         </Text>
+        </React.Fragment>
         {help && (
           <Text wrap="truncate">
             <Text color={t.ui.dim}>│ </Text>
