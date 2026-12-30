@@ -1,6 +1,7 @@
 /**
  * Compose the PR detail's flat scroll window. Stable row IDs anchor checks and
- * body search; description elements stay unwrapped for the existing text filter.
+ * body search; description elements stay unwrapped for the existing text filter. Each row carries
+ * its height in terminal rows (`h`).
  */
 import React from 'react'
 import { Box, Text } from 'ink'
@@ -8,7 +9,7 @@ import { getMarkdownRows } from '../../../utils.js'
 import { AssigneesRow, LabelsRow } from './Metadata.jsx'
 import { ReviewersHeading, ReviewerRow } from './Reviewers.jsx'
 import { sortChecks, ChecksHeading, CheckRow } from './Checks.jsx'
-import { MergeStatusRow, RequiredReviewsRow, RequiredChecksRow } from './MergeStatus.jsx'
+import { AutoMergeRow, RequiredReviewsRow, RequiredChecksRow } from './MergeStatus.jsx'
 
 /** @typedef {{number?: number, title?: string, state?: string, isDraft?: boolean, mergeable?: string, mergeStateStatus?: string, autoMergeRequest?: {mergeMethod?: string}, assignees?: Array<{login: string}>, labels?: Array<{name: string, color: string}>, reviews?: Array<{author?: {login?: string}, state: string}>, reviewRequests?: Array<{login?: string, name?: string}>, statusCheckRollup?: Array<{name?: string, context?: string, conclusion?: string, status?: string, state?: string, appName?: string}>, body?: string, partial?: boolean}} PRDetailContent */
 /** @typedef {{requiredReviews: number, requireCodeOwnerReviews?: boolean, requireStatusChecks?: boolean, requiredChecks?: string[]}} PRProtection */
@@ -16,15 +17,17 @@ import { MergeStatusRow, RequiredReviewsRow, RequiredChecksRow } from './MergeSt
 /** @param {PRDetailContent} pr @param {Array<{name?: string, context?: string, conclusion?: string, status?: string, state?: string, appName?: string}> | null} checks @param {PRProtection | null} protection @param {number} cols @param {object} t @param {number | null} [checkCursor] */
 export function buildContentRows(pr, checks, protection, cols, t, checkCursor = null) {
   const rows = []
-  const push = (id, el) => rows.push({ id, el })
-  const sep = (id) => push(id, <Box key={id} />)
+  // `h` is the terminal rows the element draws, so the detail can window by rows, not by elements:
+  // a label chip is 3 rows tall and a spacer draws none.
+  const push = (id, el, h = 1) => rows.push({ id, el, h })
+  const sep = (id) => push(id, <Box key={id} />, 0)
 
   if (pr.assignees?.length > 0 || pr.labels?.length > 0) {
     if (pr.assignees?.length > 0) {
       push('assignees', React.createElement(AssigneesRow, { key: 'assignees', assignees: pr.assignees }))
     }
     if (pr.labels?.length > 0) {
-      push('labels', React.createElement(LabelsRow, { key: 'labels', labels: pr.labels }))
+      push('labels', React.createElement(LabelsRow, { key: 'labels', labels: pr.labels }), 3)
     }
     sep('sep-meta')
   }
@@ -55,7 +58,7 @@ export function buildContentRows(pr, checks, protection, cols, t, checkCursor = 
     sep('sep-checks')
   }
 
-  push('merge-hdr', React.createElement(MergeStatusRow, { key: 'merge-hdr', pr }))
+  if (pr.autoMergeRequest) push('merge-hdr', React.createElement(AutoMergeRow, { key: 'merge-hdr', pr }))
   if (protection) {
     if (protection.requiredReviews > 0) {
       push('prot-reviews', React.createElement(RequiredReviewsRow, { key: 'prot-reviews', protection }))

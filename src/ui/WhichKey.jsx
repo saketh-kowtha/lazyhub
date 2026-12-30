@@ -30,9 +30,10 @@ export function WhichKey({ prefix, items, onClose }) {
   const rows = []
   for (let i = 0; i < items.length; i += perRow) rows.push(items.slice(i, i + perRow))
 
-  const width = Math.min(termCols - 2, perRow * COLUMN_WIDTH + 4)
-  const height = rows.length + 4 // border (2) + header + rule
-  const anchor = { x: 1, y: Math.max(0, termRows - height - 2), width: 0, height: 0 }
+  const width = Math.min(termCols - 4, perRow * COLUMN_WIDTH + 4)
+  const height = rows.length + 3 // border (2) + header
+  // Sit inside the body frame: above its bottom border, the status bar and the two footer rows.
+  const anchor = { x: 2, y: Math.max(0, termRows - height - 4), width: 0, height: 0 }
 
   return (
     <Popover
@@ -46,7 +47,7 @@ export function WhichKey({ prefix, items, onClose }) {
     >
       <Box flexDirection="column" borderStyle="round" borderColor={t.ui.borderActive} paddingX={1} width={width} height={height}>
         <Box justifyContent="space-between">
-          <Text color={t.ui.fg} bold>{prefix}  go to / prefix</Text>
+          <Text color={t.ui.fg} bold>{prefix}  {prefix.startsWith('Ctrl+') ? 'window' : 'go to / prefix'}</Text>
           <Text color={t.ui.dim}>Esc cancel</Text>
         </Box>
         {rows.map((row, i) => (

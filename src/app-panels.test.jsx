@@ -1,7 +1,7 @@
 import React from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { HelpOverlay, PaneHeader } from './app-panels.jsx'
-import { cleanup, renderWithProviders } from './test/test-helpers.jsx'
+import { cleanup, renderWithProviders, waitForExpectation, waitForInputReady } from './test/test-helpers.jsx'
 
 afterEach(() => cleanup())
 
@@ -50,6 +50,33 @@ describe('HelpOverlay own keys first (Alpha journey)', () => {
     const frame = lastFrame()
     for (const label of ['Open the selected', 'Next status', 'Load the next page']) expect(frame, frame).toContain(label)
     expect(frame).toMatch(/Enter\s+Open the selected/)
+  })
+})
+
+describe('HelpOverlay scrolling (27.0.5 #3)', () => {
+  const mount = async () => {
+    const ui = <HelpOverlay pane="prs" view="diff" actionCtx={{}} onClose={() => {}} availableWidth={76} availableHeight={21} />
+    const screen = renderWithProviders(ui)
+    Object.defineProperty(screen.stdout, 'columns', { value: 80, configurable: true })
+    Object.defineProperty(screen.stdout, 'rows', { value: 24, configurable: true })
+    screen.rerender(ui)
+    await waitForInputReady(screen)
+    return screen
+  }
+  it('shows a position line and moves the window with j, G and g', async () => {
+    const screen = await mount()
+    expect(screen.lastFrame()).toMatch(/1-\d+ of \d+/)
+    expect(screen.lastFrame()).not.toContain('more')
+    screen.stdin.write('j')
+    await waitForExpectation(() => expect(screen.lastFrame()).toMatch(/2-\d+ of \d+/))
+    screen.stdin.write('G')
+    await waitForExpectation(() => expect(screen.lastFrame()).toContain('back'))
+    screen.stdin.write('g'); screen.stdin.write('g')
+    await waitForExpectation(() => expect(screen.lastFrame()).toMatch(/1-\d+ of \d+/))
+  })
+  it('has no position line when everything fits', () => {
+    const { lastFrame } = renderWithProviders(<HelpOverlay pane="prs" view="list" actionCtx={{}} onClose={() => {}} availableWidth={118} availableHeight={60} />)
+    expect(lastFrame()).not.toMatch(/\d+-\d+ of \d+/)
   })
 })
 

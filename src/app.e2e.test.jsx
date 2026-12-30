@@ -369,11 +369,23 @@ describe('App shell user flows', () => {
     })
 
     it('times out like the g chord', async () => {
+      const off = registerExplorerHandler(() => {})
       renderWithProviders(<App repo="owner/repo" />)
       await flush(20)
       await ctrlW()
       await waitForExpectation(() => expect(getArmedPrefix()).not.toBeNull())
       await waitForExpectation(() => expect(getArmedPrefix()).toBeNull(), { timeout: CHORD_WINDOW_MS + 1500 })
+      off()
+    })
+
+    it('does nothing where no explorer is registered: no prefix armed, no popup', async () => {
+      const view = renderWithProviders(<App repo="owner/repo" />)
+      await flush(20)
+      await ctrlW()
+      await flush(30)
+      expect(getArmedPrefix()).toBeNull()
+      expect(view.lastFrame()).not.toContain('explorer')
+      expect(view.lastFrame()).not.toContain('Ctrl+W')
     })
 
     it('a focus change that is not a key (an editor navigate) cancels it', async () => {
