@@ -6,7 +6,7 @@ import { firstActionKey } from '../../../config/actions.js'
 import { sendInput } from '../../../test/input-bus.js'
 import { cleanup, renderWithProviders, waitForExpectation } from '../../../test/test-helpers.jsx'
 import { diffFilesPage, fakeFilePatch } from '../../../test/diff-fixtures.js'
-import { useDiffState, READ_ONLY_BLOCKED } from './state.js'
+import { useDiffState, READ_ONLY_BLOCKED, resetExplorerMemory } from './state.js'
 import { contextHelpRows, contextFooterHints, buildActions, filterActions, resolveContext } from '../../../ui/actions.js'
 import { liveScope } from '../../../keyscope.js'
 import { DiffView } from './render.jsx'
@@ -16,6 +16,7 @@ vi.mock('ink', async () => ({
   ...await vi.importActual('ink'),
   useInput: (await import('../../../test/input-bus.js')).mockUseInput(await import('react')),
 }))
+vi.mock('../../../config.js', async orig => (await import('../../../test/explorer-config.js')).withExplorerMode(await orig()))
 vi.mock('../../../hooks/useGh.js', () => ({ useGh: vi.fn() }))
 vi.mock('../../../executor.js', () => ({
   getPR: vi.fn(), getRepoInfo: vi.fn(), getPRDiffStats: vi.fn(), getPRDiff: vi.fn(), listPRFilesPage: vi.fn(), getPRFilePatch: vi.fn(),
@@ -49,6 +50,7 @@ function mountSession() {
 }
 
 beforeEach(() => {
+  resetExplorerMemory()
   vi.clearAllMocks()
   currentState = null
   mergePR.mockResolvedValue(undefined)

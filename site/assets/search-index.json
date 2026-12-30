@@ -549,7 +549,7 @@
    {
     "heading": "Settings",
     "anchor": "h-settings",
-    "text": "Opened with a comma. Movement and Esc use the shared list and back keys. Settings keys s Configure the OpenAI-compatible endpoint no own key; uses Ctrl+G Save the form (Ctrl+G, the shared submit key, saves it; s no longer does)"
+    "text": "Opened with a comma. Movement and Esc use the shared list and back keys. Settings keys s Configure the OpenAI-compatible endpoint no own key; uses Ctrl+G Save the form (Ctrl+G, the shared submit key, saves it; s no longer does) / Filter the"
    },
    {
     "heading": "Resolve conflicts",
@@ -860,7 +860,7 @@
    {
     "heading": "Diff",
     "anchor": "diff",
-    "text": "The changed files of a PR. Files load one at a time, so large diffs stay usable. You can switch between unified and split views, and show a file tree. Comment threads show inline. The diff opens read-only from the evidence view too, with th"
+    "text": "The changed files of a PR. Files load one at a time, so large diffs stay usable. You can switch between unified and split views, and show a file tree, which opens by default on terminals 100 columns wide or more ( [diff] explorer ). Comment"
    },
    {
     "heading": "Comments",

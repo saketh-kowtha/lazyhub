@@ -115,7 +115,7 @@ const FOOTER_IDS = {
   'queue-list': ['cursor.down', 'queue.open', 'queue.browser', 'queue.next-group', 'queue.scope', 'list.search', 'queue.more', 'list.refresh', 'app.back', 'queue.story', 'pr.why-red', 'pr.collisions'],
   'pr-detail': ['cursor.down', 'pr.diff', 'pr.checks', 'pr.approve', 'pr.merge', 'pr.comments', 'pr.open-browser', 'app.back', 'pr.why-red'],
   'issue-detail': ['cursor.down', 'issue.reply', 'issue.quote', 'issue.labels', 'issue.assignees', 'issue.open-browser', 'app.back'],
-  'diff': ['cursor.down', 'diff.next-file', 'diff.next-thread', 'diff.comment', 'diff.file-jump', 'diff.split', 'list.search', 'app.back', 'diff.next-annotation'],
+  'diff': ['cursor.down', 'diff.next-file', 'diff.next-thread', 'diff.tree', 'diff.comment', 'diff.file-jump', 'diff.split', 'list.search', 'app.back', 'diff.next-annotation'],
   global: ['cursor.down'],
   'pr-comments': ['cursor.down', 'comment.reply', 'comment.resolve', 'comment.jump', 'comment.filter', 'app.back'],
 }
@@ -131,6 +131,8 @@ const FOOTER_EXTRA = { focus: { after: 'tab.open-browser', ids: ['go.queue'] } }
 // dropped from the end of the row after these (FooterKeys). On Focus: settings and refresh, then
 // `o browser`, then `g q queue` (T2).
 const FOOTER_SHED = { focus: ['go.queue', 'tab.open-browser', 'list.refresh', 'app.settings'] }
+// The diff footer keeps `q back` and the navigation keys longest; these go first, last-listed first.
+const DIFF_SHED = ['diff.tree', 'diff.split', 'diff.file-jump', 'diff.comment', 'diff.next-thread', 'list.search', 'diff.next-annotation']
 
 // Shared 'list' verbs a full-screen view does not implement (kept out of its help).
 const UNSUPPORTED = {
@@ -184,7 +186,7 @@ export function contextFooterHints(pane, view, ctx = {}, config = getActionConfi
   ]
   const extra = isList && scope === 'tab-list' ? FOOTER_EXTRA[pane] : null
   if (extra) ids.splice(ids.indexOf(extra.after) + 1, 0, ...extra.ids)
-  const shed = isList && scope === 'tab-list' ? FOOTER_SHED[pane] || [] : []
+  const shed = isList && scope === 'tab-list' ? FOOTER_SHED[pane] || [] : scope === 'diff' ? DIFF_SHED : []
   const seen = new Set()
   const hints = []
   for (const id of ids) {

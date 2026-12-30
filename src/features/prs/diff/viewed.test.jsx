@@ -18,6 +18,7 @@ vi.mock('ink', async () => ({
   ...await vi.importActual('ink'),
   useInput: (await import('../../../test/input-bus.js')).mockUseInput(await import('react')),
 }))
+vi.mock('../../../config.js', async orig => (await import('../../../test/explorer-config.js')).withExplorerMode(await orig()))
 vi.mock('../../../hooks/useGh.js', () => ({ useGh: vi.fn() }))
 vi.mock('../../../executor.js', () => ({
   getPR: vi.fn(), getRepoInfo: vi.fn(), getPRDiffStats: vi.fn(), getPRDiff: vi.fn(), listPRFilesPage: vi.fn(), getPRFilePatch: vi.fn(),

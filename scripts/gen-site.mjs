@@ -183,6 +183,7 @@ const NOTES = {
   'layout.compact_footer': 'One-line footer.',
   'diff.default_view': 'unified or split.',
   'diff.syntax_highlight': 'Highlight code in diffs.',
+  'diff.explorer': 'File explorer beside the diff: auto (opens on terminals 100+ columns wide), open or closed. T toggles it.',
   'editor.command': 'Editor for open-in-editor actions; auto picks one.',
   'editor.custom_command': 'Used when command is set to custom.',
 }
