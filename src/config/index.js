@@ -16,7 +16,7 @@ import { loadConfig, fetchRemoteConfig } from './loader.js'
 import { writeConfig, reportConfigWriteFailure } from './writer.js'
 import { DEFAULT_CONFIG, validateConfig, mergeConfig } from './schema.js'
 
-export const ConfigContext = createContext({ ...DEFAULT_CONFIG, write: () => DEFAULT_CONFIG })
+export const ConfigContext = createContext({ ...DEFAULT_CONFIG, write: () => DEFAULT_CONFIG, reload: () => DEFAULT_CONFIG })
 
 /**
  * Provides the merged user config to the React tree.
@@ -54,7 +54,14 @@ export function ConfigProvider({ children, initialConfig }) {
     return next
   }, [])
 
-  const value = useMemo(() => ({ ...config, write }), [config, write])
+  // Read the file again after something else wrote it (the settings page), so the app reflects the edit.
+  const reload = useCallback(() => {
+    const next = loadConfig()
+    setConfig(next)
+    return next
+  }, [])
+
+  const value = useMemo(() => ({ ...config, write, reload }), [config, write, reload])
 
   return React.createElement(ConfigContext.Provider, { value }, children)
 }

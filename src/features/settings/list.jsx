@@ -10,7 +10,7 @@ import { Box, Text } from 'ink'
 import { useTheme } from '../../theme.js'
 import { hintLine } from '../../config/actions.js'
 import { inkSafe, sanitizePath } from '../../utils.js'
-import { fit, pad, groupTitle } from './model.js'
+import { fit, pad, groupTitle, editability } from './model.js'
 
 /**
  * @param {unknown} s text from config
@@ -54,18 +54,20 @@ export function detailText(row) {
 }
 
 /**
- * One window of the list: group headers, schema rows and quick-settings rows.
+ * One window of the list: group headers and schema rows. The row being edited is drawn by `editor`.
  * @param {Object} props
  * @param {import('./model.js').SettingLine[]} props.lines every line of the list
- * @param {any[]} props.entries selectable entries (quick settings first, then rows)
+ * @param {import('./model.js').SettingRow[]} props.entries selectable rows
  * @param {number} props.start first visible line
  * @param {number} props.size number of visible lines
  * @param {number} props.cursor selected entry
  * @param {number} props.inner usable columns
  * @param {Map<string, {title: string, count: number}>} props.groups title and size of each group
+ * @param {string} [props.editingPath] path of the row drawn by `editor`
+ * @param {React.ReactElement|null} [props.editor] the inline editor that replaces that row
  * @returns {React.ReactElement} the visible lines
  */
-export function SettingsLines({ lines, entries, start, size, cursor, inner, groups }) {
+export function SettingsLines({ lines, entries, start, size, cursor, inner, groups, editingPath, editor }) {
   const { t } = useTheme()
   const w = columnWidths(inner)
   // When the window starts inside a group, its header is repeated on top so a row is never nameless.
@@ -73,8 +75,8 @@ export function SettingsLines({ lines, entries, start, size, cursor, inner, grou
   const sticky = first?.type === 'row' ? entries[first.index].group : null
   const visible = lines.slice(start, start + size - (sticky ? 1 : 0))
   const headerText = (group, count) => {
-    const title = group === 'quick' ? 'Quick settings' : groupTitle(group)
-    const path = group === 'quick' || title === group ? '' : `  [${group}]`
+    const title = groupTitle(group)
+    const path = title === group ? '' : `  [${group}]`
     return show(`▾ ${title} (${count})${path}`)
   }
   return (
@@ -91,15 +93,7 @@ export function SettingsLines({ lines, entries, start, size, cursor, inner, grou
         const entry = entries[line.index]
         const selected = line.index === cursor
         const marker = selected ? '▶ ' : '  '
-        if (entry.group === 'quick') {
-          return (
-            <Box key={`q${entry.id}`} backgroundColor={selected ? t.ui.headerBg : undefined}>
-              <Text color={selected ? t.ui.selected : undefined} bold={selected} wrap="truncate">
-                {marker}{show(pad(`${entry.label}:`, w.label + 1))}{show(entry.value)}
-              </Text>
-            </Box>
-          )
-        }
+        if (editor && entry.path === editingPath) return <Box key={`e${entry.path}`}>{editor}</Box>
         const sourceColor = entry.source === 'default' ? t.ui.dim : entry.source === 'file' ? t.ui.selected : t.ui.muted
         const detail = detailText(entry)
         const valueColor = entry.secret ? (entry.value === 'set' ? t.ci.pass : t.ui.dim) : undefined
@@ -127,23 +121,15 @@ export function SettingsLines({ lines, entries, start, size, cursor, inner, grou
 export function SettingsDetail({ entry, inner }) {
   const { t } = useTheme()
   if (!entry) return <Box flexDirection="column"><Text> </Text><Text> </Text></Box>
-  if (entry.group === 'quick') {
-    return (
-      <Box flexDirection="column">
-        <Text color={t.ui.muted} wrap="truncate">{show(entry.label)}</Text>
-        <Text color={t.ui.dim} wrap="truncate">Enter changes this one here.</Text>
-      </Box>
-    )
-  }
-  const note = entry.secret
-    ? 'Never shown. Set it in the environment or lazyhub.toml.'
-    : entry.help
+  const ed = editability(entry)
+  const blocked = ed.kind === 'readonly' || ed.kind === 'editor'
+  const note = blocked ? ed.reason : entry.help
   const extra = detailText(entry)
   const where = show(fit(`[${entry.path}]${extra ? `  ${extra}` : ''}`, inner))
   return (
     <Box flexDirection="column">
       <Text color={t.ui.muted} wrap="truncate">{where}</Text>
-      <Text color={t.ui.dim} wrap="truncate">{show(fit(note, inner))}</Text>
+      <Text color={blocked ? t.ui.muted : t.ui.dim} wrap="truncate">{show(fit(note, inner))}</Text>
     </Box>
   )
 }

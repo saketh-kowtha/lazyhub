@@ -20,7 +20,7 @@ describe('Settings > Theme row', () => {
     const view = renderWithProviders(<SettingsPane onBack={() => {}} />, { theme: { name: 'lazyhub-dark' } })
     await flush(60)
     expect(view.lastFrame()).not.toContain('[object Object]')
-    expect(view.lastFrame()).toMatch(/Theme:\s*lazyhub-dark/)
+    expect(view.lastFrame()).toMatch(/Name\s+lazyhub-dark/)
   })
 
   it('still applies [theme] overrides when config.theme is the TOML table', () => {

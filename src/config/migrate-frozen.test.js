@@ -92,8 +92,8 @@ describe('frozen default copies (#475)', () => {
     writeFileSync(configPath, old)
     let config = loadConfig({ configPath, platform: 'linux' })
     expect(config.actions['conflict.abort'].keys).toEqual(['X'])
-    // s no longer saves settings; Ctrl+G (dialog.submit) does.
-    expect(config.actions['settings.save'].keys).toEqual([])
+    // The action was retired with the old provider editor (#900): a frozen copy of it is dropped, so s binds nothing.
+    expect(config.actions['settings.save']).toBeUndefined()
     expect(config.actions['issue.sort-cycle'].keys).toEqual(['S'])
 
     // A key the user chose (not one lazyhub shipped) survives the move.

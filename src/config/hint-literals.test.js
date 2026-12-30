@@ -30,7 +30,6 @@ const BASELINE = {
   'src/features/prs/collisions/view.jsx': 1,
   'src/features/prs/comments.jsx': 2,
   'src/features/prs/diff/render.jsx': 7,
-  'src/features/settings/index.jsx': 6,
 }
 
 function sources(dir, out = []) {

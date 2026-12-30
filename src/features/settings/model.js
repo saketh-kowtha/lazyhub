@@ -9,6 +9,9 @@
  */
 
 import { isPlainObject } from '../../config/schema.js'
+import { isSecretPath, settingEdit } from '../../config/setting-edit.js'
+
+export { isSecretPath }
 
 /** Environment variables that can supply a setting. `fileWins`: the env var is used only while the file value is empty. */
 export const ENV_OVERRIDES = {
@@ -16,6 +19,7 @@ export const ENV_OVERRIDES = {
   'ai.openai_api_key':    { name: 'OPENAI_API_KEY', fileWins: true },
   'ai.openai_base_url':   { name: 'OPENAI_BASE_URL', fileWins: true },
   'ui.no_color':          { name: 'NO_COLOR', fileWins: false },
+  'ai.review.provider':   { name: 'LAZYHUB_AI_PROVIDER', fileWins: false },
 }
 
 const GROUP_TITLES = {
@@ -42,6 +46,7 @@ const GROUP_TITLES = {
   ai: 'AI assistant',
   'ai.openai_compatible': 'OpenAI-compatible endpoint',
   'ai.login': 'Coding CLI logins',
+  'ai.review': 'AI review',
   'ai.second_opinion': 'Second opinion',
   'ai.second_opinion.map': 'Second opinion map',
   'ai.budget': 'AI budget',
@@ -50,18 +55,7 @@ const GROUP_TITLES = {
 }
 
 /** Groups drawn last: they are long, and the settings people change come first. */
-const LAST_GROUPS = ['keymaps', 'actions']
-
-const SECRET_KEY = /(_key|token|secret|password)$/
-
-/**
- * Whether the setting holds a credential: shown as "set" or "not set", never as a value.
- * @param {string} path dotted setting path
- * @returns {boolean} true for a secret
- */
-export function isSecretPath(path) {
-  return SECRET_KEY.test(path.split('.').pop() || '')
-}
+const LAST_GROUPS = ['meta', 'keymaps', 'actions']
 
 /**
  * @param {any} obj tree to read
@@ -155,6 +149,8 @@ function summarize(kind, v) {
  * @property {string} [envVar] environment variable behind an `env` source
  * @property {boolean} secret value is a credential
  * @property {string} help one-line help from the default file's comments
+ * @property {any} [raw] the effective value, as the config holds it (never set for a secret)
+ * @property {any} [rawDef] the default value, as the config holds it (never set for a secret)
  */
 
 /**
@@ -199,7 +195,7 @@ export function buildRows({ defaults, user, local, effective, env = {}, help = {
 
     let value
     if (secret) value = (typeof eff === 'string' && eff !== '') || envSet ? 'set' : 'not set'
-    else if (source === 'env') value = path === 'ui.no_color' ? 'on' : formatValue(eff || env[envSpec.name])
+    else if (source === 'env') value = path === 'ui.no_color' ? 'on' : formatValue(envSpec.fileWins ? (eff || env[envSpec.name]) : env[envSpec.name])
     else value = kind ? summarize(kind, eff) : formatValue(eff)
 
     /** @type {SettingRow} */
@@ -208,6 +204,7 @@ export function buildRows({ defaults, user, local, effective, env = {}, help = {
       def: secret ? undefined : (defVal === undefined ? undefined : (kind ? summarize(kind, defVal) : formatValue(defVal))),
       help: help[path] || '',
     }
+    if (!secret && !kind) { row.raw = eff; row.rawDef = defVal }
     if (source === 'env') row.envVar = envSpec.name
     rows.push(row)
   }
@@ -331,4 +328,19 @@ export function fit(s, width) {
 export function pad(s, width) {
   const cut = fit(s, width)
   return cut + ' '.repeat(Math.max(0, width - [...cut].length))
+}
+
+/**
+ * How a row can be edited here: the setting's own kind (toggle, picker, text, read-only), unless the
+ * value comes from somewhere editing the file would not change.
+ * @param {SettingRow} row the row
+ * @returns {import('../../config/setting-edit.js').SettingEdit} edit kind, with the reason when it cannot be edited
+ */
+export function editability(row) {
+  const edit = settingEdit(row.path)
+  if (edit.kind === 'readonly' || edit.kind === 'editor') return edit
+  const envWins = row.source === 'env' && !(/** @type {Record<string, {fileWins: boolean}>} */ (ENV_OVERRIDES)[row.path]?.fileWins)
+  if (envWins) return { kind: 'readonly', reason: `Set by $${row.envVar}: unset it to edit.` }
+  if (row.source === 'remote') return { kind: 'readonly', reason: 'Set by the remote config; it wins.' }
+  return edit
 }

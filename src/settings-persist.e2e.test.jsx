@@ -55,7 +55,10 @@ describe('Settings persistence', () => {
     renderWithProviders(
       <>
         <SettingsPane onBack={() => {}} />
-        <InputDriver events={[{ input: 'j' }, { key: { return: true } }]} />
+        <InputDriver events={[
+          { input: '/' }, ...[...'app.mouse'].map(input => ({ input })), { key: { return: true } },
+          { key: { return: true } },
+        ]} />
       </>
     )
     await flush(60)
@@ -71,8 +74,11 @@ describe('Settings persistence', () => {
     expect(readFileSync(paths.file, 'utf8')).not.toContain('api_key')
   })
 
-  it('saveConfig still writes a key the user typed', () => {
-    saveConfig({ ai: { provider: 'anthropic', anthropicApiKey: 'typed-value' } })
-    expect(readFileSync(paths.file, 'utf8')).toContain('anthropic_api_key = "typed-value"')
+  it('saveConfig no longer writes an API key at all (#900, Q3: keys come from the environment or the file, by hand)', () => {
+    saveConfig({ ai: { provider: 'anthropic', anthropicApiKey: 'typed-value', openai_compatible: { base_url: 'http://x/v1', api_key: 'typed-compat', model: 'm' } } })
+    const text = readFileSync(paths.file, 'utf8')
+    expect(text).not.toContain('typed-value')
+    expect(text).not.toContain('typed-compat')
+    expect(text).toContain('base_url = "http://x/v1"')
   })
 })

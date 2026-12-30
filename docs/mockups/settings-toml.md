@@ -130,24 +130,22 @@ Typing a valid value removes the error line; `Enter` then saves. Invalid text is
 Reset removes the key from the file (comments around it stay); the row's source becomes `default`.
 On a row that is already `default`, `r` says "already at the default".
 
-## Read-only rows say why (the line under the list, 120 columns)
+## Read-only rows say why (the line under the list, 80 columns; short enough to fit unwrapped)
 
 ```
- ▶ Anthropic API key   set          env      from $ANTHROPIC_API_KEY
-──────────────────────────────────────────────────────────────────────
- [ai.anthropic_api_key]  from $ANTHROPIC_API_KEY
- Read-only: API keys show set or not set only. Set one in the environment or in lazyhub.toml.
+ [ai.anthropic_api_key]
+ Read-only: set it in env or lazyhub.toml.
 ```
 
 ```
- ▶ IDE socket writes   off          default
- Read-only: this grants write authority to an IDE, so it is changed in lazyhub.toml only (T8).
+ [ipc.allow_writes]
+ Read-only: grants authority; edit lazyhub.toml.
 ```
 
-Other read-only reasons: `[agent]`, `[scopes]`, `[daemon]`, `[ipc]` ("grants authority; edit lazyhub.toml"),
-`[meta].config_url` ("changes which remote config is trusted"), `[defaults].repo` ("set by onboarding"),
-`[ai.login]` ("consent is given with `lazyhub ai login`"), a value supplied by an environment variable or
-remote config ("set by $LAZYHUB_AI_PROVIDER; change the variable"), and lists or tables (keys, actions,
-tabs, panes: "edit in lazyhub.toml; open in $EDITOR comes next").
+Other reasons: `[meta].config_url` ("trust anchor; edit lazyhub.toml"), `[defaults].repo` ("chosen at first run"),
+`[ai.login]` ("consent via `lazyhub ai login`"), a value supplied by an environment variable ("Set by
+$LAZYHUB_AI_PROVIDER: unset it to edit.") or by the remote config ("Set by the remote config; it wins."), and
+lists or tables such as keys, actions, tabs, panes ("Lists and tables: edit lazyhub.toml for now.").
+`Enter` on such a row shows the same reason on the line under the list. API keys show `set` or `not set` only.
 
 Focus is visible without colour: `▶` marks the row, the editing row shows `>` and a cursor block.

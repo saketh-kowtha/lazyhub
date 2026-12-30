@@ -96,6 +96,14 @@ describe('settings rows: source', () => {
     expect(row).toMatchObject({ source: 'env', envVar: 'NO_COLOR', value: 'on' })
   })
 
+  it('maps LAZYHUB_AI_PROVIDER to [ai.review].provider and shows the variable\'s value, even over the file', () => {
+    expect(byPath(rowsFor(), 'ai.review.provider').source).toBe('default')
+    const row = byPath(rowsFor({ env: { LAZYHUB_AI_PROVIDER: 'codex' } }), 'ai.review.provider')
+    expect(row).toMatchObject({ source: 'env', envVar: 'LAZYHUB_AI_PROVIDER', value: 'codex' })
+    const withFile = rowsFor({ user: { ai: { review: { provider: 'claude-code' } } }, env: { LAZYHUB_AI_PROVIDER: 'codex' } })
+    expect(byPath(withFile, 'ai.review.provider')).toMatchObject({ source: 'env', value: 'codex' })
+  })
+
   it('treats an empty environment variable as unset', () => {
     expect(byPath(rowsFor({ env: { NO_COLOR: '' } }), 'ui.no_color').source).toBe('default')
   })
@@ -167,7 +175,8 @@ describe('settings layout and windowing', () => {
   it('puts a header before each group and records where groups start', () => {
     const rows = rowsFor()
     const { lines, lineOf, groupStarts } = layoutLines(rows)
-    expect(lines[0]).toMatchObject({ type: 'header', group: 'meta' })
+    expect(lines[0]).toMatchObject({ type: 'header', group: rows[0].group })
+    expect(rows[0].group).not.toBe('meta') // the file's own bookkeeping is listed after the settings people change
     expect(lines.filter(l => l.type === 'row')).toHaveLength(rows.length)
     expect(lines.filter(l => l.type === 'header')).toHaveLength(groupStarts.length)
     expect(lineOf).toHaveLength(rows.length)

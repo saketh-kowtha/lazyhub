@@ -370,7 +370,7 @@ function buildBaseLayer(ctx, onPaneState) {
     return (
       <Shell {...frame} sidebar={sidebarFor(toList)}
         status={statusFor({ pane: 'settings', count: undefined })}
-        footer={hintItems([['cursor.down', 'navigate'], ['settings.next-group', 'group'], 'settings.search', ['dialog.confirm', 'select'], 'app.help', ['app.back', 'back']], _config.toml)}>
+        footer={hintItems([['cursor.down', 'navigate'], ['settings.next-group', 'group'], 'settings.search', ['dialog.confirm', 'change'], 'settings.reset', 'app.help', ['app.back', 'back']], _config.toml)}>
         <ErrorBoundary>
           <SettingsPane onBack={() => setView('list')} width={columns - (showSidebar ? sidebarWidth : 0)} listHeight={listHeight} />
         </ErrorBoundary>
