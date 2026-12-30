@@ -163,6 +163,7 @@ export function legacyFromToml(toml) {
     diff: {
       defaultView:     diff.default_view,
       syntaxHighlight: diff.syntax_highlight,
+      explorer:        diff.explorer,
     },
     editor: {
       command:       editor.command,

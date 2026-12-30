@@ -1,5 +1,7 @@
 import React, { act, useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { explorerMode } from '../../../test/explorer-config.js'
+import { contextFooterHints } from '../../../ui/actions.js'
 import { useGh } from '../../../hooks/useGh.js'
 import { getPR, getRepoInfo, getPRDiffStats, getPRFilePatch, listPRCommentsPage } from '../../../executor.js'
 import { firstActionKey } from '../../../config/actions.js'
@@ -10,12 +12,25 @@ import { useDiffState, resetExplorerMemory } from './state.js'
 import { DiffView } from './render.jsx'
 import { dispatchExplorerAction, explorerAvailable } from '../../../shell/explorerChords.js'
 import { liveScope } from '../../../keyscope.js'
-import { TREE_MIN, DIFF_MIN, SPLIT_MIN_COLUMNS, defaultTreeWidth, explorerLayout, treeTop } from './explorer-layout.js'
+import { TREE_MIN, DIFF_MIN, SPLIT_MIN_COLUMNS, AUTO_OPEN_MIN_COLUMNS, explorerOpensByDefault, defaultTreeWidth, explorerLayout, treeTop } from './explorer-layout.js'
 
-vi.mock('ink', async () => ({
-  ...await vi.importActual('ink'),
-  useInput: (await import('../../../test/input-bus.js')).mockUseInput(await import('react')),
-}))
+// `mountWidth` makes the very first render see this many columns: the diff decides to open at mount.
+const mountWidth = vi.hoisted(() => ({ columns: null }))
+vi.mock('ink', async () => {
+  const actual = await vi.importActual('ink')
+  const widened = new WeakMap()
+  return {
+    ...actual,
+    useStdout: () => {
+      const real = actual.useStdout()
+      if (!mountWidth.columns) return real
+      if (!widened.has(real.stdout)) widened.set(real.stdout, new Proxy(real.stdout, { get: (t, k) => (k === 'columns' && mountWidth.columns ? mountWidth.columns : Reflect.get(t, k)) }))
+      return { ...real, stdout: widened.get(real.stdout) }
+    },
+    useInput: (await import('../../../test/input-bus.js')).mockUseInput(await import('react')),
+  }
+})
+vi.mock('../../../config.js', async orig => (await import('../../../test/explorer-config.js')).withExplorerMode(await orig()))
 vi.mock('../../../hooks/useGh.js', () => ({ useGh: vi.fn() }))
 vi.mock('../../../executor.js', () => ({
   getPR: vi.fn(), getRepoInfo: vi.fn(), getPRDiffStats: vi.fn(), getPRDiff: vi.fn(), listPRFilesPage: vi.fn(), getPRFilePatch: vi.fn(),
@@ -57,6 +72,8 @@ const tab = () => sendInput('', { tab: true })
 beforeEach(() => {
   vi.clearAllMocks()
   currentState = null
+  explorerMode.value = 'closed'
+  mountWidth.columns = null
   resetExplorerMemory()
   useGh.mockImplementation(fn => ({
     data: fn.name === 'listPRDiffFiles' ? diffFilesPage(diffText)
@@ -72,7 +89,7 @@ afterEach(cleanup)
 async function openExplorer(paths, columns) {
   const view = mount(paths, columns)
   await waitForExpectation(() => expect(currentState?.rows.length).toBeGreaterThan(0))
-  await press('diff.tree')
+  if (!currentState.showTree) await press('diff.tree') // a remembered open state already shows it
   await waitForExpectation(() => expect(currentState.showTree).toBe(true))
   return view
 }
@@ -262,5 +279,90 @@ describe('explorer split', () => {
   it('sanitizes file names before drawing them', async () => {
     const view = await openExplorer(['src/ev\u001b[31mil.js', 'ok.js'])
     expect(view.lastFrame()).not.toContain('\u001b[31m')
+  })
+})
+
+describe('explorer open by default', () => {
+  async function mountAuto(columns = 100, paths = PATHS) {
+    explorerMode.value = 'auto'
+    mountWidth.columns = columns
+    const view = mount(paths, 100)
+    await waitForExpectation(() => expect(currentState?.rows.length).toBeGreaterThan(0))
+    return view
+  }
+
+  it('decides from the mode and the width, reusing the split rule', () => {
+    expect(AUTO_OPEN_MIN_COLUMNS).toBeGreaterThanOrEqual(SPLIT_MIN_COLUMNS)
+    expect(explorerOpensByDefault('auto', AUTO_OPEN_MIN_COLUMNS)).toBe(true)
+    expect(explorerOpensByDefault('auto', AUTO_OPEN_MIN_COLUMNS - 1)).toBe(false)
+    expect(explorerOpensByDefault(undefined, 120)).toBe(true)
+    expect(explorerOpensByDefault('open', 40)).toBe(true)
+    expect(explorerOpensByDefault('closed', 200)).toBe(false)
+  })
+
+  it('auto opens the split at 120 columns with focus on the patch, so j/k still scroll the diff', async () => {
+    const view = await mountAuto(120)
+    await waitForExpectation(() => expect(currentState.showTree).toBe(true))
+    expect(currentState.layout.split).toBe(true)
+    expect(currentState.explorerFocus).toBe('patch')
+    expect(view.lastFrame()).toContain('Files')
+    await waitForExpectation(() => expect(currentState.treeCursor).toBe(1)) // the cursor sits on the file in view (row 0 is src/)
+    const before = currentState.cursor
+    await sendInput('j')
+    expect(currentState.cursor).toBe(before + 1)
+    expect(currentState.treeCursor).toBe(1)
+  })
+
+  it.each([80, 90])('auto stays closed at %i columns', async (columns) => {
+    await mountAuto(columns)
+    expect(currentState.showTree).toBe(false)
+  })
+
+  it('T closes it and the choice survives a remount, so the next PR respects it', async () => {
+    const view = await mountAuto(120)
+    expect(currentState.showTree).toBe(true)
+    await press('diff.tree')
+    await waitForExpectation(() => expect(currentState.showTree).toBe(false))
+    await act(async () => { view.unmount() })
+    await mountAuto(120)
+    expect(currentState.showTree).toBe(false)
+    await press('diff.tree')
+    await waitForExpectation(() => expect(currentState.showTree).toBe(true))
+  })
+
+  it('"open" opens at any width (narrow terminals draw only the patch) and "closed" never does', async () => {
+    explorerMode.value = 'open'
+    mountWidth.columns = 50
+    mount(PATHS, 100)
+    await waitForExpectation(() => expect(currentState?.rows.length).toBeGreaterThan(0))
+    expect(currentState.showTree).toBe(true)
+    expect(currentState.layout).toMatchObject({ split: false, showTree: false, showPatch: true })
+    await act(async () => { cleanup() })
+    explorerMode.value = 'closed'
+    mountWidth.columns = 200
+    mount(PATHS, 100)
+    await waitForExpectation(() => expect(currentState?.rows.length).toBeGreaterThan(0))
+    expect(currentState.showTree).toBe(false)
+  })
+
+  it('shows the T tree hint in the diff footer', () => {
+    const hint = contextFooterHints('prs', 'diff', {}).find(h => h.id === 'diff.tree')
+    expect(hint).toMatchObject({ key: 'T' })
+  })
+
+  it('marks the focused side and keeps the tree cursor marker unfocused (not only colour)', async () => {
+    explorerMode.value = 'auto'
+    mountWidth.columns = 120
+    const view = mount(PATHS, 100)
+    await waitForExpectation(() => expect(currentState?.showTree).toBe(true))
+    const lines = () => view.lastFrame().split('\n')
+    expect(currentState.explorerFocus).toBe('patch')
+    expect(lines().some(l => l.includes('[Diff]'))).toBe(true)
+    expect(lines().some(l => l.includes('[Files'))).toBe(false)
+    expect(lines().some(l => l.startsWith('▷') && l.includes('a.js'))).toBe(true) // idle cursor glyph, so ▶ means only the active cursor
+    await tab()
+    await waitForExpectation(() => expect(lines().some(l => l.includes('[Files'))).toBe(true))
+    expect(lines().some(l => l.startsWith('▶') && l.includes('a.js'))).toBe(true)
+    expect(lines().some(l => l.includes('[Diff]'))).toBe(false)
   })
 })

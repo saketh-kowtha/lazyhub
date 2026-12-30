@@ -115,6 +115,7 @@ export const DEFAULT_CONFIG = {
   diff: {
     default_view: 'unified',
     syntax_highlight: true,
+    explorer: 'auto',
   },
   editor: {
     command: 'auto',
@@ -527,6 +528,7 @@ const ACTIONS_FEATURE_SPEC = {
 const DIFF_SPEC = {
   default_view:     { type: 'string', enum: ['unified', 'split'] },
   syntax_highlight: { type: 'boolean' },
+  explorer:         { type: 'string', enum: ['auto', 'open', 'closed'] },
   max_lines:        RETIRED, // diffs are never capped (D16: no silent truncation)
 }
 

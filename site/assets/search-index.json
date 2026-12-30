@@ -860,7 +860,7 @@
    {
     "heading": "Diff",
     "anchor": "diff",
-    "text": "The changed files of a PR. Files load one at a time, so large diffs stay usable. You can switch between unified and split views, and show a file tree. Comment threads show inline. The diff opens read-only from the evidence view too, with th"
+    "text": "The changed files of a PR. Files load one at a time, so large diffs stay usable. You can switch between unified and split views, and show a file tree, which opens by default on terminals 100 columns wide or more ( [diff] explorer ). Comment"
    },
    {
     "heading": "Comments",

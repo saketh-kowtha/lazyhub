@@ -15,6 +15,21 @@ export const RESIZE_STEP = 2
 /** Narrowest terminal that fits both sides. */
 export const SPLIT_MIN_COLUMNS = TREE_MIN + DIVIDER + DIFF_MIN
 
+/** Narrowest terminal where `explorer = "auto"` opens the tree: a real split that still leaves the diff room. */
+export const AUTO_OPEN_MIN_COLUMNS = 100
+
+/**
+ * Whether the explorer is open when a diff mounts, from `[diff].explorer` (#790).
+ * @param {'auto'|'open'|'closed'|string|undefined} mode config value
+ * @param {number} columns terminal width
+ * @returns {boolean} true when the tree starts open
+ */
+export function explorerOpensByDefault(mode, columns) {
+  if (mode === 'open') return true
+  if (mode === 'closed') return false
+  return columns >= Math.max(AUTO_OPEN_MIN_COLUMNS, SPLIT_MIN_COLUMNS)
+}
+
 /**
  * @param {number} columns terminal width
  * @returns {number} the tree width used when nothing is saved

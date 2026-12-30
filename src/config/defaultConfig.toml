@@ -97,6 +97,9 @@ compact_footer = false
 [diff]
 default_view     = "unified"
 syntax_highlight = true
+# File explorer beside the diff: "auto" opens it on terminals 100+ columns wide, "open" always,
+# "closed" never. T toggles it, and your last choice holds for the session.
+explorer         = "auto"
 
 [editor]
 command        = "auto"
