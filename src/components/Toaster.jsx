@@ -27,8 +27,8 @@ const MAX_TOAST_LINES = 12
 function MessageText({ text, accent }) {
   const parts = text.split(/`([^`]+)`/)
   return parts.map((part, i) => (i % 2 === 1
-    ? <Text key={i} bold color={accent}>{part}</Text>
-    : part))
+    ? <React.Fragment key={i}><Text bold color={accent}>{part}</Text></React.Fragment>
+    : <React.Fragment key={i}>{part}</React.Fragment>))
 }
 
 function variantColor(variant, t) {
