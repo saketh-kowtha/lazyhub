@@ -83,9 +83,9 @@ export function SettingsLines({ lines, entries, start, size, cursor, inner, grou
       {visible.map((line, i) => {
         if (line.type === 'header') {
           return (
-            <Text key={`h${start + i}`} color={t.ui.muted} bold wrap="truncate">
-              {headerText(line.group, line.count)}
-            </Text>
+            <Box key={`h${start + i}`}>
+              <Text color={t.ui.muted} bold wrap="truncate">{headerText(line.group, line.count)}</Text>
+            </Box>
           )
         }
         const entry = entries[line.index]
