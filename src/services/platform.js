@@ -115,6 +115,27 @@ export function editTextInEditor(initial, { filename = 'compose.md', altScreen =
 }
 
 /**
+ * Run an editor on a file the user owns and wait for it to exit. Same terminal hand-over as
+ * `editTextInEditor` (leave and re-enter the alternate screen, inherited stdio), but the file is
+ * edited in place and nothing is copied. `cmd` and `args` are an argument array; no shell.
+ * @param {string} cmd editor program
+ * @param {string[]} args its arguments, ending with the file
+ * @returns {{ ok: boolean, error?: string }} ok=false when the editor could not start or exited non-zero
+ */
+export function runEditorBlocking(cmd, args) {
+  process.stdout.write('\x1b[?1049l')
+  try {
+    const result = spawnSync(cmd, args, { stdio: 'inherit' })
+    if (result.error) return { ok: false, error: result.error.message }
+    return result.status === 0 ? { ok: true } : { ok: false, error: `${cmd} exited with status ${result.status ?? result.signal}` }
+  } catch (err) {
+    return { ok: false, error: /** @type {Error} */ (err).message }
+  } finally {
+    process.stdout.write('\x1b[?1049h\x1b[H')
+  }
+}
+
+/**
  * Run a package-manager command with the terminal's stdio, as an argument array (never a shell), and
  * resolve with its exit code. Throws when the program cannot be started (for example not installed).
  * Used only by `lazyhub update`, for a command chosen from a fixed list (#892).

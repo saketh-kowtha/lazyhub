@@ -24,7 +24,7 @@ export function isSecretPath(path) {
   return SECRET_KEY.test(path.split('.').pop() || '')
 }
 
-const EDIT_IN_FILE = 'Lists and tables: edit lazyhub.toml for now.'
+const EDIT_IN_FILE = 'Lists and tables: press e to edit the file.'
 
 /** Sections that grant or limit authority: file-only. */
 const AUTHORITY = ['agent', 'daemon', 'ipc', 'scopes']

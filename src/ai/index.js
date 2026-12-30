@@ -11,6 +11,7 @@
  */
 
 export { AIError } from './error.js'
+import { AIError } from './error.js'
 
 import { selectProvider, listProviderStatus } from './detect.js'
 import { loadConfig } from '../config/loader.js'
@@ -48,11 +49,18 @@ function reviewTimeout(explicit) {
  * @param {string} [opts.model]    - Model override
  * @param {number} [opts.timeoutMs] - Timeout override; default is [ai.review].timeout_ms
  * @param {object|string} [opts.authorHint] - Optional PR author hint for cross-model review routing
+ * @param {AbortSignal} [opts.signal] - Abort cancels the call (CLI providers kill their process group); rejects with AIError 'cancelled'
+ * @param {string} [opts.useProvider] - Run this review with that ready provider once; config is not changed
+ * @param {(p: {id: string, displayName: string}) => void} [opts.onProvider] - Called once the provider is chosen
  * @returns {Promise<{ summary: string, suggestions: Array, coverage: { truncated: boolean, shownChars: number, totalChars: number }, secondOpinion?: { authorFamily: string, selected: string, fallback: boolean, note?: string } }>}
  *   `coverage` says how much of the diff was sent to the reviewer (the prompt is capped).
  */
-export async function getAICodeReview({ diff, prTitle, prBody, apiKey: _apiKey, model, timeoutMs, authorHint }) {
-  const { provider, secondOpinion } = await selectProvider({ authorHint })
+export async function getAICodeReview({ diff, prTitle, prBody, apiKey: _apiKey, model, timeoutMs, authorHint, signal, useProvider, onProvider }) {
+  const cancelled = () => new AIError('Review cancelled', { code: 'cancelled' })
+  if (signal?.aborted) throw cancelled()
+  const { provider, secondOpinion } = await selectProvider({ authorHint, useProvider })
+  if (signal?.aborted) throw cancelled()
+  onProvider?.({ id: provider.id, displayName: provider.displayName })
 
   const system = SYSTEM_PROMPT
   const { text: user, coverage } = buildReviewPrompt({ diff, prTitle, prBody })
@@ -67,10 +75,14 @@ export async function getAICodeReview({ diff, prTitle, prBody, apiKey: _apiKey, 
       maxTokens:  MAX_TOKENS,
       model,
       timeoutMs: reviewTimeout(timeoutMs),
+      signal,
     })
     tokensIn  = result.tokensIn
     tokensOut = result.tokensOut
     success   = true
+  } catch (err) {
+    if (signal?.aborted) throw new AIError('Review cancelled', { code: 'cancelled', provider: provider.id, cause: err })
+    throw err
   } finally {
     logAiUsage({
       provider:  provider.id,

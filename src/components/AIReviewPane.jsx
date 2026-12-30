@@ -24,6 +24,7 @@ import { matchesAction } from '../config/actions.js'
 import { useTheme } from '../theme.js'
 import { TextInput, sanitizeLog, sanitizePath, sanitizeRaw } from '../utils.js'
 import { useKeyScope } from '../keyscope.js'
+import { coverageNotice } from '../features/prs/diff/ai-review-panel.js'
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -49,6 +50,8 @@ export function AIReviewPane({
   postStatus,     // string | null
   onOpenEditor,   // (initialText) → string — open $EDITOR, return edited text
   provenance,
+  coverage,       // { truncated, shownChars, totalChars } — how much of the diff was sent
+  providerName,   // display name of the reviewer
 }) {
   useKeyScope('overlay')
   const { t } = useTheme()
@@ -63,6 +66,7 @@ export function AIReviewPane({
   const [posting, setPosting]   = useState(false)
 
   const total = suggestions.length
+  const notice = coverageNotice(coverage)
   const bugs  = suggestions.filter(s => s.severity === 'bug').length
   const warns = suggestions.filter(s => s.severity === 'warning').length
   const notes = suggestions.filter(s => s.severity === 'suggestion').length
@@ -159,9 +163,15 @@ export function AIReviewPane({
     return (
       <Box flexDirection="column" borderStyle="round" borderColor={t.ui.selected} paddingX={2} paddingY={1} marginX={1}>
         <Box justifyContent="space-between" marginBottom={1}>
-          <Text bold color={t.ui.selected}>AI Review</Text>
+          <Text bold color={t.ui.selected}>AI Review{providerName ? ` · ${sanitizeRaw(providerName)}` : ''}</Text>
           <Text color={t.ui.dim}>[q] close</Text>
         </Box>
+
+        {notice ? (
+          <Box marginBottom={1}>
+            <Text color={t.ci.pending} wrap="wrap">{sanitizeRaw(notice)}</Text>
+          </Box>
+        ) : null}
 
         {summary ? (
           <Box marginBottom={1}>

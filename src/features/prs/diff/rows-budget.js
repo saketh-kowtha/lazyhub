@@ -22,38 +22,75 @@ export const DRAFTS_SHEET_ROWS = 6
 export const OTHER_OVERLAY_ROWS = 6
 
 /**
- * Lines of a composer body that are drawn.
+ * Columns a composer's text has: the terminal width less the box border and padding (and the side margin
+ * of the boxes that have one).
+ * @param {number} columns
+ * @param {string} [mode] compose mode
+ * @returns {number} at least 10
+ */
+export function composerWidth(columns, mode) {
+  const margin = mode === 'draft' || mode === 'new' ? 2 : 0
+  return Math.max(10, (columns || 80) - 4 - margin)
+}
+
+/**
+ * Rows of a composer body that are drawn: each line takes as many rows as it wraps to at `width` (a line
+ * that fills a row exactly counts one more, for the cursor); at most COMPOSER_MAX_LINES.
  * @param {unknown} body
+ * @param {number} [width] columns of text; without it a line is one row
  * @returns {number} 1 to COMPOSER_MAX_LINES
  */
-export function bodyRows(body) {
-  const n = String(body ?? '').split('\n').length
-  return Math.max(1, Math.min(COMPOSER_MAX_LINES, n))
+export function bodyRows(body, width) {
+  let n = 0
+  for (const line of String(body ?? '').split('\n')) {
+    n += width && width > 0 ? Math.floor(line.length / width) + 1 : 1
+    if (n >= COMPOSER_MAX_LINES) return COMPOSER_MAX_LINES
+  }
+  return Math.max(1, n)
+}
+
+/** Most rows a diff notice (a long status or error message) takes under the header. */
+export const NOTICE_MAX_ROWS = 2
+
+/**
+ * Rows the notice line under the diff header takes: none without a message, else the message wrapped to
+ * `columns - 2`, at most NOTICE_MAX_ROWS (the rest is cut with an ellipsis).
+ * @param {unknown} message
+ * @param {number} columns
+ * @returns {number} 0 to NOTICE_MAX_ROWS
+ */
+export function noticeRows(message, columns) {
+  const len = String(message ?? '').length
+  if (!len) return 0
+  return Math.min(NOTICE_MAX_ROWS, Math.ceil(len / Math.max(10, (columns || 80) - 2)))
 }
 
 /**
  * Rows the open composer, sheet or prompt takes under the diff; 0 when none is open.
  * @param {object} open what is on screen
  * @param {{ mode: string, body?: string }|null} [open.compose]
+ * @param {number} [open.columns] terminal width, to count the rows a long line wraps to
  * @param {boolean} [open.draftsOpen]
  * @param {boolean} [open.findActive] the `/` prompt is being typed in
  * @param {string} [open.findQuery] a find that is kept after Enter shows one row
  * @param {boolean} [open.gotoActive]
- * @param {boolean} [open.otherOverlay] file jump or AI review
+ * @param {boolean} [open.otherOverlay] file jump or the AI review result
+ * @param {number} [open.aiRows] rows of the AI review loading line or error panel, 0 when none
  * @returns {number}
  */
-export function overlayRows({ compose, draftsOpen, findActive, findQuery, gotoActive, otherOverlay }) {
+export function overlayRows({ columns, compose, draftsOpen, findActive, findQuery, gotoActive, otherOverlay, aiRows = 0 }) {
   let rows = 0
   if (compose) {
     if (compose.mode === 'delete') rows += 5
-    else if (compose.mode === 'new') rows += 5 + bodyRows(compose.body)
-    else rows += 4 + bodyRows(compose.body)
+    else if (compose.mode === 'new') rows += 5 + bodyRows(compose.body, composerWidth(columns, compose.mode))
+    else rows += 4 + bodyRows(compose.body, composerWidth(columns, compose.mode))
   }
   if (draftsOpen) rows += DRAFTS_SHEET_ROWS
   if (findActive) rows += 3
   else if (findQuery) rows += 1
   if (gotoActive) rows += 3
   if (otherOverlay) rows += OTHER_OVERLAY_ROWS
+  rows += aiRows
   return rows
 }
 
@@ -65,10 +102,11 @@ export function overlayRows({ compose, draftsOpen, findActive, findQuery, gotoAc
  * @param {boolean} args.annotationRow the pinned annotation detail row is drawn
  * @param {boolean} args.evidenceRow the review evidence strip is drawn
  * @param {number} args.overlay from overlayRows
+ * @param {number} [args.notice] rows of the notice line under the header (noticeRows)
  * @returns {number} at least 3
  */
-export function contentRows({ terminalRows, ciRow, annotationRow, evidenceRow, overlay }) {
-  return Math.max(3, terminalRows - CHROME_ROWS - (ciRow ? 1 : 0) - (annotationRow ? 1 : 0) - (evidenceRow ? 1 : 0) - overlay)
+export function contentRows({ terminalRows, ciRow, annotationRow, evidenceRow, overlay, notice = 0 }) {
+  return Math.max(3, terminalRows - CHROME_ROWS - (ciRow ? 1 : 0) - (annotationRow ? 1 : 0) - (evidenceRow ? 1 : 0) - overlay - notice)
 }
 
 /**
@@ -125,4 +163,16 @@ export function fitWindow(total, from, cursor, height, extra) {
   let used = 0
   while (end < total && (end === start || used + cost(end) <= height)) { used += cost(end); end += 1 }
   return { start, end }
+}
+
+/**
+ * The scroll offset for a jump to row `target`: the target centred, but never so far down that the last
+ * page is not full (a diff shorter than the viewport stays at 0).
+ * @param {number} target row jumped to
+ * @param {number} viewport body rows on screen
+ * @param {number} total row count
+ * @returns {number}
+ */
+export function jumpScroll(target, viewport, total) {
+  return Math.max(0, Math.min(target - Math.floor(viewport / 2), total - viewport))
 }

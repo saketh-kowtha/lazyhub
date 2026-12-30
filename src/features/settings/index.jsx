@@ -10,6 +10,7 @@
  */
 
 import React, { useState, useContext, useRef, useMemo, useEffect } from 'react'
+import { readFileSync } from 'fs'
 import { Box, Text, useStdout } from 'ink'
 import { useKeymapInput, useActionResolver } from '../../config/keymap.js'
 import { matchesAction, hintLine } from '../../config/actions.js'
@@ -19,7 +20,11 @@ import { validateSetting } from '../../config/setting-edit.js'
 import { writeSetting, removeSetting } from '../../config/writer.js'
 import { useInput } from '../../hooks/useSafeInput.js'
 import { readSettingsLayers } from './layers.js'
-import { buildRows, filterRows, layoutLines, editability, formatValue, pad } from './model.js'
+import { locateSetting } from './locate.js'
+import { editorCommand, ensureConfigFile, checkConfigText } from './open-file.js'
+import { runEditorBlocking } from '../../services/platform.js'
+import { USER_CONFIG_PATH } from '../../config/loader.js'
+import { buildRows, filterRows, layoutLines, editability, formatValue, pad, fit } from './model.js'
 import { SettingsLines, SettingsDetail, searchHints, columnHeader, columnWidths } from './list.jsx'
 import { windowStart } from '../onboarding/flow.js'
 import { useTheme } from '../../theme.js'
@@ -146,6 +151,29 @@ export function SettingsPane({ onBack, width, listHeight, onMode }) {
     }
   }
 
+  // `e`: open lazyhub.toml at the row in the user's editor, then read the file again. lazyhub writes
+  // nothing here, so it works on read-only and authority rows too. A file that is not TOML is not
+  // loaded: the settings in use stay as they were.
+  const openFile = (row) => {
+    try { ensureConfigFile() } catch (err) { setNote(`Could not create lazyhub.toml. ${err.message}`); return }
+    const read = () => { try { return readFileSync(USER_CONFIG_PATH, 'utf8') } catch { return '' } }
+    const where = locateSetting(read(), row.path)
+    const command = editorCommand(USER_CONFIG_PATH, where.line)
+    if (!command) { setNote('Your $VISUAL or $EDITOR is not usable. Set it to an editor program.'); return }
+    const ran = runEditorBlocking(command.cmd, command.args)
+    if (!ran.ok) { setNote(`The editor did not finish, so lazyhub.toml was not reloaded. ${ran.error}`); return }
+    const checked = checkConfigText(read())
+    if (checked.valid) {
+      const next = toml.reload?.()
+      setVersion(v => v + 1)
+      if (next?.theme?.name && next.theme.name !== toml.theme?.name) setTheme(next.theme.name)
+      if (typeof next?.app?.mouse === 'boolean' && next.app.mouse !== toml.app?.mouse) setMouseEnabled(next.app.mouse)
+    }
+    logger.info('Config edited in editor', { component: 'Settings', path: row.path, problems: checked.problems.length })
+    setNote(where.message || (checked.valid ? 'Reloaded lazyhub.toml' : 'lazyhub.toml was not reloaded'))
+    if (checked.problems.length) setMode({ type: 'problems', valid: checked.valid, problems: checked.problems })
+  }
+
   useKeymapInput((input, key) => {
     const chord = resolve(input, key)
     const cur = cursorRef.current
@@ -160,6 +188,7 @@ export function SettingsPane({ onBack, width, listHeight, onMode }) {
     if (matchesAction('settings.search', input, key)) { setSearching(true); return }
     const row = entries[cur]
     if (!row) return
+    if (matchesAction('settings.edit-file', input, key)) { openFile(row); return }
     const ed = editability(row)
     const blocked = ed.kind === 'readonly' || ed.kind === 'editor'
     if (matchesAction('settings.reset', input, key)) {
@@ -179,6 +208,10 @@ export function SettingsPane({ onBack, width, listHeight, onMode }) {
 
   const modeRow = mode ? entryAt(mode.path) : null
   const close = () => setMode(null)
+
+  if (mode?.type === 'problems') {
+    return <ProblemsPanel problems={mode.problems} valid={mode.valid} width={width ?? ((stdout?.columns || 80) - 2)} rows={listHeight ?? ((stdout?.rows || 24) - 7)} onClose={close} />
+  }
 
   // ── Pickers that replace the list ─────────────────────────────────────────
   if (mode?.type === 'enum' && modeRow) {
@@ -259,6 +292,53 @@ function SearchBox({ value, onChange, onDone, onClear }) {
     <Box>
       <Text color={t.ui.selected}>/ </Text>
       <TextInput value={value} onChange={onChange} placeholder="search settings" focus={true} onEnter={onDone} />
+    </Box>
+  )
+}
+
+/**
+ * What lazyhub.toml still gets wrong after the editor closed, one line each with its line number.
+ * Replaces the list; Esc or Enter closes it. Long lists scroll.
+ * @param {Object} props
+ * @param {{ line: number|null, message: string }[]} props.problems what to show
+ * @param {boolean} props.valid false when the file is not TOML at all and nothing was reloaded
+ * @param {number} props.width pane width in columns
+ * @param {number} props.rows rows the screen has for this box
+ * @param {() => void} props.onClose dismiss the panel
+ * @returns {React.ReactElement} the panel
+ */
+function ProblemsPanel({ problems, valid, width, rows, onClose }) {
+  const { t } = useTheme()
+  const [pos, setPos] = useState(0)
+  const inner = Math.max(30, width - 4)
+  const size = Math.max(2, rows - 7)
+  const first = windowStart(problems.length, pos, size)
+  useKeymapInput((input, key) => {
+    if (matchesAction('dialog.cancel', input, key) || matchesAction('dialog.confirm', input, key)) { onClose(); return }
+    if (matchesAction('dialog.down', input, key)) setPos(p => Math.min(problems.length - 1, p + 1))
+    else if (matchesAction('dialog.up', input, key)) setPos(p => Math.max(0, p - 1))
+  })
+  const count = problems.length
+  const title = valid
+    ? `${count} ${count === 1 ? 'problem' : 'problems'} in lazyhub.toml (those settings are ignored)`
+    : 'lazyhub.toml is not valid TOML, so nothing was reloaded.'
+  const footer = valid ? 'Other settings were reloaded.' : 'Previous settings stay in use; e to fix.'
+  const label = (p) => `${p.line ? `line ${p.line}` : 'file'}  ${p.message}`
+  return (
+    <Box flexDirection="column" flexGrow={1} paddingX={1}>
+      <Box justifyContent="space-between">
+        <Text color={t.ui.selected} bold>⚙ Settings</Text>
+        <Text color={t.ui.dim}>lazyhub.toml</Text>
+      </Box>
+      <Text color={valid ? t.ui.muted : t.ci.fail} wrap="truncate">{show(fit(title, inner))}</Text>
+      <Text> </Text>
+      {problems.slice(first, first + size).map((p, i) => (
+        <Text key={`${first + i}`} color={first + i === pos ? t.ui.selected : t.ui.muted} bold={first + i === pos} wrap="truncate">
+          {first + i === pos ? '▶ ' : '  '}{show(fit(label(p), inner - 2))}
+        </Text>
+      ))}
+      <Text color={t.ui.dim} wrap="truncate">{problems.length > size ? `  ${first + 1}-${Math.min(problems.length, first + size)} of ${problems.length}` : ' '}</Text>
+      <Text color={t.ui.dim} wrap="truncate">{footer}</Text>
     </Box>
   )
 }

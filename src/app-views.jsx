@@ -70,6 +70,7 @@ const SETTINGS_MODE_HINTS = {
   reset: [['dialog.yes', 'reset'], ['dialog.no', 'cancel']],
   enum:  [['dialog.down', 'move'], ['dialog.confirm', 'choose'], ['dialog.cancel', 'cancel']],
   panes: [['dialog.toggle', 'toggle'], ['dialog.confirm', 'save'], ['dialog.cancel', 'cancel']],
+  problems: [['dialog.down', 'scroll'], ['dialog.cancel', 'dismiss']],
 }
 
 // Map dialog names (emitted by list panes) to footer hint sets
@@ -297,6 +298,7 @@ function buildBaseLayer(ctx, onPaneState) {
             repo={itemRepo}
             onBack={goBack}
             onViewComments={goToComments}
+            onOpenSettings={() => { setSelectedItem(null); setView('settings') }}
             readOnly={readOnlyDiff(selectedItem)}
             evidence={selectedItem._fromEvidence ? selectedItem._evidenceSnapshot : undefined}
             initialFile={storyNav?.active ? storyNav.file : undefined}
@@ -378,7 +380,7 @@ function buildBaseLayer(ctx, onPaneState) {
     return (
       <Shell {...frame} sidebar={sidebarFor(toList)}
         status={statusFor({ pane: 'settings', count: undefined })}
-        footer={hintItems(SETTINGS_MODE_HINTS[paneState.settingsMode] ?? [['cursor.down', 'navigate'], ['settings.next-group', 'group'], 'settings.search', ['dialog.confirm', 'change'], 'settings.reset', 'app.help', ['app.back', 'back']], _config.toml)}>
+        footer={hintItems(SETTINGS_MODE_HINTS[paneState.settingsMode] ?? [['cursor.down', 'navigate'], ['settings.next-group', 'group'], 'settings.search', ['dialog.confirm', 'change'], 'settings.edit-file', 'settings.reset', 'app.help', ['app.back', 'back']], _config.toml)}>
         <ErrorBoundary>
           <SettingsPane onBack={() => setView('list')} width={columns - (showSidebar ? sidebarWidth : 0)} listHeight={listHeight} onMode={(settingsMode) => onPaneState({ settingsMode })} />
         </ErrorBoundary>

@@ -549,7 +549,7 @@
    {
     "heading": "Settings",
     "anchor": "h-settings",
-    "text": "Opened with a comma. Movement and Esc use the shared list and back keys. Settings keys r Reset the selected setting to its default (removes it from lazyhub.toml) / Filter the settings list n Jump to the first setting of the next group p Jum"
+    "text": "Opened with a comma. Movement and Esc use the shared list and back keys. Settings keys r Reset the selected setting to its default (removes it from lazyhub.toml) e Open lazyhub.toml in your editor at the selected setting / Filter the settin"
    },
    {
     "heading": "Resolve conflicts",
@@ -574,7 +574,7 @@
    {
     "heading": "AI review and assistant",
     "anchor": "h-ai",
-    "text": "AI review and assistant keys s Post this AI review comment n or Space Skip this AI review comment i Edit the comment inline e Edit the comment in $EDITOR PageUp Scroll the assistant transcript to the top PageDown or Ctrl+Shift+G Scroll the "
+    "text": "AI review and assistant keys s Post this AI review comment n or Space Skip this AI review comment i Edit the comment inline e Edit the comment in $EDITOR 1 to 4 On the review error panel, run this review once with the numbered ready provide"
    },
    {
     "heading": "Custom panes",
