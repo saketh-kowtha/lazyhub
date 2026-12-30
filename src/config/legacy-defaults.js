@@ -1493,6 +1493,22 @@ export const LEGACY_ACTION_VALUES = {
     scope: ["ai"],
     group: ["action"],
   },
+  "ai-review.use-once": {
+    keys: [["1", "2", "3", "4"]],
+    hint: ["1"],
+    label: ["use once"],
+    description: ["On the review error panel, run this review once with the numbered ready provider (the config is not changed)"],
+    scope: ["ai"],
+    group: ["action"],
+  },
+  "ai-review.settings": {
+    keys: [[","]],
+    hint: [","],
+    label: ["settings"],
+    description: ["On the review error panel, open settings to set up [ai.review]"],
+    scope: ["ai"],
+    group: ["action"],
+  },
   "assistant.scroll-top": {
     keys: [["PageUp"]],
     hint: ["PageUp"],

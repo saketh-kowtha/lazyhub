@@ -96,9 +96,10 @@ export async function detect() {
  * @param {number}  [opts.maxTokens] - Ignored (CLI controls max tokens)
  * @param {string}  [opts.model]    - Model override (default: claude-haiku-4-5)
  * @param {number}  [opts.timeoutMs] - Timeout override
+ * @param {AbortSignal} [opts.signal] - Abort kills the CLI's process group
  * @returns {Promise<{text: string, modelUsed: string, tokensIn: null, tokensOut: null}>}
  */
-export async function complete({ system, user, model, timeoutMs }) {
+export async function complete({ system, user, model, timeoutMs, signal }) {
   const resolvedModel = model || DEFAULT_MODEL
 
   const resolved = resolveAuth()
@@ -124,6 +125,7 @@ export async function complete({ system, user, model, timeoutMs }) {
       cmd:       'claude',
       args:      argv,
       stdin:     stdinPayload,
+      signal,
       timeoutMs: timeoutMs || 60_000,
       auth:      resolved.auth,
     })

@@ -356,6 +356,8 @@ export const DEFAULT_CONFIG = {
     'ai-review.skip': { keys: ['n', 'Space'], hint: 'n', label: 'skip', description: 'Skip this AI review comment', scope: 'ai', group: 'action' },
     'ai-review.edit-inline': { keys: ['i'], hint: 'i', label: 'edit', description: 'Edit the comment inline', scope: 'ai', group: 'action' },
     'ai-review.edit-editor': { keys: ['e'], hint: 'e', label: 'editor', description: 'Edit the comment in $EDITOR', scope: 'ai', group: 'action' },
+    'ai-review.use-once': { keys: ['1', '2', '3', '4'], hint: '1', label: 'use once', description: 'On the review error panel, run this review once with the numbered ready provider (the config is not changed)', scope: 'ai', group: 'action' },
+    'ai-review.settings': { keys: [','], hint: ',', label: 'settings', description: 'On the review error panel, open settings to set up [ai.review]', scope: 'ai', group: 'action' },
     'assistant.scroll-top': { keys: ['PageUp'], hint: 'PageUp', label: 'scroll to top', description: 'Scroll the assistant transcript to the top', scope: 'ai', group: 'nav' },
     'assistant.scroll-end': { keys: ['PageDown', 'Ctrl+Shift+G'], hint: 'PageDown', label: 'scroll to end', description: 'Scroll the assistant transcript to the end', scope: 'ai', group: 'nav' },
     'onboarding.quit': { keys: ['q'], hint: 'q', label: 'quit', description: 'Leave first-run setup without writing anything', scope: 'onboarding', group: 'global' },

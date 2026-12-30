@@ -82,9 +82,10 @@ export async function detect() {
  * @param {number}  [opts.maxTokens] - Ignored (CLI controls max tokens)
  * @param {string}  [opts._model]    - Model override (not applicable to Gemini CLI)
  * @param {number}  [opts.timeoutMs] - Timeout override
+ * @param {AbortSignal} [opts.signal] - Abort kills the CLI's process group
  * @returns {Promise<{text: string, modelUsed: string, tokensIn: null, tokensOut: null}>}
  */
-export async function complete({ system, user, _model, timeoutMs }) {
+export async function complete({ system, user, _model, timeoutMs, signal }) {
   const auth = resolveAuth()
   if (!auth) throw new AIError(AUTH_HELP, { code: 'auth-required', provider: id })
 
@@ -109,6 +110,7 @@ export async function complete({ system, user, _model, timeoutMs }) {
       cmd:       'gemini',
       args:      argv,
       stdin:     stdinPayload,
+      signal,
       timeoutMs: timeoutMs || 60_000,
       auth,
     })

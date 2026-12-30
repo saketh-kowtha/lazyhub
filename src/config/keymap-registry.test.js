@@ -254,8 +254,11 @@ describe('prefix keys', () => {
     // where the global handler stands down) 1-4 pick GitHub's sections: maintainer decision on
     // #201 (2026-10-22), "digits 1-4 switch PR detail sections".
     const SECTION_JUMPS = new Set(['evidence.section'])
+    // The AI review error panel (a dialog scope that owns every key) numbers its "use X once" choices.
+    const NUMBERED_CHOICES = new Set(['ai-review.use-once'])
     for (const [id, action] of Object.entries(config.actions)) {
       if (id === 'app.jump-pane') continue
+      if (NUMBERED_CHOICES.has(id)) { expect(action.scope).toBe('ai'); expect(action.keys).toEqual(['1', '2', '3', '4']); continue }
       if (SECTION_JUMPS.has(id)) { expect(action.scope).toBe('evidence'); expect(action.keys).toEqual(['1', '2', '3', '4']); continue }
       for (const key of action.keys) expect(key).not.toMatch(/^[0-9]$/)
     }

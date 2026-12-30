@@ -82,6 +82,31 @@ describe('runAiCli limits', () => {
     expect(alive).toBe(false)
   })
 
+  it('aborting kills the whole process group (grandchild too) and rejects with isAborted', async () => {
+    const pidFile = join(dir, 'gc-abort.pid')
+    const bin = fake('cli', `sleep 30 &\necho $! > ${pidFile}\nwait`)
+    const ac = new AbortController()
+    const run = runAiCli({ cmd: bin, args: [], stdin: '', timeoutMs: 20_000, profile: 'login', signal: ac.signal })
+    for (let i = 0; i < 50 && !existsSync(pidFile); i++) await new Promise(r => setTimeout(r, 50))
+    const pid = Number(readFileSync(pidFile, 'utf8'))
+    ac.abort()
+    await expect(run).rejects.toMatchObject({ isAborted: true })
+    let alive = true
+    for (let i = 0; i < 40 && alive; i++) {
+      try { process.kill(pid, 0) } catch { alive = false }
+      if (alive) await new Promise(r => setTimeout(r, 100))
+    }
+    expect(alive).toBe(false)
+  })
+
+  it('an already-aborted signal never starts the child', async () => {
+    const marker = join(dir, 'started')
+    const bin = fake('cli', `touch ${marker}`)
+    const ac = new AbortController(); ac.abort()
+    await expect(runAiCli({ cmd: bin, args: [], stdin: '', signal: ac.signal })).rejects.toMatchObject({ isAborted: true })
+    expect(existsSync(marker)).toBe(false)
+  })
+
   it('treats output over the 256KB cap as an output-cap error', async () => {
     const bin = fake('cli', 'head -c 300000 /dev/zero | tr "\\0" "a"')
     await expect(runAiCli({ cmd: bin, args: [], stdin: '', profile: 'login' })).rejects.toMatchObject({ isOutputCap: true })

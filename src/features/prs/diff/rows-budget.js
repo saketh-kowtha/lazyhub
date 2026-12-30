@@ -74,10 +74,11 @@ export function noticeRows(message, columns) {
  * @param {boolean} [open.findActive] the `/` prompt is being typed in
  * @param {string} [open.findQuery] a find that is kept after Enter shows one row
  * @param {boolean} [open.gotoActive]
- * @param {boolean} [open.otherOverlay] file jump or AI review
+ * @param {boolean} [open.otherOverlay] file jump or the AI review result
+ * @param {number} [open.aiRows] rows of the AI review loading line or error panel, 0 when none
  * @returns {number}
  */
-export function overlayRows({ columns, compose, draftsOpen, findActive, findQuery, gotoActive, otherOverlay }) {
+export function overlayRows({ columns, compose, draftsOpen, findActive, findQuery, gotoActive, otherOverlay, aiRows = 0 }) {
   let rows = 0
   if (compose) {
     if (compose.mode === 'delete') rows += 5
@@ -89,6 +90,7 @@ export function overlayRows({ columns, compose, draftsOpen, findActive, findQuer
   else if (findQuery) rows += 1
   if (gotoActive) rows += 3
   if (otherOverlay) rows += OTHER_OVERLAY_ROWS
+  rows += aiRows
   return rows
 }
 

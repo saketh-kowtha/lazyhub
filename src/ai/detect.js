@@ -193,11 +193,20 @@ async function unavailable(id, displayName, reason) {
  *
  * @param {object} [root0]
  * @param {object|string} [root0.authorHint]
+ * @param {string} [root0.useProvider] one-off choice ("use X once"): that provider if it is ready now,
+ *   else the same structured error; the config is never read for it or written
  * @returns {Promise<{provider: object, secondOpinion: object|null}>}
  * @throws {AIError} code 'no-provider' (nothing ready, or unknown id) or 'provider-unavailable'
  *   (with reason, nextStep and alternatives)
  */
-export async function selectProvider({ authorHint } = {}) {
+export async function selectProvider({ authorHint, useProvider } = {}) {
+  if (useProvider) {
+    const p = PROVIDERS.find(p => p.id === useProvider && p.id !== 'openai-compatible')
+    if (!p) throw new AIError(`AI provider "${useProvider}" is not known`, { code: 'no-provider' })
+    const detection = await p.detect()
+    if (!detection.available) throw await unavailable(p.id, p.displayName, detection.reason || 'unknown reason')
+    return { provider: p, secondOpinion: null }
+  }
   const config = loadConfig()
   const { id: forced, fallback } = requestedReviewProvider(config)
   if (forced) {
@@ -229,6 +238,19 @@ export async function selectProvider({ authorHint } = {}) {
 }
 
 /**
+ * The plain state of a provider for the review error panel, from its detection result.
+ * @param {{available: boolean, reason?: string}} status
+ * @returns {'ready'|'not installed'|'not logged in'|'disabled'}
+ */
+export function providerState({ available, reason }) {
+  if (available) return 'ready'
+  const r = String(reason || '')
+  if (/not found on PATH/i.test(r)) return 'not installed'
+  if (/is empty|not enabled|disabled/i.test(r)) return 'disabled'
+  return 'not logged in'
+}
+
+/**
  * Return a summary of all providers and their detection status.
  * Useful for the settings UI and `listProviders()` in index.js.
  *
@@ -243,5 +265,6 @@ export async function listProviderStatus() {
     version:     result.version,
     reason:      result.reason,
     authMode:    result.authMode,
+    state:       providerState(result),
   }))
 }
