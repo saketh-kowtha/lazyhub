@@ -424,6 +424,28 @@ export function shortAge(ts) {
 }
 
 /**
+ * The cursor one line up (-1) or down (1), at the same column or the end of a shorter line; unchanged at the first or last line.
+ * @param {string} value
+ * @param {number} cursor
+ * @param {-1|1} dir
+ * @returns {number}
+ */
+function movedLine(value, cursor, dir) {
+  const lineStart = value.lastIndexOf('\n', cursor - 1) + 1
+  const col = cursor - lineStart
+  if (dir < 0) {
+    if (lineStart === 0) return cursor
+    const prevStart = value.lastIndexOf('\n', lineStart - 2) + 1
+    return prevStart + Math.min(col, lineStart - 1 - prevStart)
+  }
+  const lineEnd = value.indexOf('\n', cursor)
+  if (lineEnd < 0) return cursor
+  const nextEnd = value.indexOf('\n', lineEnd + 1)
+  const nextLen = (nextEnd < 0 ? value.length : nextEnd) - (lineEnd + 1)
+  return lineEnd + 1 + Math.min(col, nextLen)
+}
+
+/**
  * A basic text input component with cursor support and common shortcuts.
  * @param {Object} props - Component props.
  * @param {string} props.value - Current input value.
@@ -432,9 +454,11 @@ export function shortAge(ts) {
  * @param {boolean} [props.focus] - Whether the input is active.
  * @param {string} [props.mask] - Optional character for masking.
  * @param {Function} [props.onEnter] - Callback on Enter keypress.
+ * @param {boolean} [props.multiline] - Enter inserts a newline (onEnter is not called); Up/Down move between lines.
+ * @param {number} [props.maxLines] - With `multiline`, draw at most this many lines, the ones around the cursor.
  * @returns {import('react').ReactElement} The rendered Ink component.
  */
-export function TextInput({ value = '', onChange, placeholder, focus, mask, onEnter }) {
+export function TextInput({ value = '', onChange, placeholder, focus, mask, onEnter, multiline = false, maxLines = 6 }) {
   const { t } = useTheme()
   // A focused field owns the keyboard: global prefixes (`g`) and pane keys stand down (#484, #689).
   useTextFieldScope(!!focus)
@@ -446,8 +470,33 @@ export function TextInput({ value = '', onChange, placeholder, focus, mask, onEn
     if (cursor > safeValue.length) setCursor(safeValue.length)
   }, [safeValue, cursor])
 
+  // Keys that differ in a multi-line field: Enter, Up and Down, typed or pasted text (line breaks normalised).
+  // Returns whether it handled the key.
+  const multilineKey = (input, key) => {
+    if (!multiline) return false
+    if (key.return) {
+      if (key.ctrl || key.meta) return true // Ctrl+Enter is a submit chord for the caller
+      if (onChange) onChange(safeValue.slice(0, cursor) + '\n' + safeValue.slice(cursor))
+      setCursor(c => c + 1)
+      return true
+    }
+    if (key.upArrow || key.downArrow) {
+      setCursor(movedLine(safeValue, cursor, key.upArrow ? -1 : 1))
+      return true
+    }
+    if (input && !key.ctrl && !key.meta) {
+      const typed = input.replace(/\r\n?/g, '\n')
+      if (onChange) onChange(safeValue.slice(0, cursor) + typed + safeValue.slice(cursor))
+      setCursor(c => c + typed.length)
+      return true
+    }
+    return false
+  }
+
   useInput((input, key) => {
     if (!focus) return
+
+    if (multilineKey(input, key)) return
 
     if (key.return) {
       if (onEnter) onEnter()
@@ -497,6 +546,10 @@ export function TextInput({ value = '', onChange, placeholder, focus, mask, onEn
     }
   })
 
+  if (multiline) {
+    return <MultilineView value={safeValue} cursor={cursor} focus={focus} maxLines={maxLines} placeholder={placeholder} t={t} />
+  }
+
   const renderedValue = mask ? mask.repeat(safeValue.length) : displayValue(safeValue)
   const beforeCursor = renderedValue.slice(0, cursor)
   const atCursor = renderedValue.slice(cursor, cursor + 1) || ' '
@@ -515,6 +568,35 @@ export function TextInput({ value = '', onChange, placeholder, focus, mask, onEn
           <Text>{afterCursor}</Text>
         </Box>
       )}
+    </Box>
+  )
+}
+
+/**
+ * The drawn form of a multi-line value: a single Text so the lines stack, the cursor cell highlighted, and at
+ * most `maxLines` lines, the ones around the cursor.
+ * @param {{ value: string, cursor: number, focus?: boolean, maxLines: number, placeholder?: string, t: object }} props
+ */
+function MultilineView({ value, cursor, focus, maxLines, placeholder, t }) {
+  if (value.length === 0 && !focus) return <Text color={t.ui.dim}>{sanitizeRaw(placeholder)}</Text>
+  const lines = value.split('\n').map(displayValue)
+  const before = value.slice(0, cursor).split('\n')
+  const cursorLine = before.length - 1
+  const col = before[cursorLine].length
+  const first = Math.max(0, Math.min(cursorLine - maxLines + 1, lines.length - maxLines))
+  // One element per line (the cursor line in three parts): Ink lays out and clips each by itself.
+  return (
+    <Box flexDirection="column" flexGrow={1}>
+      {lines.slice(first, first + maxLines).map((line, i) => {
+        if (first + i !== cursorLine) return <Text key={first + i}>{line || ' '}</Text>
+        return (
+          <Box key={first + i}>
+            <Text>{line.slice(0, col)}</Text>
+            <Text backgroundColor={focus ? t.ui.selected : undefined} color={focus ? 'black' : undefined}>{line[col] || ' '}</Text>
+            <Text>{line.slice(col + 1)}</Text>
+          </Box>
+        )
+      })}
     </Box>
   )
 }

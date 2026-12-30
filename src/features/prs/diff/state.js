@@ -34,6 +34,7 @@ async function loadDiffAnnotations(repo, head, signal) {
 import { openEditorSync } from './editor.js'
 import * as draftStore from '../drafts/store.js'
 import { draftHost as currentDraftHost } from './drafts-view.js'
+import { contentRows, overlayRows } from './rows-budget.js'
 
 const _cfg = loadConfig()
 const _diffCfg = _cfg.diff
@@ -80,7 +81,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   useKeyScope('view')
   const { stdout } = useStdout()
   const { columns } = useTerminalSize()
-  const visibleHeight = Math.max(5, (stdout?.rows || 24) - 6)
+  const terminalRows = stdout?.rows || 24
 
   // The file list (paths and counts, no patch text) is fetched first and alone so it never queues
   // behind secondary calls on the gh concurrency cap (#451); everything else loads after it lands.
@@ -303,7 +304,19 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   treeInput.current = stableTreeFiles(treeInput.current, files)
   const model = useMemo(() => createTreeModel(treeInput.current, { collapsed }), [treeInput.current, collapsed]) // eslint-disable-line react-hooks/exhaustive-deps
   const layout = explorerLayout({ columns, focus: explorerFocus, preferred: treeWidthPref })
-  const treeViewport = Math.max(1, Math.max(3, visibleHeight - 6) - 2)
+  // The body takes every row the header, footer, strips and the open overlay leave (EXP-1): nothing is held back
+  // for a composer that is not open. The CI strip and the annotation detail row keep a fixed place.
+  const annotationTotal = ci.data?.items?.length || 0
+  const ciRow = Boolean(ciHead && ci.loading) || Boolean(ci.error || ci.data?.incomplete) || annotationTotal > 0
+  const visibleHeight = contentRows({
+    terminalRows, ciRow, annotationRow: annotationTotal > 0, evidenceRow: readOnly,
+    overlay: overlayRows({
+      compose, draftsOpen, findActive, findQuery, gotoActive,
+      otherOverlay: Boolean(fileJumpActive || aiReview || aiReviewLoading || aiReviewError),
+    }),
+  })
+  // The tree has a title row and a status row of its own.
+  const treeViewport = Math.max(1, visibleHeight - 2)
   const treeTotal = model.total
   const treeSelected = Math.max(0, Math.min(treeCursor, treeTotal - 1))
   const treeFirst = treeTop(treeSelected, treeScroll, treeViewport, treeTotal)
@@ -356,7 +369,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   }, [rows, findQuery])
 
   // The explorer's patch side spends one row on its file header.
-  const viewport = Math.max(3, visibleHeight - 6 - (showTree ? 1 : 0))
+  const viewport = Math.max(3, visibleHeight - (showTree ? 1 : 0))
   const moveCursor = (delta) => {
     setCursor(prev => {
       const next = Math.max(0, Math.min(rows.length - 1, prev + delta))
@@ -494,9 +507,10 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   useEffect(() => (showTree ? registerExplorerHandler(id => explorerChord.current?.(id)) : undefined), [showTree])
 
   // The patch loses a row to its header when the explorer opens: keep the cursor inside what is drawn.
+  // The same when an overlay opens or a strip appears and the body shrinks.
   useEffect(() => {
-    if (showTree) setScrollOffset(o => (cursor >= o + viewport ? cursor - viewport + 1 : o))
-  }, [showTree]) // eslint-disable-line react-hooks/exhaustive-deps
+    setScrollOffset(o => (cursor >= o + viewport ? cursor - viewport + 1 : o))
+  }, [showTree, viewport]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const openFilesInBrowser = () => {
     // prMeta.url comes from the GitHub API and already reflects the
@@ -556,7 +570,18 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
 
     // Inline compose keyboard handling
     if (compose) {
-      if (key.escape) { setCompose(null); return }
+      // Esc on typed text asks first; the answer is y (discard) or n / Esc (keep writing). An empty box closes.
+      if (compose.confirmDiscard) {
+        const answer = resolveConfirm(input, key)
+        if (answer === 'dialog.yes') setCompose(null)
+        else if (answer === 'dialog.no' || key.escape) setCompose(c => ({ ...c, confirmDiscard: false }))
+        return
+      }
+      if (key.escape) {
+        if (compose.mode !== 'delete' && compose.mode !== 'edit' && compose.body?.trim()) setCompose(c => ({ ...c, confirmDiscard: true }))
+        else setCompose(null)
+        return
+      }
 
       // delete confirm
       if (compose.mode === 'delete') {
@@ -960,7 +985,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
 
   return {
     stdout, visibleHeight, diffStats, focusFile, totalFiles: diffFiles.totalFiles, listComplete: diffFiles.listComplete, listError: diffFiles.listError,
-    annotationCounts: counts, drafts, setDrafts, draftsOpen, setDraftsOpen, jumpToDraft, draftsByLine, draftCounts, annotationTotal: ci.data?.items?.length || 0,
+    annotationCounts: counts, drafts, setDrafts, draftsOpen, setDraftsOpen, jumpToDraft, draftsByLine, draftCounts, annotationTotal,
     ciLoading: ciHead && ci.loading, ciIncomplete: Boolean(ci.error || ci.data?.incomplete),
     commentsTruncated: !!commentsPage?.truncated,
     prMeta, repoInfo, mode, error: diffError, diffRefreshError, cursor, scrollOffset, dialog, setDialog,

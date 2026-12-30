@@ -87,6 +87,13 @@ async function atWidth(cols, check) {
 await atWidth(120, async ({ screen, press, waitFor, dividerColumn, assertFits }) => {
   await waitFor(/const old/, 'the patch beside the tree')
   assertFits('split')
+  // The patch and the tree fill the height: the tree's status line is the last row above the footer rule,
+  // and the patch reaches it too (no rows held back for a comment box that is not open).
+  const lines = screen.text().split('\n')
+  const rule = lines.findIndex(l => /^─{20}/.test(l))
+  assert.ok(rule > 0, `the footer rule is on screen\n${screen.text()}`)
+  assert.match(lines[rule - 1], /^\S.*\s+M \+\d+ -\d+\s+│/, `the tree status line sits on the pane's last row\n${screen.text()}`)
+  assert.match(lines[rule - 2], /│ +\d+│/, `the patch fills down to the status row\n${screen.text()}`)
   assert.equal(dividerColumn(), 42, 'the divider follows the 42-cell default at 120 columns')
   assert.match(screen.text(), /alpha\.js \+1 \/ -1/, 'the file header names the selected file')
   await press('j')
