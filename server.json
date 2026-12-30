@@ -8,13 +8,13 @@
     "url": "https://github.com/saketh-kowtha/lazyhub",
     "source": "github"
   },
-  "version": "27.0.4",
+  "version": "27.0.5",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "lazyhub",
-      "version": "27.0.4",
+      "version": "27.0.5",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
