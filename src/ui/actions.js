@@ -38,7 +38,8 @@ import { getActionConfig } from '../config/actions.js'
 import { EXPLORER_ACTIONS, dispatchExplorerAction, explorerAvailable } from '../shell/explorerChords.js'
 import { copyToClipboard } from '../services/platform.js'
 import { sanitize } from '../utils.js'
-import { actionScopeMatches, buildEffectiveActionKeys } from '../config/keymap.js'
+import { actionScopeMatches, buildEffectiveActionKeys, normalizeKeyToken } from '../config/keymap.js'
+import { focusRouter } from '../focus/router.js'
 
 // ─── Effective bindings (single source: TOML action table) ───────────────────
 
@@ -225,11 +226,12 @@ export function contextHelpRows(pane, view, ctx = {}, config = getActionConfig()
     const sig = `${hint.key}:${hint.label}`
     if (seen.has(sig)) continue
     seen.add(sig)
-    rows.push({ id, key: hint.key, label: action.description || hint.label, group: hint.group, own: ownsScope(action.scope, scopes) })
+    rows.push({ id, key: hint.key, label: action.description || hint.label, group: hint.group, own: ownsScope(action.scope, scopes), only: String(action.scope).split(',').every(d => scopes.includes(d)) })
   }
   // The view's own keys first, then the verbs it shares with other lists: a short help overlay
   // clips the end, and must never hide the keys only this view has (matches the footer).
-  return [...rows.filter(r => r.own), ...rows.filter(r => !r.own)]
+  // Keys only this view has come before the verbs it shares with the PR list or the detail (`g v` before `m`).
+  return [...rows.filter(r => r.only), ...rows.filter(r => r.own && !r.only), ...rows.filter(r => !r.own)]
 }
 
 /**
@@ -452,18 +454,37 @@ export function filterActions(actions, query, context, limit = 8, runCtx = undef
     // "Go to PR 15474": the number is the action's argument, so only the words are matched.
     const q = action.numberArg && number != null ? text : query
     const labelScore = fuzzyScore(action.label, q)
-    const hintScore  = action.hint ? fuzzyScore(action.hint, q) : -1
-    const idScore    = fuzzyScore(action.id, q)
-    const score = Math.max(labelScore, hintScore, idScore)
+    // The hint and the id only count for a real match; a scattered subsequence ("tree" in "Go to Pull
+    // Requests") is a label-only fallback, or every word matches everything.
+    const strong = (n) => (n >= 45 ? n : -1)
+    const hintScore  = action.hint ? strong(fuzzyScore(action.hint, q)) : -1
+    const idScore    = strong(fuzzyScore(action.id, q))
+    // Typing an action's own short name ('tree', 'viewed') puts it first.
+    const exact = q && [action.hint, action.label].some(n => String(n || '').toLowerCase() === q.trim().toLowerCase()) ? 120 : -1
+    const score = Math.max(labelScore, hintScore, idScore, exact)
 
     if (score >= 0) {
       results.push({ ...action, _score: score + recencyBonus(action.id) })
     }
   }
 
+  // Scattered-letter matches (score under 45) are a fallback for a typo, not noise next to real matches:
+  // "tree" must not also list "Go to Pull Requests".
+  if (results.some(r => r._score >= 45)) {
+    for (let i = results.length - 1; i >= 0; i--) if (results[i]._score < 45) results.splice(i, 1)
+  }
+
   // Sort by score descending, then by label alphabetically as tiebreaker
   results.sort((a, b) => {
     if (b._score !== a._score) return b._score - a._score
+    // The current view's own actions (live only here) before the ones it shares with other views, then the
+    // global ones; inside a group, the registry's order (navigation, then verbs).
+    const rank = (x) => {
+      const ctx = Array.isArray(x.context) ? x.context : [x.context]
+      return ctx.includes('global') ? 2 : ctx.length === 1 ? 0 : 1
+    }
+    if (rank(a) !== rank(b)) return rank(a) - rank(b)
+    if (rank(a) < 2 && a.order != null && b.order != null) return a.order - b.order
     return a.label.localeCompare(b.label)
   })
 
@@ -542,8 +563,8 @@ export function buildActions({ onNavigate, onTheme, onClose, onQuit, themes = []
     category: 'global',
     context:  'global',
     keys:     ['r'],
-    when:     ctx => !!ctx.onRefresh,
-    run:      (ctx) => { onClose(); ctx.onRefresh() },
+    // A list lends its own refresh; every other view refreshes through the key it already has.
+    run:      (ctx) => { onClose(); if (ctx.onRefresh) ctx.onRefresh(); else pressKeysOf('list.refresh') },
   })
 
   actions.push({
@@ -881,7 +902,10 @@ export function buildActions({ onNavigate, onTheme, onClose, onQuit, themes = []
     },
   })
 
-  return actions.map(withRegistryKeys).map(withWriteTarget).map(guardWrite)
+  const handWritten = actions.map(withRegistryKeys)
+  const covered = new Set(handWritten.map(a => a.registryId).filter(Boolean))
+  const fromRegistry = registryActions(covered, onClose)
+  return [...handWritten, ...fromRegistry].map(withWriteTarget).map(guardWrite)
 }
 
 /**
@@ -932,10 +956,131 @@ const REGISTRY_ID = {
   'pane.notifications': 'go.notifications',
 }
 
-// Show the bindings the keyboard really has (rebinds included), not literals.
+// Show the bindings the keyboard really has (rebinds included), not literals. A hand-written action
+// is also offered wherever its registry action is live (`m` merges from the diff too).
 function withRegistryKeys(action) {
   const config = getActionConfig()
   const id = REGISTRY_ID[action.id] || action.id
   if (!config?.actions?.[id]) return action
-  return { ...action, keys: boundKeys(id, config), registryScope: config.actions[id].scope }
+  const own = Array.isArray(action.context) ? action.context : [action.context]
+  // A write is not offered in the diff by the palette (#127 audit: the review diff is read-only); its key still works there.
+  const context = own.includes('global') || action.write ? own : [...new Set([...own, ...paletteContextsFor(id, config.actions[id].scope)])]
+  return { ...action, context, keys: boundKeys(id, config), registryId: id, registryScope: config.actions[id].scope, order: Object.keys(config.actions).indexOf(id) }
+}
+
+// ─── Registry actions in the palette ─────────────────────────────────────────
+// Every action of the TOML registry that has a key is a palette entry, so a new action needs no second
+// list (QA 27.0.5 #8). Running one presses its key through the focus router, after the palette has closed:
+// the view that owns the key does exactly what the key does. Hand-written entries above stay for the
+// actions that need more than a key (the write confirmations, "Go to PR #...", themes).
+
+/** Registry ids that are not palette entries, with the reason. Mirrored, with the same reasons, by the contract test. */
+const PALETTE_EXCLUDED = new Set([
+  'cursor.down', 'cursor.up', 'cursor.top', 'cursor.bottom', // motion keys are not commands
+  'app.jump-pane', // nine digits; the palette has "Go to <pane>"
+  'app.leader', // a prefix key
+  'command-palette.open', // already open
+  'app.logs', // LAZYHUB_DEBUG=1 only
+])
+// Global keys that only a list view (or the queue) listens to.
+const LIST_ONLY = new Set(['app.next-pane', 'app.prev-pane', 'app.settings'])
+const LIST_CONTEXTS = ['pr-list', 'issues', 'branches', 'actions', 'notifications', 'queue', 'focus']
+const ALL_VIEWS = [
+  ['prs', 'list'], ['prs', 'detail'], ['prs', 'diff'], ['prs', 'comments'], ['prs', 'story'], ['focus', 'queue'],
+  ['issues', 'list'], ['issues', 'detail'], ['branches', 'list'], ['actions', 'list'], ['notifications', 'list'],
+]
+
+/**
+ * The palette contexts (see resolveContext) where a registry action's scope is live.
+ * @param {string} id registry id
+ * @param {string} scope declared scope(s)
+ * @returns {string[]} contexts; ['global'] for a global key
+ */
+function paletteContextsFor(id, scope) {
+  const declared = String(scope || '').split(',')
+  if (declared.includes('global')) return LIST_ONLY.has(id) ? LIST_CONTEXTS : ['global']
+  const out = new Set()
+  for (const [pane, view] of ALL_VIEWS) {
+    if (contextScopes(pane, view).some(s => actionScopeMatches(scope, s))) out.add(resolveContext(pane, view))
+  }
+  if (declared.includes('tab-list')) out.add('focus')
+  return [...out]
+}
+
+const NAMED_KEYS = {
+  Enter: { return: true }, Esc: { escape: true }, Tab: { tab: true }, 'Shift+Tab': { tab: true, shift: true },
+  Up: { upArrow: true }, Down: { downArrow: true }, Left: { leftArrow: true }, Right: { rightArrow: true },
+  PageUp: { pageUp: true }, PageDown: { pageDown: true },
+}
+
+/**
+ * The key events that type one binding token: `g v` is two presses, `]e` is two, `Ctrl+W h` is two.
+ * @param {string} token normalised binding token
+ * @returns {{ input: string, key: object }[]} events, in order
+ */
+export function eventsForToken(token) {
+  const events = []
+  const press = (t) => {
+    if (NAMED_KEYS[t]) return events.push({ input: '', key: { ...NAMED_KEYS[t] } })
+    if (t === 'Space') return events.push({ input: ' ', key: {} })
+    const mod = t.match(/^(Ctrl|Meta|Shift)\+(.+)$/)
+    if (mod) return events.push({ input: mod[1] === 'Shift' ? mod[2] : mod[2].toLowerCase(), key: mod[1] === 'Ctrl' ? { ctrl: true } : mod[1] === 'Meta' ? { meta: true } : { shift: true } })
+    return events.push({ input: t, key: {} })
+  }
+  const parts = String(token).split(/\s+/).filter(Boolean)
+  for (const part of parts) {
+    // `]e` and `gg` are written without a space but are two presses.
+    if (parts.length === 1 && part.length > 1 && !NAMED_KEYS[part] && part !== 'Space' && !/^(Ctrl|Meta|Shift)\+/.test(part)) {
+      for (const ch of part) press(ch)
+    } else press(part)
+  }
+  return events
+}
+
+/**
+ * Press a registry action's first key, as if typed. Used after the palette closed, so the view that
+ * owns the key receives it; the short delay lets the palette's keyboard claim go first.
+ * @param {string} id registry id
+ */
+function pressKeysOf(id) {
+  const token = boundKeys(id)[0]
+  if (!token) return
+  const events = eventsForToken(normalizeKeyToken(token))
+  setTimeout(() => { for (const e of events) focusRouter.dispatch(e.input, e.key) }, 40)
+}
+
+// First clause of a description: what the palette shows as the label.
+function labelOf(action) {
+  const text = String(action.description || action.label || '').replace(/\s*\(.*$/, '').replace(/;.*$/, '').trim()
+  return text ? text[0].toUpperCase() + text.slice(1) : action.label
+}
+
+function registryActions(covered, onClose) {
+  const config = getActionConfig()
+  const out = []
+  for (const [id, def] of Object.entries(config?.actions || {})) {
+    if (covered.has(id) || PALETTE_EXCLUDED.has(id)) continue
+    if (boundKeys(id, config).length === 0) continue
+    const context = paletteContextsFor(id, def.scope)
+    if (context.length === 0) continue
+    const isExplorer = EXPLORER_ACTIONS.includes(id)
+    out.push({
+      id,
+      registryId: id,
+      registryScope: def.scope,
+      order: Object.keys(config.actions).indexOf(id),
+      label: labelOf(def),
+      hint: def.label || '',
+      category: String(def.scope).split(',')[0],
+      context,
+      keys: boundKeys(id, config),
+      when: isExplorer ? () => explorerAvailable() : undefined,
+      run: () => {
+        onClose()
+        if (isExplorer) dispatchExplorerAction(id)
+        else pressKeysOf(id)
+      },
+    })
+  }
+  return out
 }

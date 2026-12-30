@@ -28,6 +28,11 @@ const HELP_EXCLUDED = {
   'app.leader': 'Space opens its own which-key popup, which is the help for the leader keys',
   'app.logs': 'only exists with LAZYHUB_DEBUG=1',
   'app.prev-pane': 'Shift+Tab, the mirror of Tab (listed as "pane")',
+  'go.explorer-left': 'listed only while an explorer pane listens (explorerAvailable); none is mounted here',
+  'go.explorer-right': 'same as go.explorer-left',
+  'go.explorer-shrink': 'same as go.explorer-left',
+  'go.explorer-grow': 'same as go.explorer-left',
+  'cursor.up': 'one row "j/k" with cursor.down (same hint and label)',
 }
 /** Registry ids the palette does not list, with the reason. */
 const PALETTE_EXCLUDED = {
@@ -39,7 +44,13 @@ const PALETTE_EXCLUDED = {
   'app.leader': 'a prefix key, not a command',
   'command-palette.open': 'the palette is already open',
   'app.logs': 'only exists with LAZYHUB_DEBUG=1',
+  'go.explorer-left': 'listed only while an explorer pane listens (explorerAvailable); none is mounted here',
+  'go.explorer-right': 'same as go.explorer-left',
+  'go.explorer-shrink': 'same as go.explorer-left',
+  'go.explorer-grow': 'same as go.explorer-left',
 }
+/** Writes the palette does not offer in the diff (#127 audit: a diff opened from the review evidence is read-only; the keys still work there). */
+const PALETTE_NO_WRITE_IN_DIFF = new Set(['pr.merge', 'pr.approve', 'pr.request-changes'])
 /** Global keys that only work from a list (or the queue): digits, Tab, settings. */
 const LIST_ONLY = new Set(['app.next-pane', 'app.prev-pane', 'app.settings', 'app.jump-pane'])
 /** Shared verbs a view does not implement (see UNSUPPORTED in actions.js). */
@@ -74,7 +85,7 @@ describe('every registry action is in the command palette', () => {
       const byRegistry = new Map(listed.filter(a => a.registryId).map(a => [a.registryId, a]))
       const missing = []
       for (const { id, keys } of expectedFor(pane, view)) {
-        if (PALETTE_EXCLUDED[id]) continue
+        if (PALETTE_EXCLUDED[id] || (context === 'diff' && PALETTE_NO_WRITE_IN_DIFF.has(id))) continue
         const item = byRegistry.get(id)
         if (!item) { missing.push(id); continue }
         expect(item.label, id).toBeTruthy()
@@ -111,11 +122,13 @@ describe('every registry action is in the command palette', () => {
 
 // ─── Help ────────────────────────────────────────────────────────────────────
 
+// Every precondition true: help hides an action that cannot run (why-red needs failing checks), the contract is about the ones that can.
+const ALL_CTX = { prOpen: true, isDraft: false, hasChecks: true, hasFailingChecks: true, lineHasThread: true }
 const PAGE_DOWN = '\u001B[6~'
 const SIZES = [[80, 24], [120, 40]]
 
 async function everyHelpFrame(pane, view, cols, rows) {
-  const ui = <HelpOverlay pane={pane} view={view} actionCtx={{}} onClose={() => {}} availableWidth={cols - 4} availableHeight={rows - 3} />
+  const ui = <HelpOverlay pane={pane} view={view} actionCtx={ALL_CTX} onClose={() => {}} availableWidth={cols - 4} availableHeight={rows - 3} />
   const screen = renderWithProviders(ui)
   Object.defineProperty(screen.stdout, 'columns', { value: cols, configurable: true })
   Object.defineProperty(screen.stdout, 'rows', { value: rows, configurable: true })
@@ -143,8 +156,9 @@ describe('every registry action is reachable in the ? help', () => {
         for (const { id, action, keys } of expectedFor(pane, view)) {
           if (HELP_EXCLUDED[id]) continue
           const shown = keys.length > 1 && action.hint ? action.hint : keys[0]
-          const text = String(action.description || action.label).slice(0, 14)
-          if (!lines.some(l => l.includes(shown) && l.includes(text))) missing.push(`${id} (${shown} ${text})`)
+          // Context rows carry the description, the global block the short label.
+          const texts = [String(action.description || '').slice(0, 14), action.label].filter(Boolean)
+          if (!lines.some(l => l.includes(shown) && texts.some(text => l.includes(text)))) missing.push(`${id} (${shown} ${texts[0]})`)
         }
         expect(missing, `not reachable in help at ${cols}x${rows}`).toEqual([])
         for (const f of frames) expect(f.split('\n').length).toBeLessThanOrEqual(rows - 3)
