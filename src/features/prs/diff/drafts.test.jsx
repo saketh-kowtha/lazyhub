@@ -9,6 +9,7 @@ import { useDiffState, resetExplorerMemory } from './state.js'
 import { DiffView } from './render.jsx'
 import { liveScope, textFieldFocused } from '../../../keyscope.js'
 import * as store from '../drafts/store.js'
+import { CHROME_ROWS } from './rows-budget.js'
 
 vi.mock('ink', async () => ({
   ...await vi.importActual('ink'),
@@ -99,7 +100,7 @@ describe('c adds a local draft (#800)', () => {
     expect(store.add.mock.calls[0][0]).toMatchObject({ path: 'src/code.js', side: 'LEFT', body: 'why removed' })
   })
 
-  it('claims a modal key scope while composing and releases it on Esc, saving nothing', async () => {
+  it('claims a modal key scope while composing; Esc on typed text asks, y releases the scope and saves nothing', async () => {
     const view = mountPlain()
     await moveTo('add')
     expect(liveScope()).toBe('view')
@@ -109,9 +110,63 @@ describe('c adds a local draft (#800)', () => {
     expect(textFieldFocused()).toBe(true)
     await sendInput('half typed')
     await sendInput('', { escape: true })
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Discard this text?'))
+    expect(currentState.compose).toMatchObject({ body: 'half typed', confirmDiscard: true })
+    await sendInput('n')
+    await waitForExpectation(() => expect(view.lastFrame()).not.toContain('Discard this text?'))
+    expect(currentState.compose.body).toBe('half typed')
+    await sendInput('', { escape: true })
+    await sendInput('y')
     await waitForExpectation(() => expect(currentState.compose).toBeNull())
     expect(liveScope()).toBe('view')
     expect(store.add).not.toHaveBeenCalled()
+  })
+
+  it('Esc on an empty composer closes it without asking', async () => {
+    const view = mountPlain()
+    await moveTo('add')
+    await sendInput('c')
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Local draft'))
+    await sendInput('', { escape: true })
+    await waitForExpectation(() => expect(currentState.compose).toBeNull())
+  })
+
+  it('Enter inserts a new line and Ctrl+G saves both lines as one draft', async () => {
+    const view = mountPlain()
+    await moveTo('add')
+    await sendInput('c')
+    await sendInput('Needs a test.'); await sendInput('', { return: true }); await sendInput('Line two.')
+    await waitForExpectation(() => expect(view.lastFrame()).toMatch(/Needs a test\.[\s│]*\n[\s│]*Line two\./))
+    expect(currentState.compose.body).toBe('Needs a test.\nLine two.')
+    await CTRL_G()
+    await waitForExpectation(() => expect(currentState.drafts).toHaveLength(1))
+    expect(currentState.drafts[0].body).toBe('Needs a test.\nLine two.')
+  })
+
+  it('keeps the header on one row when a message is far longer than the terminal', async () => {
+    store.add.mockRejectedValueOnce(new Error('draft store is locked by another lazyhub process. '.repeat(5)))
+    const view = mountPlain()
+    await moveTo('add')
+    await sendInput('c'); await sendInput('text'); await CTRL_G()
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Draft not saved'))
+    const [header, next] = view.lastFrame().split('\n')
+    expect(header).toContain('PR #42 Diff')
+    expect(header).toContain('…')
+    expect(header).toMatch(/4 \/ 7\s*$/)
+    expect(header).toMatch(/file 1 o/)
+    expect(next).toContain('src/code.js')
+  })
+
+  it('gives the diff every row while no composer is open, and takes the composer rows only while one is', async () => {
+    const view = mountPlain()
+    await moveTo('add')
+    const closed = currentState.visibleHeight
+    expect(closed).toBe(24 - CHROME_ROWS)
+    await sendInput('c')
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Local draft'))
+    await waitForExpectation(() => expect(currentState.visibleHeight).toBe(closed - 5))
+    await sendInput('', { escape: true })
+    await waitForExpectation(() => expect(currentState.visibleHeight).toBe(closed))
   })
 
   it('keeps the composer text and shows a non-blocking error when the store fails', async () => {

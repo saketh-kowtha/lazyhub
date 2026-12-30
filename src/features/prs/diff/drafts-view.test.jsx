@@ -173,18 +173,45 @@ describe('g d opens the drafts list (#801)', () => {
     await waitForExpectation(() => expect(currentState.drafts[0].body).toBe('keep me!'))
   })
 
-  it('Esc while editing discards the edit and writes nothing', async () => {
+  it('Esc on a changed edit asks first: n keeps the text, y discards it and writes nothing', async () => {
     await seed('stay')
     const view = mountPlain()
     await moveTo('add')
     await openList()
     await sendInput('e'); await sendInput('xyz')
     await ESC()
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Discard your changes?'))
+    await sendInput('n')
+    await waitForExpectation(() => expect(view.lastFrame()).not.toContain('Discard your changes?'))
+    expect(view.lastFrame()).toContain('stayxyz')
+    await ESC(); await sendInput('y')
     await waitForExpectation(() => expect(view.lastFrame()).toContain('Enter jump'))
     expect(store.update).not.toHaveBeenCalled()
     expect(view.lastFrame()).toContain('stay')
+    expect(view.lastFrame()).not.toContain('xyz')
   })
 
+  it('Esc on an unchanged edit closes without asking', async () => {
+    await seed('stay')
+    const view = mountPlain()
+    await moveTo('add')
+    await openList()
+    await sendInput('e')
+    await ESC()
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Enter jump'))
+    expect(view.lastFrame()).not.toContain('Discard')
+  })
+
+  it('Enter inserts a new line in the edit and Ctrl+G saves both lines', async () => {
+    const { draft } = await seed('one')
+    const view = mountPlain()
+    await moveTo('add')
+    await openList()
+    await sendInput('e'); await sendInput('', { return: true }); await sendInput('two')
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('two'))
+    await CTRL_G()
+    await waitForExpectation(() => expect(store.update).toHaveBeenCalledWith(HOST, 'owner/repo', 42, draft.id, { body: 'one\ntwo' }))
+  })
 })
 
 describe('deleting and outdated drafts (#801)', () => {
