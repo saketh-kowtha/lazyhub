@@ -30,7 +30,7 @@ One PR, in full: the conversation, commits, checks and files changed. Write acti
 
 ## Diff
 
-The changed files of a PR. Files load one at a time, so large diffs stay usable. You can switch between unified and split views, and show a file tree. Comment threads show inline. The diff opens read-only from the evidence view too, with the evidence beside it.
+The changed files of a PR. Files load one at a time, so large diffs stay usable. You can switch between unified and split views, and show a file tree, which opens by default on terminals 100 columns wide or more (`[diff] explorer`). Comment threads show inline. The diff opens read-only from the evidence view too, with the evidence beside it.
 
 **Open:** `d` in a PR, or `d` in the evidence view.
 

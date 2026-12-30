@@ -389,7 +389,7 @@ export function DiffView({ prNumber, state, evidence }) {
         {/* Diff content */}
         {(!showTree || layout.showPatch) && (
         <Box flexDirection="column" flexGrow={1} overflow="hidden" width={showTree ? layout.patchWidth : undefined} flexShrink={showTree ? 0 : undefined}>
-          {showTree && <PatchHeader file={files[focusFile]} focused={explorerFocus === 'patch'} width={layout.patchWidth} />}
+          {showTree && <PatchHeader focused={explorerFocus === 'patch'} width={layout.patchWidth} />}
           {splitView
             ? renderSplitView(rows, scrollOffset, effectiveHeight, cursor, langCache, colWidth, t)
             : visibleRows.map((row, i) => {

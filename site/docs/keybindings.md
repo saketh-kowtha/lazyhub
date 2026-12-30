@@ -316,6 +316,9 @@ Opened with a comma. Movement and Esc use the shared list and back keys.
 | --- | --- |
 | `s` | Configure the OpenAI-compatible endpoint |
 | no own key; uses `Ctrl+G` | Save the form (Ctrl+G, the shared submit key, saves it; s no longer does) |
+| `/` | Filter the settings list |
+| `n` | Jump to the first setting of the next group |
+| `p` | Jump to the first setting of the previous group |
 
 ## Resolve conflicts
 
