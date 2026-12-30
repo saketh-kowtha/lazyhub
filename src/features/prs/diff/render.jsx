@@ -13,6 +13,7 @@ import { FuzzySearch } from '../../../components/dialogs/FuzzySearch.jsx'
 import { ReviewDialog } from '../../../components/dialogs/ReviewDialog.jsx'
 import { FooterKeys } from '../../../components/FooterKeys.jsx'
 import { AIReviewPane } from '../../../components/AIReviewPane.jsx'
+import { AIReviewLoading, AIReviewError } from './ai-review-panel.jsx'
 import { useTheme } from '../../../theme.js'
 import { TextInput, colorChalk, applyThemeStyle, sanitize, sanitizeBlock, sanitizeRaw, sanitizePath } from '../../../utils.js'
 import { annotationText } from './annotations.js'
@@ -285,7 +286,7 @@ export function DiffView({ prNumber, state, evidence }) {
     mergeChoice, compose, setCompose, COMMENT_TYPES, commentStatus, splitView,
     footerKeys, showTree, explorerFocus, layout, treeWindow, treeFileCount, treeSelectedRow, treeViewport, treeCursor, columns, jumpToFile, findQuery, setFindQuery, findActive,
     findMatches, gotoActive, gotoInput, setGotoInput, fileJumpActive, setFileJumpActive,
-    aiReview, setAiReview, aiReviewLoading, aiReviewError, setAiReviewError,
+    aiReview, aiRun, aiReviewLoading, aiReviewError,
     aiPostStatus, setAiPostStatus, files, rows, langCache,
     commentsByLine, drafts, setDrafts, draftsOpen, setDraftsOpen, jumpToDraft, draftsByLine, draftCounts, handleAiJumpTo, handleAiPost,
     viewedStates, viewedCount, viewedReady, savingViewedPaths,
@@ -468,26 +469,20 @@ export function DiffView({ prNumber, state, evidence }) {
         </Box>
       )}
 
-      {aiReviewLoading && (
-        <Box borderStyle="round" borderColor={t.ui.selected} paddingX={2} marginX={1}>
-          <Text color={t.ui.muted}>Analyzing diff with Claude…</Text>
-        </Box>
-      )}
+      {aiReviewLoading && <AIReviewLoading providerName={aiReviewLoading.providerName} startedAt={aiReviewLoading.startedAt} />}
 
-      {aiReviewError && (
-        <Box borderStyle="round" borderColor={t.ci.fail} paddingX={2} marginX={1}>
-          <Text color={t.ci.fail}>{sanitizeRaw(aiReviewError)}</Text>
-        </Box>
-      )}
+      {aiReviewError && <AIReviewError error={aiReviewError} columns={columns} />}
 
       {aiReview && (
         <AIReviewPane
           suggestions={aiReview.suggestions}
           summary={aiReview.summary}
           provenance={aiReview.secondOpinion}
+          coverage={aiReview.coverage}
+          providerName={aiReview.providerName}
           onJumpTo={handleAiJumpTo}
           onPost={handleAiPost}
-          onClose={() => { setAiReview(null); setAiReviewError(null); setAiPostStatus(null) }}
+          onClose={() => { aiRun.close(); setAiPostStatus(null) }}
           postStatus={aiPostStatus}
           onOpenEditor={openEditorSync}
         />

@@ -117,7 +117,7 @@ describe('every action a context advertises has a handler', () => {
     collisions: ['src/features/prs/collisions/view.jsx'],
     logs: ['src/features/logs/index.jsx'],
     'custom-pane': ['src/components/CustomPane.jsx'],
-    ai: ['src/components/AIReviewPane.jsx', 'src/components/AIAssistant.jsx'],
+    ai: ['src/components/AIReviewPane.jsx', 'src/components/AIAssistant.jsx', 'src/features/prs/diff/ai-review-run.js'],
     onboarding: ['src/features/onboarding/Onboarding.jsx'],
     palette: ['src/components/CommandPalette.jsx'],
     global: ['src/app.jsx'],

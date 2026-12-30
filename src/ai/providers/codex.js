@@ -129,9 +129,10 @@ export async function detect() {
  * @param {number}  [opts.maxTokens] - Ignored (CLI controls max tokens)
  * @param {string}  [opts._model]    - Model override (not applicable to Codex)
  * @param {number}  [opts.timeoutMs] - Timeout override
+ * @param {AbortSignal} [opts.signal] - Abort kills the CLI's process group
  * @returns {Promise<{text: string, modelUsed: string, tokensIn: null, tokensOut: null}>}
  */
-export async function complete({ system, user, _model, timeoutMs }) {
+export async function complete({ system, user, _model, timeoutMs, signal }) {
   const m = await resolveMode()
   if (m.mode === 'none') throw new AIError(m.reason, { code: 'auth-required', provider: id })
   const login = m.mode === 'login'
@@ -159,6 +160,7 @@ export async function complete({ system, user, _model, timeoutMs }) {
       cmd:       login ? m.cmd : 'codex',
       args:      argv,
       stdin:     stdinPayload,
+      signal,
       timeoutMs: clampTimeout(timeoutMs),
       profile:   login ? 'login' : 'sandbox',
       auth,

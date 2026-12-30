@@ -182,9 +182,11 @@ function killGroup(child, sig) {
  * @param {number}   [opts.timeoutMs] - Timeout in ms (default: 60000)
  * @param {'sandbox'|'login'} [opts.profile] - Isolation profile (default 'sandbox')
  * @param {object}   [opts.auth]     - Explicit auth handoff (everything else is withheld)
+ * @param {AbortSignal} [opts.signal] - Aborting kills the child's process group and rejects with `isAborted`
  * @returns {Promise<string>} stdout (up to OUTPUT_CAP_BYTES)
  */
-export async function runAiCli({ cmd, args, stdin, timeoutMs = DEFAULT_TIMEOUT_MS, profile = 'sandbox', auth = {} }) {
+export async function runAiCli({ cmd, args, stdin, timeoutMs = DEFAULT_TIMEOUT_MS, profile = 'sandbox', auth = {}, signal }) {
+  if (signal?.aborted) throw Object.assign(new Error('Aborted'), { isAborted: true })
   const iso = createIsolation(auth, profile)
 
   try {
@@ -205,17 +207,25 @@ export async function runAiCli({ cmd, args, stdin, timeoutMs = DEFAULT_TIMEOUT_M
       const out = []
       const errBuf = []
       let outBytes = 0, errBytes = 0
-      let capped = false, timedOut = false, settled = false
+      let capped = false, timedOut = false, settled = false, aborted = false
       const termTimer = setTimeout(() => { timedOut = true; killGroup(child, 'SIGTERM') }, timeoutMs)
       const killTimer = setTimeout(() => killGroup(child, 'SIGKILL'), timeoutMs + KILL_GRACE_MS)
       termTimer.unref?.()
       killTimer.unref?.()
+
+      const onAbort = () => {
+        aborted = true
+        killGroup(child, 'SIGTERM')
+        const hard = setTimeout(() => killGroup(child, 'SIGKILL'), KILL_GRACE_MS)
+        hard.unref?.()
+      }
 
       const finish = (fn, value) => {
         if (settled) return
         settled = true
         clearTimeout(termTimer)
         clearTimeout(killTimer)
+        signal?.removeEventListener('abort', onAbort)
         _activeChildren.delete(child)
         killGroup(child, 'SIGKILL')  // helpers the CLI left behind
         fn(value)
@@ -239,6 +249,7 @@ export async function runAiCli({ cmd, args, stdin, timeoutMs = DEFAULT_TIMEOUT_M
         else finish(reject, Object.assign(new Error(`${cmd} failed to start`), { exitCode: err.code }))
       })
       child.on('close', (code, signal) => {
+        if (aborted) return finish(reject, Object.assign(new Error('Aborted'), { isAborted: true }))
         if (capped) return finish(reject, Object.assign(new Error(`Output exceeded ${OUTPUT_CAP_BYTES} byte cap`), { isOutputCap: true }))
         if (timedOut || signal === 'SIGTERM') return finish(reject, Object.assign(new Error(`Process timed out after ${timeoutMs}ms`), { isTimeout: true }))
         if (code !== 0) {
@@ -250,6 +261,9 @@ export async function runAiCli({ cmd, args, stdin, timeoutMs = DEFAULT_TIMEOUT_M
         }
         finish(resolve, { stdout: Buffer.concat(out).toString('utf8') })
       })
+
+      signal?.addEventListener('abort', onAbort, { once: true })
+      if (signal?.aborted) onAbort()
 
       if (stdin) {
         child.stdin.write(stdin, 'utf8', (writeErr) => {

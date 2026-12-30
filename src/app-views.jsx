@@ -297,6 +297,7 @@ function buildBaseLayer(ctx, onPaneState) {
             repo={itemRepo}
             onBack={goBack}
             onViewComments={goToComments}
+            onOpenSettings={() => { setSelectedItem(null); setView('settings') }}
             readOnly={readOnlyDiff(selectedItem)}
             evidence={selectedItem._fromEvidence ? selectedItem._evidenceSnapshot : undefined}
             initialFile={storyNav?.active ? storyNav.file : undefined}

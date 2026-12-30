@@ -13,7 +13,8 @@ import { getDiffAnnotations, getPRDiff, listPRCommentsPage, getRepoInfo } from '
 import { addPRLineCommentDeclared, replyToCommentDeclared, editPRCommentDeclared, deletePRCommentDeclared, mergePRDeclared, reviewPRDeclared, setFileViewedDeclared } from '../../../data/mutations/prs.js'
 import { contextFooterHints, REVIEW_READ_ONLY_BLOCKED } from '../../../ui/actions.js'
 import { usePendingWrite } from '../../../hooks/usePendingWrite.js'
-import { getAICodeReview, AIError } from '../../../ai/index.js'
+import { useAIReviewRun } from './ai-review-run.js'
+import { errorPanelRows } from './ai-review-panel.jsx'
 import { loadConfig } from '../../../config.js'
 import { useKeyScope } from '../../../keyscope.js'
 import { sanitize, sanitizePath } from '../../../utils.js'
@@ -74,10 +75,11 @@ function stableTreeFiles(prev, files) {
  * @param {string} props.repo
  * @param {Function} props.onBack
  * @param {Function} props.onViewComments
+ * @param {Function} [props.onOpenSettings] opens settings (the AI review error panel's `,`)
  * @param {boolean} [props.readOnly] opened from the review evidence (#127) or a review queue row's story (#177): no write, no AI and no
  *   route to a writing view is reachable; the footer offers only what works
  */
-export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly = false }) {
+export function useDiffState({ prNumber, repo, onBack, onViewComments, onOpenSettings, readOnly = false }) {
   useKeyScope('view')
   const { stdout } = useStdout()
   const { columns } = useTerminalSize()
@@ -216,13 +218,23 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   const [fileJumpActive, setFileJumpActive] = useState(false)
 
   // Feature: AI inline code review
-  const [aiReview, setAiReview]               = useState(null)
-  const [aiReviewLoading, setAiReviewLoading] = useState(false)
-  const [aiReviewError, setAiReviewError]     = useState(null)
+  const aiRun = useAIReviewRun({
+    flash,
+    // The review needs the whole diff, so fetch it now (the pane itself only holds the files in view).
+    buildRequest: useCallback(async () => ({
+      diff:     (await getPRDiff(repo, prNumber)) || '',
+      prTitle:  sanitize(prMeta?.title || `PR #${prNumber}`),
+      prBody:   sanitize((prMeta?.body || '').slice(0, 500)),
+      authorHint: prMeta?.author?.login,
+    }), [repo, prNumber, prMeta?.title, prMeta?.body, prMeta?.author?.login]),
+  })
+  const aiReview = aiRun.review
+  const aiReviewLoading = aiRun.loading
+  const aiReviewError = aiRun.error
   const [aiPostStatus, setAiPostStatus]       = useState(null)
 
   // Suppress global 1-9 tab key handler when any overlay is active
-  useKeyScope('dialog', !!(gotoActive || findActive || compose || dialog || fileJumpActive || aiReview || aiReviewLoading))
+  useKeyScope('dialog', !!(gotoActive || findActive || compose || dialog || fileJumpActive || aiReview || aiReviewLoading || aiReviewError))
 
   // Cleanup transient input states on unmount so they don't bleed into re-mounts
   useEffect(() => () => {
@@ -312,7 +324,8 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     terminalRows, ciRow, annotationRow: annotationTotal > 0, evidenceRow: readOnly,
     overlay: overlayRows({
       compose, draftsOpen, findActive, findQuery, gotoActive,
-      otherOverlay: Boolean(fileJumpActive || aiReview || aiReviewLoading || aiReviewError),
+      otherOverlay: Boolean(fileJumpActive || aiReview),
+      aiRows: aiReviewLoading ? 3 : aiReviewError ? errorPanelRows(aiReviewError, columns) : 0,
     }),
   })
   // The tree has a title row and a status row of its own.
@@ -523,6 +536,9 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
 
   useKeymapInput((input, key) => {
     const id = resolveAction(input, key)
+
+    // AI review running or its error panel open: it owns every key (Esc cancels or closes).
+    if (aiRun.handleKey(input, key, { openSettings: onOpenSettings })) return
 
     // findActive — handled by TextInput, here we only handle exit keys
     if (findActive) {
@@ -850,32 +866,11 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
 
     // trigger AI code review
     if (id === 'diff.ai-review') {
-      if (aiReviewLoading) return
-      const config = loadConfig()
-      if (config.aiReviewEnabled === false) {
-        setAiReviewError('AI Code Review is disabled in Settings (,)')
-        setTimeout(() => setAiReviewError(null), 3000)
+      if (loadConfig().aiReviewEnabled === false) {
+        flash('AI Code Review is disabled in Settings (,)', 3000)
         return
       }
-      setAiReviewLoading(true)
-      setAiReviewError(null)
-      // The review needs the whole diff, so fetch it now (the pane itself only holds the files in view).
-      getPRDiff(repo, prNumber).then(diffText => getAICodeReview({
-        diff:     diffText || '',
-        prTitle:  sanitize(prMeta?.title || `PR #${prNumber}`),
-        prBody:   sanitize((prMeta?.body || '').slice(0, 500)),
-        authorHint: prMeta?.author?.login,
-      }))
-        .then(result => {
-          setAiReview(result)
-          const cov = result.coverage
-          if (cov?.truncated) flash(`AI reviewed the first ${cov.shownChars.toLocaleString('en-US')} of ${cov.totalChars.toLocaleString('en-US')} diff characters; the rest was not sent`, 6000)
-        })
-        .catch(err => {
-          setAiReviewError(err instanceof AIError ? err.message : 'AI review failed')
-          setTimeout(() => setAiReviewError(null), 5000)
-        })
-        .finally(() => setAiReviewLoading(false))
+      aiRun.start()
       return
     }
   })
@@ -993,7 +988,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
     footerKeys, showTree, explorerFocus, layout, treeWindow, treeTotal, treeFileCount: model.fileCount, treeCursor: treeSelected,
     treeSelectedRow: treeWindow ? model.window(treeSelected, 1).rows[0] : null, treeViewport, columns, jumpToFile, findQuery, setFindQuery, findActive,
     findMatches, gotoActive, gotoInput, setGotoInput, fileJumpActive, setFileJumpActive,
-    aiReview, setAiReview, aiReviewLoading, aiReviewError, setAiReviewError,
+    aiReview, aiRun, aiReviewLoading, aiReviewError,
     aiPostStatus, setAiPostStatus, files, rows, langCache, fileStartIndices,
     commentsByLine, jumpTo, handleAiJumpTo, handleAiPost,
     viewedStates, viewedCount, viewedReady, savingViewedPaths,

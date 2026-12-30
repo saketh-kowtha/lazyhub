@@ -364,6 +364,8 @@ Available with LAZYHUB_DEBUG=1.
 | `n` or `Space` | Skip this AI review comment |
 | `i` | Edit the comment inline |
 | `e` | Edit the comment in $EDITOR |
+| `1` to `4` | On the review error panel, run this review once with the numbered ready provider (the config is not changed) |
+| `,` | On the review error panel, open settings to set up [ai.review] |
 | `PageUp` | Scroll the assistant transcript to the top |
 | `PageDown` or `Ctrl+Shift+G` | Scroll the assistant transcript to the end |
 
