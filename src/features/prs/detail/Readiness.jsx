@@ -3,6 +3,9 @@
  * and the full blocker list on `w`. The line is derived from what the detail already read (no gh
  * call of its own, so opening the view costs nothing extra and the first frame never waits). `w`
  * reads the complete answer once (every check page, the merge queue) through useGh.
+ *
+ * This is the only place the detail shows merge readiness. The hook returns the lines (one per
+ * terminal row) so the detail can count them and shrink the body by the same amount.
  */
 import React, { useMemo } from 'react'
 import { Box, Text } from 'ink'
@@ -22,48 +25,64 @@ function Line({ children }) {
   return <Box height={1} overflow="hidden"><Text wrap="truncate">{children}</Text></Box>
 }
 
-/** @param {{pr: any, repo: string, protection?: any, expanded?: boolean}} props */
-export function MergeReadinessLine({ pr, repo, protection, expanded = false }) {
+/** @typedef {{value: string, color: string}} ReadinessPart */
+
+/**
+ * The readiness lines for the header, one entry per terminal row, each a list of coloured parts.
+ * @param {{pr: any | null | undefined, repo: string, protection?: any, expanded?: boolean}} props
+ * @returns {ReadinessPart[][]}
+ */
+export function useMergeReadinessLines({ pr, repo, protection, expanded = false }) {
   const { t } = useTheme()
-  const open = pr.state === 'OPEN'
+  const open = pr?.state === 'OPEN'
   const detail = useMemo(() => {
     // Seeded rows and old cache entries lack these fields; protection is undefined while it loads.
-    if (!open || protection === undefined || !Array.isArray(pr.statusCheckRollup) || !Array.isArray(pr.latestReviews)) return null
+    if (!pr || !open || protection === undefined || !Array.isArray(pr.statusCheckRollup) || !Array.isArray(pr.latestReviews)) return null
     return assessDetailReadiness(pr, protection)
   }, [open, pr, protection])
-  const full = useGh(mergeReadiness, [repo, pr.number], { enabled: Boolean(repo) && open && expanded })
+  const full = useGh(mergeReadiness, [repo, pr?.number], { enabled: Boolean(repo) && open && expanded })
   const data = expanded && full.data ? full.data : detail
   const partial = !(expanded && full.data) && Boolean(detail?.partial)
   const failed = expanded && Boolean(full.error) && !full.data
-  if (!data) return null
-  const note = failed ? <Line><Text color={t.ui.dim}>merge status unavailable</Text></Line> : null
-  if (data.ready && partial) return <Line><Text color={t.ui.dim}>checking… (w reads every check)</Text></Line>
-  if (data.ready) return <Box flexDirection="column"><Line><Text color={t.ci.pass}>✓ Ready to merge</Text></Line>{note}</Box>
+  if (!data) return []
+  /** @type {ReadinessPart[][]} */
+  const lines = []
+  const note = () => { if (failed) lines.push([{ value: 'merge status unavailable', color: t.ui.dim }]) }
+  if (data.ready && partial) return [[{ value: 'checking… (w reads every check)', color: t.ui.dim }]]
+  if (data.ready) { lines.push([{ value: '✓ Ready to merge', color: t.ci.pass }]); note(); return lines }
   const blockers = data.blockers
   const color = blockers.some(b => HARD.has(b.kind)) ? t.ci.fail : t.ci.pending
   if (expanded) {
-    return (
-      <Box flexDirection="column">
-        <Line><Text color={color}>✗ Blocked by {blockers.length}</Text><Text color={t.ui.dim}> (w to fold)</Text></Line>
-        {blockers.map((b, i) => (
-          <Box key={i} flexDirection="column">
-            <Line><Text color={t.ui.muted}>  • {sanitize(b.summary)}</Text></Line>
-            {b.detail ? <Line><Text color={t.ui.dim}>      {sanitize(b.detail)}</Text></Line> : null}
-          </Box>
-        ))}
-        {partial ? <Line><Text color={t.ui.dim}>  more checks…</Text></Line> : null}
-        {note}
-      </Box>
-    )
+    lines.push([{ value: `✗ Blocked by ${blockers.length}`, color }, { value: ' (w to fold)', color: t.ui.dim }])
+    for (const b of blockers) {
+      lines.push([{ value: `  • ${sanitize(b.summary)}`, color: t.ui.muted }])
+      if (b.detail) lines.push([{ value: `      ${sanitize(b.detail)}`, color: t.ui.dim }])
+    }
+    if (partial) lines.push([{ value: '  more checks…', color: t.ui.dim }])
+    note()
+    return lines
   }
   const extra = blockers.length - SHOWN
+  const parts = [
+    { value: '✗ Blocked by: ', color },
+    { value: blockers.slice(0, SHOWN).map(b => sanitize(b.summary)).join(' · '), color: t.ui.muted },
+  ]
+  if (extra > 0) parts.push({ value: ` +${extra}`, color })
+  if (partial) parts.push({ value: ' · more checks…', color: t.ui.dim })
+  parts.push({ value: '  w', color: t.ui.dim })
+  return [parts]
+}
+
+/** @param {{lines: ReadinessPart[][]}} props */
+export function MergeReadinessLines({ lines }) {
+  if (lines.length === 0) return null
   return (
-    <Line>
-      <Text color={color}>✗ Blocked by: </Text>
-      <Text color={t.ui.muted}>{blockers.slice(0, SHOWN).map(b => sanitize(b.summary)).join(' · ')}</Text>
-      {extra > 0 ? <Text color={color}> +{extra}</Text> : null}
-      {partial ? <Text color={t.ui.dim}> · more checks…</Text> : null}
-      <Text color={t.ui.dim}>  w</Text>
-    </Line>
+    <Box flexDirection="column">
+      {lines.map((parts, i) => (
+        <React.Fragment key={i}>
+          <Line>{parts.map((p, j) => <React.Fragment key={j}><Text color={p.color}>{p.value}</Text></React.Fragment>)}</Line>
+        </React.Fragment>
+      ))}
+    </Box>
   )
 }
