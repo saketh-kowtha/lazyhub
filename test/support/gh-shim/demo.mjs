@@ -87,6 +87,7 @@ const filesOf = p => FILES[p.number] || [file('README.md', 1, 0, null)]
 const prView = p => ({
   ...prNode(p), labels: p.labels, author: { login: p.author }, reviewRequests: [{ login: 'sam-okafor', name: 'Sam Okafor' }], assignees: [],
   statusCheckRollup: p.checks.map(c => ({ name: c.name, state: c.status, status: c.status, conclusion: c.conclusion })),
+  latestReviews: p.decision === 'APPROVED' ? [{ author: { login: 'sam-okafor' }, state: 'APPROVED' }] : [],
   reviews: p.decision === 'APPROVED' ? [{ author: { login: 'sam-okafor' }, state: 'APPROVED', body: 'Looks good.', submittedAt: ago(1) }] : [],
   files: filesOf(p).map(f => ({ path: f.path, additions: f.additions, deletions: f.deletions })),
   additions: filesOf(p).reduce((n, f) => n + f.additions, 0), deletions: filesOf(p).reduce((n, f) => n + f.deletions, 0), changedFiles: filesOf(p).length,

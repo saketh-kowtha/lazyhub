@@ -3,8 +3,7 @@
 // split shows both sides with the divider where the layout says, Tab and Ctrl+W resize move focus
 // and width, below 61 columns only the focused side is drawn, and no frame wraps, overflows its
 // width or scrolls the terminal. Live resize and focus kept across it are covered by
-// src/features/prs/diff/explorer.test.jsx (a live PTY resize of a full-height diff frame is a
-// separate, existing problem: the screen stays blank until the next key). Runs on import from run.js.
+// src/features/prs/diff/explorer.test.jsx; a width-only resize repaints without a key (#871). Runs on import from run.js.
 import assert from 'assert/strict'
 import { mkdtempSync } from 'fs'
 import { tmpdir } from 'os'
@@ -75,7 +74,9 @@ async function atWidth(cols, check) {
     if (cols >= 100) await waitFor(/Files 3/, 'the explorer open by default')
     else await pressUntil('T', /Files 3/, 'the explorer')
     await sleep(300)
-    await check({ screen, press, waitFor, dividerColumn, assertFits })
+    // The app answers a resize after a short debounce; give it time to clear and repaint before looking at the screen.
+    const resize = async (newCols) => { term.resize(newCols, ROWS); screen.resize(newCols, ROWS); await sleep(600) }
+    await check({ screen, press, waitFor, dividerColumn, assertFits, resize })
     term.write('q')
   } finally {
     await stopTerminal(term)
@@ -136,4 +137,14 @@ await atWidth(60, async ({ screen, press, waitFor, assertFits }) => {
   assertFits('tree only again')
 })
 
-process.stdout.write('PTY explorer layout gate passed (120, 80, 60 columns)\n')
+// A width-only resize (#871): the screen is cleared and Ink would skip the identical frame, so the diff stayed blank until a key.
+await atWidth(100, async ({ screen, waitFor, resize }) => {
+  await waitFor(/const old/, 'the patch beside the tree')
+  for (const next of [90, 100]) {
+    await resize(next)
+    assert.match(screen.text(), /Files \d[\s\S]*alpha\.js/, `the diff is repainted at ${next} columns without a key press\n${screen.text()}`)
+    assert.ok(screen.text().split('\n').every(l => [...l].length <= next), `no row wider than ${next} columns after the resize`)
+  }
+})
+
+process.stdout.write('PTY explorer layout gate passed (120, 80, 60 columns, resize 100-90-100)\n')

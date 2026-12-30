@@ -16,7 +16,7 @@
 
 import { logSwallowed } from './contain.js'
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react'
-import { render, useApp } from 'ink'
+import { Box, render, useApp } from 'ink'
 import { useFocusGlobals } from './focus/FocusProvider.js'
 import { ThemeProvider, useTheme, readRawThemeCfg } from './theme.js'
 import { terminalStdout } from './theme/terminal.js'
@@ -33,6 +33,7 @@ import { takeUnknownActionIds } from './config/loader.js'
 import { setConfigWriteNotifier } from './config/writer.js'
 import { migrateStateJsonToToml } from './config/migrate.js'
 import { useLayout } from './hooks/useLayout.js'
+import { useRepaintBlank } from './hooks/useRepaintBlank.js'
 import { AppContext } from './context.js'
 import { logger } from './utils.js'
 import { useIPCBridge } from './ipc-bridge.js'
@@ -71,6 +72,7 @@ export function App({ repo, onSwitchRepo }) {
   // The status bar chip: a text field inside a dialog still reads [DIALOG] (#484).
   const activeScope = useBadgeScope()
   const layout = useLayout()
+  const repaintBlank = useRepaintBlank()
   const { cols: columns, rows, sidebarWidth, previewWidth, borderStyle, compactFooter, showSidebar, showPreview, listHeight, tooSmall, minCols, minRows, termRows } = layout
 
   // ─── Mouse support ────────────────────────────────────────────────────────
@@ -494,7 +496,7 @@ export function App({ repo, onSwitchRepo }) {
 
   return (
     <>
-      {tree}
+      <Box display={repaintBlank ? 'none' : 'flex'} flexDirection="column">{tree}</Box>
       {prefixPopup && (
         <WhichKey
           prefix={prefixPopup.prefix}

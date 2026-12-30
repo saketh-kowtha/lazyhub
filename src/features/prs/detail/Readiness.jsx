@@ -16,6 +16,9 @@ import { sanitize } from '../../../utils.js'
 
 const HARD = new Set(['conflict', 'check_failing', 'changes_requested', 'not_open'])
 const SHOWN = 2
+/** GitHub has not decided mergeability yet: not a blocker, so it never reads "Blocked" (PRD-3). */
+/** @param {{kind: string, summary: string}} b blocker */
+const isComputing = b => b.kind === 'unknown' && /still computing/.test(b.summary)
 
 /**
  * One terminal row: the tail is cut, never wrapped (#464).
@@ -50,7 +53,12 @@ export function useMergeReadinessLines({ pr, repo, protection, expanded = false 
   const note = () => { if (failed) lines.push([{ value: 'merge status unavailable', color: t.ui.dim }]) }
   if (data.ready && partial) return [[{ value: 'checking… (w reads every check)', color: t.ui.dim }]]
   if (data.ready) { lines.push([{ value: '✓ Ready to merge', color: t.ci.pass }]); note(); return lines }
-  const blockers = data.blockers
+  const blockers = data.blockers.filter(b => !isComputing(b))
+  if (blockers.length === 0) {
+    lines.push([{ value: '◌ Merge status: GitHub is still computing', color: t.ui.dim }])
+    note()
+    return lines
+  }
   const color = blockers.some(b => HARD.has(b.kind)) ? t.ci.fail : t.ci.pending
   if (expanded) {
     lines.push([{ value: `✗ Blocked by ${blockers.length}`, color }, { value: ' (w to fold)', color: t.ui.dim }])
