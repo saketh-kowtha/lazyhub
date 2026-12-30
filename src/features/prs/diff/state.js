@@ -828,7 +828,11 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
         prBody:   sanitize((prMeta?.body || '').slice(0, 500)),
         authorHint: prMeta?.author?.login,
       }))
-        .then(result => { setAiReview(result) })
+        .then(result => {
+          setAiReview(result)
+          const cov = result.coverage
+          if (cov?.truncated) flash(`AI reviewed the first ${cov.shownChars.toLocaleString('en-US')} of ${cov.totalChars.toLocaleString('en-US')} diff characters; the rest was not sent`, 6000)
+        })
         .catch(err => {
           setAiReviewError(err instanceof AIError ? err.message : 'AI review failed')
           setTimeout(() => setAiReviewError(null), 5000)
