@@ -62,7 +62,7 @@
    {
     "heading": "Which provider is used",
     "anchor": "choose",
-    "text": "The first rule that applies wins: LAZYHUB_AI_PROVIDER set to a provider id. If that provider is not available, lazyhub reports why and does not fall back. [defaults].ai_provider = \"openai-compatible\" . This is the only value of that key tha"
+    "text": "The first rule that applies wins: LAZYHUB_AI_PROVIDER set to a provider id. If that provider is not available, lazyhub reports why and does not fall back. [ai.review].provider set to a provider id ( claude-code , codex , gemini-cli , anthro"
    },
    {
     "heading": "Setup",
