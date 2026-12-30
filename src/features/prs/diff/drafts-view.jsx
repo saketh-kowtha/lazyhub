@@ -17,6 +17,7 @@ import { useActionResolver } from '../../../config/keymap.js'
 import { useKeyScope } from '../../../keyscope.js'
 import { useTheme } from '../../../theme.js'
 import { TextInput, sanitize, sanitizeRaw } from '../../../utils.js'
+import { COMPOSER_MAX_LINES } from './rows-budget.js'
 import { openEditorSync } from './editor.js'
 import { treeTop } from './explorer-layout.js'
 import * as draftStore from '../drafts/store.js'
@@ -50,7 +51,8 @@ export function DraftsSheet({ drafts, rows, files, listComplete, cursorRow, host
   const [cursor, setCursor] = useState(() => startIndex(drafts, cursorRow))
   const [top, setTop] = useState(0)
   const [mode, setMode] = useState('list') // 'list' | 'edit' | 'confirm'
-  const [edit, setEdit] = useState(null) // { id, body }
+  const [edit, setEdit] = useState(null) // { id, body, original }
+  const [discarding, setDiscarding] = useState(false) // Esc on a changed edit asks first
   const [status, setStatus] = useState(null) // { text, bad }
   const busy = useRef(false)
 
@@ -114,7 +116,16 @@ export function DraftsSheet({ drafts, rows, files, listComplete, cursorRow, host
   useInput((input, key) => {
     const id = resolve(input, key)
     if (mode === 'edit') {
-      if (key.escape) { setMode('list'); setEdit(null); return }
+      if (discarding) {
+        if (matchesAction('dialog.yes', input, key)) { setDiscarding(false); setMode('list'); setEdit(null) }
+        else if (matchesAction('dialog.no', input, key)) setDiscarding(false)
+        return
+      }
+      if (key.escape) {
+        if (edit.body !== edit.original) setDiscarding(true)
+        else { setMode('list'); setEdit(null) }
+        return
+      }
       if (matchesAction('dialog.submit', input, key)) { save(); return }
       if (matchesAction('dialog.editor', input, key)) { setEdit(e => ({ ...e, body: openEditorSync(e.body) })); return }
       return
@@ -131,7 +142,7 @@ export function DraftsSheet({ drafts, rows, files, listComplete, cursorRow, host
     else if (id === 'cursor.top') move(0)
     else if (id === 'cursor.bottom') move(total - 1)
     else if (matchesAction('dialog.confirm', input, key)) jump()
-    else if (matchesAction('diff.edit-comment', input, key)) { setStatus(null); setEdit({ id: current.draft.id, body: editableBody(current.draft.body) }); setMode('edit') }
+    else if (matchesAction('diff.edit-comment', input, key)) { setStatus(null); setDiscarding(false); const body = editableBody(current.draft.body); setEdit({ id: current.draft.id, body, original: body }); setMode('edit') }
     else if (matchesAction('diff.delete-comment', input, key)) { setStatus(null); setMode('confirm') }
   })
 
@@ -147,9 +158,11 @@ export function DraftsSheet({ drafts, rows, files, listComplete, cursorRow, host
     return (
       <Box flexDirection="column" borderStyle="round" borderColor={t.ci.pending} paddingX={1} marginX={1}>
         <Text wrap="truncate"><Text color={t.ci.pending} bold>Edit draft</Text><Text color={t.ui.dim}>  {draftLocation(current.draft)}</Text></Text>
-        <Box><TextInput value={edit.body} onChange={(v) => setEdit(e => ({ ...e, body: v }))} focus={true} /></Box>
+        <Box><TextInput value={edit.body} onChange={(v) => setEdit(e => ({ ...e, body: v }))} focus={!discarding} multiline maxLines={COMPOSER_MAX_LINES} /></Box>
         {note}
-        <Text color={t.ui.dim} wrap="truncate">{hints([['dialog.submit', 'save'], ['dialog.editor', 'editor']])}  ·  Esc cancel</Text>
+        {discarding
+          ? <Text color={t.ci.pending} bold wrap="truncate">Discard your changes?  {hints([['dialog.yes', 'discard'], ['dialog.no', 'keep editing']])}</Text>
+          : <Text color={t.ui.dim} wrap="truncate">Enter new line  ·  {hints([['dialog.submit', 'save'], ['dialog.editor', 'editor']])}  ·  Esc cancel</Text>}
       </Box>
     )
   }

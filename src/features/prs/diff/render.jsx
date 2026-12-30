@@ -26,6 +26,7 @@ import { useClock } from '../../../ui/clock.js'
 import { ExplorerTree, PatchHeader } from './explorer.jsx'
 import { DraftsSheet } from './drafts-view.jsx'
 import { draftHost } from './drafts-view.js'
+import { COMPOSER_MAX_LINES, draftNotesHeight, threadHeight, fitWindow } from './rows-budget.js'
 // Pure helper, imported from its module so a test that mocks the executor barrel keeps it real.
 import { evidenceStrip } from '../../../executor/evidence-detail.js'
 
@@ -256,6 +257,19 @@ export function DraftNotes({ drafts, t }) {
   )
 }
 
+const MULTI = { multiline: true, maxLines: COMPOSER_MAX_LINES }
+
+/**
+ * The composer's last line: its keys, or the discard question while one is asked.
+ * @param {{ compose: { confirmDiscard?: boolean }, t: object, children: any }} props
+ */
+function ComposerFooter({ compose, t, children }) {
+  if (compose.confirmDiscard) {
+    return <Text color={t.ci.pending} bold wrap="truncate">Discard this text?  [{firstActionKey('dialog.yes', 'y')}] discard  [{firstActionKey('dialog.no', 'n')}] keep editing</Text>
+  }
+  return <Text color={t.ui.dim} wrap="truncate">{children}</Text>
+}
+
 /** Render the current diff session without fetching or mutating GitHub data.
  * @param {object} props
  * @param {number} props.prNumber
@@ -335,35 +349,50 @@ export function DiffView({ prNumber, state, evidence }) {
   )
 
   const colWidth = Math.floor(((showTree ? layout.patchWidth : columns) - 2) / 2)
-  // Always reserve COMPOSE_HEIGHT rows so the diff never jumps when compose opens/closes
-  const COMPOSE_HEIGHT  = 6
+  // visibleHeight is every row the body has: the composer's rows are taken only while one is open (state).
   // With the explorer open the patch gives one row to its file header; the tree has a header of its own.
-  const effectiveHeight = Math.max(3, visibleHeight - COMPOSE_HEIGHT - (showTree ? 1 : 0))
-  // No row cap — virtual slice keeps rendering O(visibleHeight) regardless of diff size
-  const visibleRows = rows.slice(scrollOffset, scrollOffset + effectiveHeight)
+  const effectiveHeight = Math.max(3, visibleHeight - (showTree ? 1 : 0))
+  // No row cap: the window is O(effectiveHeight) however long the diff is. Draft boxes and threads under a
+  // line cost rows too, so the window ends where they run out and always holds the cursor.
+  const inlineRows = (i) => {
+    const r = rows[i]
+    const n = r?.newLine ?? r?.oldLine
+    if (!r?.filename || n == null) return 0
+    const key = `${r.filename}:${n}`
+    return draftNotesHeight(draftsByLine.get(key)) + threadHeight(commentsByLine.get(key))
+  }
+  const win = splitView
+    ? { start: scrollOffset, end: scrollOffset + effectiveHeight }
+    : fitWindow(rows.length, scrollOffset, cursor, effectiveHeight, inlineRows)
+  const visibleRows = rows.slice(win.start, win.end)
 
   return (
     <Box flexDirection="column" flexGrow={1}>
-      <Box paddingX={1} justifyContent="space-between">
-        <Text color={t.ui.selected} bold>PR #{prNumber} {diffTitle(readOnly)}{readOnly ? <Text color={t.ui.muted} bold={false}>  read-only</Text> : null}</Text>
-        {diffRefreshError && <Text color={t.ci.pending}>⚠ showing cached diff, refresh failed [{firstActionKey('list.refresh', 'r')}] retry</Text>}
-        {commentsTruncated && <Text color={t.ci.pending}>⚠ inline comments incomplete: open comments ({firstActionKey('pr.comments', 'v')}) for all</Text>}
-        {commentStatus && <Text color={t.ci.pass}>{commentStatus}</Text>}
-        {drafts.length > 0 && <Text color={t.ci.pending}>{drafts.length} {drafts.length === 1 ? 'draft' : 'drafts'}</Text>}
-        {splitView && <Text color={t.ui.muted}>[split]</Text>}
+      {/* One row, always: a long message shrinks and ends in an ellipsis, it never wraps or pushes the other cells. */}
+      <Box paddingX={1} height={1} overflow="hidden" justifyContent="space-between">
+        <Box flexShrink={0}><Text wrap="truncate" color={t.ui.selected} bold>PR #{prNumber} {diffTitle(readOnly)}{readOnly ? <Text color={t.ui.muted} bold={false}>  read-only</Text> : null}</Text></Box>
+        {diffRefreshError && <Box flexShrink={1} marginLeft={1}><Text wrap="truncate" color={t.ci.pending}>⚠ showing cached diff, refresh failed [{firstActionKey('list.refresh', 'r')}] retry</Text></Box>}
+        {commentsTruncated && <Box flexShrink={1} marginLeft={1}><Text wrap="truncate" color={t.ci.pending}>⚠ inline comments incomplete: open comments ({firstActionKey('pr.comments', 'v')}) for all</Text></Box>}
+        {commentStatus && <Box flexShrink={1} marginLeft={1}><Text wrap="truncate" color={t.ci.pass}>{sanitizeRaw(commentStatus)}</Text></Box>}
+        {drafts.length > 0 && <Box flexShrink={0} marginLeft={1}><Text wrap="truncate" color={t.ci.pending}>{drafts.length} {drafts.length === 1 ? 'draft' : 'drafts'}</Text></Box>}
+        {splitView && <Box flexShrink={0} marginLeft={1}><Text wrap="truncate" color={t.ui.muted}>[split]</Text></Box>}
         {viewedReady && totalFiles > 0 && (
-          <Text color={viewedCount === totalFiles ? t.ci.pass : t.ui.dim}>
-            {viewedCount}/{totalFiles} viewed{savingViewedPaths.size ? ' · saving' : ''}
-          </Text>
+          <Box flexShrink={0} marginLeft={1}>
+            <Text wrap="truncate" color={viewedCount === totalFiles ? t.ci.pass : t.ui.dim}>
+              {viewedCount}/{totalFiles} viewed{savingViewedPaths.size ? ' · saving' : ''}
+            </Text>
+          </Box>
         )}
         {totalFiles > 0 && (
-          <Text color={listError ? t.ci.pending : t.ui.dim}>
-            file {focusFile + 1} of {totalFiles}{!listComplete && !listError ? ' · listing…' : ''}{listError ? ` · file list incomplete [${firstActionKey('list.refresh', 'r')}] retry` : ''}
-          </Text>
+          <Box flexShrink={listError ? 1 : 0} marginLeft={1}>
+            <Text wrap="truncate" color={listError ? t.ci.pending : t.ui.dim}>
+              file {focusFile + 1} of {totalFiles}{!listComplete && !listError ? ' · listing…' : ''}{listError ? ` · file list incomplete [${firstActionKey('list.refresh', 'r')}] retry` : ''}
+            </Text>
+          </Box>
         )}
-        <Text color={t.ui.dim}>{cursor + 1} / {rows.length}</Text>
+        <Box flexShrink={0} marginLeft={1}><Text wrap="truncate" color={t.ui.dim}>{cursor + 1} / {rows.length}</Text></Box>
       </Box>
-      {/* Uses one of the rows reserved for the comment box, which a read-only diff never opens. */}
+      {/* A read-only diff never opens a composer; state gives this strip its row. */}
       <EvidenceStrip snapshot={evidence} readOnly={readOnly} prMeta={prMeta} />
 
       {(ciIncomplete || ciLoading || annotationTotal > 0) && (
@@ -393,7 +422,7 @@ export function DiffView({ prNumber, state, evidence }) {
           {splitView
             ? renderSplitView(rows, scrollOffset, effectiveHeight, cursor, langCache, colWidth, t)
             : visibleRows.map((row, i) => {
-                const idx = scrollOffset + i
+                const idx = win.start + i
                 const isSelected = idx === cursor
                 const isMatch = findQuery ? findMatches.includes(idx) : false
                 const lang = langCache.get(row.filename)
@@ -419,9 +448,10 @@ export function DiffView({ prNumber, state, evidence }) {
         )}
       </Box>
 
-      {rows[cursor]?.annotation && (
+      {/* Pinned: the row exists whenever the PR has annotations (state counts it), blank off an annotated line. */}
+      {annotationTotal > 0 && (
         <Box height={1} paddingX={1}>
-          <Text color={t.ci.pending} wrap="truncate">CI ! {annotationText(rows[cursor].annotation, (stdout?.columns || 80) - 8)}</Text>
+          {rows[cursor]?.annotation && <Text color={t.ci.pending} wrap="truncate">CI ! {annotationText(rows[cursor].annotation, (stdout?.columns || 80) - 8)}</Text>}
         </Box>
       )}
       {fileJumpActive && (
@@ -504,7 +534,7 @@ export function DiffView({ prNumber, state, evidence }) {
         const row = rows[cursor]
         if (compose.mode === 'delete') {
           return (
-            <Box flexDirection="column" flexGrow={1} borderStyle="round" borderColor={t.ci.fail} paddingX={1}>
+            <Box flexDirection="column" borderStyle="round" borderColor={t.ci.fail} paddingX={1}>
               <Text color={t.ci.fail} bold>Delete comment?</Text>
               <Text color={t.ui.dim} wrap="truncate">  "{sanitizeRaw(compose.commentBody).slice(0, 70)}"</Text>
               <Text color={t.ui.dim}>[y] confirm  [n / Esc] cancel</Text>
@@ -520,34 +550,35 @@ export function DiffView({ prNumber, state, evidence }) {
               </Box>
               <Box>
                 {!compose.body && <Text color={t.ui.dim} italic>Type your note. Saved on this machine, not sent.</Text>}
-                <TextInput value={compose.body} onChange={(v) => setCompose(c => ({ ...c, body: v }))} focus={true} />
+                <TextInput value={compose.body} onChange={(v) => setCompose(c => ({ ...c, body: v }))} focus={!compose.confirmDiscard} {...MULTI} />
               </Box>
-              <Text color={t.ui.dim} wrap="truncate">Ctrl+G save locally  ·  Ctrl+E editor  ·  Esc cancel</Text>
+              <ComposerFooter compose={compose} t={t}>Enter new line  ·  Ctrl+G save locally  ·  Ctrl+E editor  ·  Esc cancel</ComposerFooter>
             </Box>
           )
         }
         if (compose.mode === 'reply') {
           return (
-            <Box flexDirection="column" flexGrow={1} borderStyle="round" borderColor={t.diff.threadBorder} paddingX={1}>
+            <Box flexDirection="column" borderStyle="round" borderColor={t.diff.threadBorder} paddingX={1}>
               <Text color={t.ui.muted} bold>Reply to thread</Text>
               <Box>
                 <TextInput
                   value={compose.body}
                   onChange={(v) => setCompose(c => ({ ...c, body: v }))}
-                  focus={true}
+                  focus={!compose.confirmDiscard}
                   placeholder="Type your reply…"
+                  {...MULTI}
                 />
               </Box>
-              <Text color={t.ui.dim}>[Ctrl+G] send  [Ctrl+E] editor  [Esc] cancel</Text>
+              <ComposerFooter compose={compose} t={t}>Enter new line  ·  Ctrl+G send  ·  Ctrl+E editor  ·  Esc cancel</ComposerFooter>
             </Box>
           )
         }
         if (compose.mode === 'edit') {
           return (
-            <Box flexDirection="column" flexGrow={1} borderStyle="round" borderColor={t.diff.threadBorder} paddingX={1}>
+            <Box flexDirection="column" borderStyle="round" borderColor={t.diff.threadBorder} paddingX={1}>
               <Text color={t.ui.muted} bold>Edit comment</Text>
-              <TextInput value={compose.body} onChange={(v) => setCompose(c => ({ ...c, body: v }))} focus={true} />
-              <Text color={t.ui.dim}>[Ctrl+G] save  [Ctrl+E] editor  [Esc] cancel</Text>
+              <TextInput value={compose.body} onChange={(v) => setCompose(c => ({ ...c, body: v }))} focus={true} {...MULTI} />
+              <Text color={t.ui.dim} wrap="truncate">Enter new line  ·  Ctrl+G save  ·  Ctrl+E editor  ·  Esc cancel</Text>
             </Box>
           )
         }
@@ -572,10 +603,9 @@ export function DiffView({ prNumber, state, evidence }) {
             </Box>
             <Box>
               {!compose.body && <Text color={t.ui.dim} italic>Type your comment. Ctrl+E for $EDITOR.</Text>}
-              <TextInput value={compose.body} onChange={(v) => setCompose(c => ({ ...c, body: v }))} focus={true} />
-              {!compose.body && <Text color={t.ui.selected}>▍</Text>}
+              <TextInput value={compose.body} onChange={(v) => setCompose(c => ({ ...c, body: v }))} focus={!compose.confirmDiscard} {...MULTI} />
             </Box>
-            <Text color={t.ui.dim}>[Tab] type  [Ctrl+G] submit  [Ctrl+E] editor  [Esc] cancel</Text>
+            <ComposerFooter compose={compose} t={t}>Tab type  ·  Enter new line  ·  Ctrl+G submit  ·  Ctrl+E editor  ·  Esc cancel</ComposerFooter>
           </Box>
         )
       })()}

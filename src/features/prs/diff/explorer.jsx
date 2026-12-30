@@ -130,7 +130,8 @@ export function ExplorerTree({ window: view, cursor, focused, width, divider, he
       borderColor={focused ? t.ui.selected : t.ui.border}
     >
       <Text color={focused ? t.ui.selected : t.ui.dim} bold={focused}>{fitCell(`${paneTitle(`Files ${fileCount}${more}`, focused)}${empty ? '  loading…' : ''}${viewed?.ready ? `  ${viewed.count}/${totalFiles || fileCount} viewed` : ''}`, width)}</Text>
-      {body}
+      {/* The rows fill the pane and the status line sits on its last row, whatever the window holds. */}
+      <Box flexDirection="column" flexGrow={1} overflow="hidden">{body}</Box>
       <Text color={focused ? t.ui.muted : t.ui.dim}>{treeStatusText(selectedRow, width)}</Text>
     </Box>
   )

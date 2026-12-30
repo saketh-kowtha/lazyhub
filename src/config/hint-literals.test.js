@@ -29,7 +29,7 @@ const BASELINE = {
   'src/features/prs/NewPRDialogView.jsx': 6,
   'src/features/prs/collisions/view.jsx': 1,
   'src/features/prs/comments.jsx': 2,
-  'src/features/prs/diff/render.jsx': 7,
+  'src/features/prs/diff/render.jsx': 4,
 }
 
 function sources(dir, out = []) {
