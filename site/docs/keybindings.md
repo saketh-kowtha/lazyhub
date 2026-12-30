@@ -315,6 +315,7 @@ Opened with a comma. Movement and Esc use the shared list and back keys.
 |  |  |
 | --- | --- |
 | `r` | Reset the selected setting to its default (removes it from lazyhub.toml) |
+| `e` | Open lazyhub.toml in your editor at the selected setting |
 | `/` | Filter the settings list |
 | `n` | Jump to the first setting of the next group |
 | `p` | Jump to the first setting of the previous group |

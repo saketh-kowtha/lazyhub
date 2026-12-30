@@ -26,7 +26,7 @@ If the file does not exist yet it is created first, with every default commented
  ▶ line 14  [layout].sidebar_width = "wide" expected integer
    line 22  unknown key "colour" in [ui]
 
- Your other settings were reloaded.
+ Other settings were reloaded.
 ─────────────────────────────────────────────────────────────────────────────────
  j/k scroll │ Esc dismiss
 ```
@@ -51,10 +51,10 @@ A file that is not valid TOML is not loaded at all; the settings in use stay as 
  2 problems in lazyhub.toml
  ▶ line 14  [layout].sidebar_width "wide" exp...
    line 22  unknown key "colour" in [ui]
- Your other settings were reloaded.
+ Other settings were reloaded.
 ─────────────────────────────────────────────
  j/k scroll │ Esc dismiss
 ```
 
 Lists and tables rows (keys, actions, tabs, generated_files) no longer say "edit lazyhub.toml for
-now"; their detail line says "Lists and tables: press e to edit lazyhub.toml here."
+now"; their detail line says "Lists and tables: press e to edit the file."

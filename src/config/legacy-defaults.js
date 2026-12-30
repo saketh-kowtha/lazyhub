@@ -1349,6 +1349,14 @@ export const LEGACY_ACTION_VALUES = {
     scope: ["settings"],
     group: ["action"],
   },
+  "settings.edit-file": {
+    keys: [["e"]],
+    hint: ["e"],
+    label: ["edit file"],
+    description: ["Open lazyhub.toml in your editor at the selected setting"],
+    scope: ["settings"],
+    group: ["action"],
+  },
   "settings.search": {
     keys: [["/"]],
     hint: ["/"],
