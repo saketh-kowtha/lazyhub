@@ -64,6 +64,14 @@ export function identifyBaseLayer(ctx) {
 /** The diff is read-only when reached from the review evidence or a review queue row (#127, #177). */
 const readOnlyDiff = (item) => Boolean(item?._fromEvidence || item?._queueEntry)
 
+// Footer keys while the settings screen has an editor, picker or confirm open (the pane reports its mode).
+const SETTINGS_MODE_HINTS = {
+  text:  [['dialog.confirm', 'save'], ['dialog.cancel', 'cancel']],
+  reset: [['dialog.yes', 'reset'], ['dialog.no', 'cancel']],
+  enum:  [['dialog.down', 'move'], ['dialog.confirm', 'choose'], ['dialog.cancel', 'cancel']],
+  panes: [['dialog.toggle', 'toggle'], ['dialog.confirm', 'save'], ['dialog.cancel', 'cancel']],
+}
+
 // Map dialog names (emitted by list panes) to footer hint sets
 const DIALOG_HINT_MAP = {
   'fuzzy':         DIALOG_KEYS.fuzzy,
@@ -370,9 +378,9 @@ function buildBaseLayer(ctx, onPaneState) {
     return (
       <Shell {...frame} sidebar={sidebarFor(toList)}
         status={statusFor({ pane: 'settings', count: undefined })}
-        footer={hintItems([['cursor.down', 'navigate'], ['settings.next-group', 'group'], 'settings.search', ['dialog.confirm', 'change'], 'settings.reset', 'app.help', ['app.back', 'back']], _config.toml)}>
+        footer={hintItems(SETTINGS_MODE_HINTS[paneState.settingsMode] ?? [['cursor.down', 'navigate'], ['settings.next-group', 'group'], 'settings.search', ['dialog.confirm', 'change'], 'settings.reset', 'app.help', ['app.back', 'back']], _config.toml)}>
         <ErrorBoundary>
-          <SettingsPane onBack={() => setView('list')} width={columns - (showSidebar ? sidebarWidth : 0)} listHeight={listHeight} />
+          <SettingsPane onBack={() => setView('list')} width={columns - (showSidebar ? sidebarWidth : 0)} listHeight={listHeight} onMode={(settingsMode) => onPaneState({ settingsMode })} />
         </ErrorBoundary>
       </Shell>
     )

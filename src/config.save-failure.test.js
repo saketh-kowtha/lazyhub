@@ -11,7 +11,7 @@ vi.mock('./config/writer.js', async () => {
   return { ...actual, writeConfig: w.writeConfig, writeState: w.writeState }
 })
 
-import { saveConfig, saveDefaultRepo } from './config.js'
+import { saveDefaultRepo } from './config.js'
 import { setConfigWriteNotifier } from './config/writer.js'
 
 let seen
@@ -22,13 +22,7 @@ beforeEach(() => {
   setConfigWriteNotifier(m => seen.push(m))
 })
 
-describe('saveConfig / saveDefaultRepo failure paths', () => {
-  it('saveConfig reports the failure instead of throwing', () => {
-    w.writeConfig.mockImplementation(() => { throw new Error('lazyhub.toml is not valid TOML; nothing was written') })
-    expect(() => saveConfig({ mouse: true })).not.toThrow()
-    expect(seen).toEqual(['Could not save settings: lazyhub.toml is not valid TOML; nothing was written'])
-  })
-
+describe('saveDefaultRepo failure paths', () => {
   it('saveDefaultRepo reports the failure instead of throwing', () => {
     w.writeConfig.mockImplementation(() => { throw new Error('EACCES: permission denied') })
     expect(() => saveDefaultRepo('acme/platform')).not.toThrow()

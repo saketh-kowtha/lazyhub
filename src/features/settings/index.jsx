@@ -9,7 +9,7 @@
  * are never written from here (T8 of docs/THREAT_MODEL.md).
  */
 
-import React, { useState, useContext, useRef, useMemo } from 'react'
+import React, { useState, useContext, useRef, useMemo, useEffect } from 'react'
 import { Box, Text, useStdout } from 'ink'
 import { useKeymapInput, useActionResolver } from '../../config/keymap.js'
 import { matchesAction, hintLine } from '../../config/actions.js'
@@ -61,9 +61,10 @@ function navTarget({ input, key, chord, cur, last, groupStarts }) {
  * @param {() => void} props.onBack leave the screen
  * @param {number} [props.width] pane width in columns
  * @param {number} [props.listHeight] rows the list area has
+ * @param {(mode: string|null) => void} [props.onMode] told which editor, picker or confirm is open (null when none), so the shell footer can show its keys
  * @returns {React.ReactElement} the pane
  */
-export function SettingsPane({ onBack, width, listHeight }) {
+export function SettingsPane({ onBack, width, listHeight, onMode }) {
   const { setMouseEnabled } = useContext(AppContext)
   const { t, setTheme } = useTheme()
   const { stdout } = useStdout()
@@ -77,6 +78,9 @@ export function SettingsPane({ onBack, width, listHeight }) {
   const resolve = useActionResolver(['settings', 'list'])
 
   useKeyScope('dialog', !!mode)
+  const modeType = mode?.type ?? null
+  useEffect(() => { onMode?.(modeType) }, [modeType]) // eslint-disable-line react-hooks/exhaustive-deps -- onMode is a fresh closure each render
+  useEffect(() => () => onMode?.(null), []) // eslint-disable-line react-hooks/exhaustive-deps -- reset the footer on leaving
   // A full-screen view: without this claim the app's own Esc/q handler also runs and leaves the pane
   // even when Esc only meant "clear the filter".
   useKeyScope('view')

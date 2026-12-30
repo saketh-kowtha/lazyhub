@@ -330,3 +330,26 @@ describe('a file that cannot be parsed', () => {
     expect(read()).toBe('this = = broken')
   })
 })
+
+describe('the shell footer follows the open editor', () => {
+  it('reports text, reset and enum modes, and null when closed (the footer shows that mode\'s keys)', async () => {
+    const seen = []
+    renderWithProviders(<SettingsPane onBack={() => {}} width={110} listHeight={30} onMode={(m) => seen.push(m)} />, { columns: 110 })
+    await flush(40)
+    await goTo('layout.sidebar_width')
+    await enter()
+    await waitForExpectation(() => expect(seen.at(-1)).toBe('text'))
+    await esc()
+    await waitForExpectation(() => expect(seen.at(-1)).toBe(null))
+    await sendInput('r')
+    await waitForExpectation(() => expect(seen.at(-1)).toBe('reset'))
+    await sendInput('n')
+    await waitForExpectation(() => expect(seen.at(-1)).toBe(null))
+    await esc() // clears the filter
+    await goTo('layout.border_style')
+    await enter()
+    await waitForExpectation(() => expect(seen.at(-1)).toBe('enum'))
+    await esc()
+    await waitForExpectation(() => expect(seen.at(-1)).toBe(null))
+  })
+})
