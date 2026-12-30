@@ -113,6 +113,8 @@ default_pane = "focus"
 smartEnter = true     # Enter on a PR row jumps to the failing log, the conflicts, or (in the reviewing scope) Files changed</code></pre>
     <p>The <code>[state]</code> table is owned by lazyhub, which may rewrite it at the end of the file when it remembers a choice (for example a PR filter per repository). Keep hand-written notes elsewhere.</p>
 
+    <p>Changing a setting on the settings screen (<code>,</code>) rewrites <code>lazyhub.toml</code> in place and keeps your comments, blank lines and key order. If the file is a symlink (a dotfiles setup), the app replaces the link with a regular file; edit the target by hand to keep the link.</p>
+
     <h2 id="repo">Which repository opens</h2>
     <ol>
       <li><code>--repo owner/name</code> (this launch only, never saved)</li>
@@ -167,7 +169,7 @@ work = ["acme/api", "acme/web"]   # up to 20 owner/name entries per set</code></
       <table>
         <thead><tr><th scope="col">Key</th><th scope="col">Default</th><th scope="col">Notes</th></tr></thead>
         <tbody>
-          <tr><th scope="row"><code>schema_version</code></th><td><code>&quot;1.0&quot;</code></td><td>bumped on breaking schema changes</td></tr>
+          <tr><th scope="row"><code>schema_version</code></th><td><code>&quot;1.0&quot;</code></td><td>bumped on breaking schema changes. The settings screen rewrites lazyhub.toml in place: a symlinked file becomes a regular file</td></tr>
           <tr><th scope="row"><code>config_url</code></th><td><code>&quot;&quot;</code></td><td>optional HTTPS URL; remote may set only theme, layout, ui, diff, pane labels/icons</td></tr>
         </tbody>
       </table>

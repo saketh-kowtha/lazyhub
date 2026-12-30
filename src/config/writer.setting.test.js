@@ -3,7 +3,7 @@
  * keeps every comment, blank line and key order; a missing key or section lands where a reader expects it.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, statSync } from 'fs'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync, statSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { parse } from 'smol-toml'
@@ -154,6 +154,7 @@ describe('writeSetting refuses what must not be written', () => {
   it.each([
     'agent.default_scope', 'agent.require_confirm', 'ipc.allow_writes', 'ipc.write_methods',
     'daemon.idle_timeout_minutes', 'scopes.full.allow_writes', 'meta.config_url', 'defaults.repo',
+    'editor.command', 'editor.custom_command', 'ai.openai_base_url', 'ai.openai_compatible.base_url',
     'ai.login.codex', 'ai.anthropic_api_key', 'ai.openai_api_key', 'ai.openai_compatible.api_key', 'state.last_pane',
   ])('read-only setting %s is refused (T8: no authority or secret writes from the page)', (path) => {
     expect(() => writeSetting(path, true, { configPath })).toThrow()
@@ -175,6 +176,49 @@ describe('writeSetting refuses what must not be written', () => {
     expect(after).not.toContain('sk-o')
     expect(parse(after).ai.anthropic_api_key).toBe('sk-ant-KEEP-ME')
     expect(parse(after).ai.openai_compatible).toEqual({ model: 'm' })
+  })
+})
+
+describe('the write guard: only the edited path may change', () => {
+  const MULTILINE = '[ai]\nmodel = """\n[layout]\nsidebar_width = 20\n"""\n\n[layout]\nsidebar_width = 30\n'
+
+  it('reset never deletes a line inside a multi-line string, and leaves the file untouched', () => {
+    writeFileSync(configPath, MULTILINE)
+    expect(() => removeSetting('layout.sidebar_width', { configPath })).toThrow(/cannot be edited safely/)
+    expect(read()).toBe(MULTILINE)
+  })
+
+  it('an edit never turns multi-line string content into new keys', () => {
+    const evil = '[ai]\nmodel = """\nprovider = "openai" #"""\n'
+    writeFileSync(configPath, evil)
+    expect(() => writeSetting('ai.model', 'x', { configPath })).toThrow(/cannot be edited safely/)
+    expect(read()).toBe(evil)
+  })
+
+  it('a huge integer is refused, not written as a float', () => {
+    expect(() => writeSetting('features.prs.page_size', '99999999999999999999', { configPath })).toThrow(/too large/)
+    expect(read()).toBe(REALISTIC)
+  })
+
+  it('reset of a dotted-form key says it cannot be reset, not "already default"', () => {
+    const dotted = 'layout.sidebar_width = 30\n'
+    writeFileSync(configPath, dotted)
+    expect(() => removeSetting('layout.sidebar_width', { configPath })).toThrow(/cannot be reset from here/)
+    expect(read()).toBe(dotted)
+  })
+
+  it('reset also tightens the config directory like a write does', () => {
+    chmodSync(dir, 0o775)
+    removeSetting('app.mouse', { configPath })
+    expect(statSync(dir).mode & 0o077).toBe(0)
+  })
+
+  it('a layout that fails to parse after the edit gives a short plain message', () => {
+    writeFileSync(configPath, 'layout.sidebar_width = 30\n')
+    let message = ''
+    try { writeSetting('layout.sidebar_width', '31', { configPath }) } catch (err) { message = err.message }
+    expect(message).toMatch(/cannot be edited safely/)
+    expect(message).not.toContain('\n')
   })
 })
 

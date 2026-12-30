@@ -23,7 +23,7 @@ panes = [
 
 # ── Meta ─────────────────────────────────────────────────────────────────
 [meta]
-schema_version = "1.0"   # bumped on breaking schema changes
+schema_version = "1.0"   # bumped on breaking schema changes. The settings screen rewrites lazyhub.toml in place: a symlinked file becomes a regular file
 config_url     = ""      # optional HTTPS URL; remote may set only theme, layout, ui, diff, pane labels/icons
 
 # ── Theme ────────────────────────────────────────────────────────────────

@@ -15,6 +15,7 @@
  */
 
 import { existsSync, readFileSync } from 'fs'
+import { isDeepStrictEqual } from 'util'
 import { dirname } from 'path'
 import { ensurePrivateDir, writePrivateFile } from '../secure-fs.js'
 import { parse, stringify } from 'smol-toml'
@@ -477,9 +478,74 @@ function valueAt(/** @type {any} */ obj, /** @type {string} */ path) {
 }
 
 /**
+ * Drop empty tables, so a section the edit left empty (or removed) compares equal.
+ * @param {any} node parsed value
+ * @returns {any} the value without empty tables
+ */
+function pruneEmpty(/** @type {any} */ node) {
+  if (!isPlainObject(node)) return node
+  /** @type {Record<string, any>} */ const out = {}
+  for (const [k, v] of Object.entries(node)) {
+    const kept = pruneEmpty(v)
+    if (!(isPlainObject(kept) && Object.keys(kept).length === 0)) out[k] = kept
+  }
+  return out
+}
+
+/**
+ * The parsed file with exactly one path set (or, when `remove`, deleted).
+ * @param {any} parsed the parsed file
+ * @param {string} path dotted path
+ * @param {any} value value to set
+ * @param {boolean} remove delete instead of set
+ * @returns {any} a changed copy
+ */
+function withPath(/** @type {any} */ parsed, /** @type {string} */ path, /** @type {any} */ value, /** @type {boolean} */ remove) {
+  const copy = structuredClone(parsed)
+  const segs = path.split('.')
+  let cur = copy
+  for (const seg of segs.slice(0, -1)) {
+    if (!isPlainObject(cur[seg])) {
+      if (remove) return copy
+      cur[seg] = {}
+    }
+    cur = cur[seg]
+  }
+  if (remove) delete cur[segs[segs.length - 1]]
+  else cur[segs[segs.length - 1]] = value
+  return copy
+}
+
+/**
+ * The one guard for every page write: the new text must parse, and parse to exactly the old file with
+ * only this path set or removed. A line-based edit that strayed (a header-like line inside a multi-line
+ * string, a dotted key) fails here, and the file is left untouched.
+ * @param {string} before current file text
+ * @param {string} after proposed file text
+ * @param {string} path dotted setting path
+ * @param {any} value the value expected at the path (ignored when `remove`)
+ * @param {boolean} remove whether the path is expected to be gone
+ * @param {string} configPath file the text is for
+ * @returns {void}
+ * @throws {Error} when the edit would change anything else in the file
+ */
+function assertOnlyPathChanged(before, after, path, value, remove, configPath) {
+  const refuse = () => new Error(`${path}: this file's layout cannot be edited safely from here. Edit lazyhub.toml; nothing was written.`)
+  let parsedAfter
+  try {
+    parsedAfter = parseUserConfig(after, configPath)
+  } catch {
+    throw refuse()
+  }
+  const expected = withPath(parseUserConfig(before, configPath), path, value, remove)
+  if (!isDeepStrictEqual(pruneEmpty(parsedAfter), pruneEmpty(expected))) throw refuse()
+}
+
+/**
  * Set one setting from the settings page. The value is checked with the schema's own field spec
- * (`validateSetting`), only keys the page may edit are accepted (never an authority setting or a
- * secret), and the result is parsed back before it is written. Every comment, blank line and key
+ * (`validateSetting`), only keys the page may edit are accepted (never an authority setting, a
+ * secret, or a setting that runs a command or decides where a key is sent), and the result is
+ * parsed back and compared with the old file before it is written. Every comment, blank line and key
  * order outside the edited line stays as it was.
  * @param {string} path dotted setting path, e.g. "layout.sidebar_width"
  * @param {unknown} input typed text or the value (a list of pane ids for app.active_panes)
@@ -501,9 +567,9 @@ export function writeSetting(path, input, opts = {}) {
     value = checked.value
   }
   const { section, key } = splitSettingPath(path)
-  const text = upsertScalar(readUserText(configPath), section, key, value)
-  const parsed = parseUserConfig(text, configPath)
-  if (JSON.stringify(valueAt(parsed, path)) !== JSON.stringify(value)) throw new Error(`${path}: could not be written without changing the file's structure. Nothing was written.`)
+  const before = readUserText(configPath)
+  const text = upsertScalar(before, section, key, value)
+  assertOnlyPathChanged(before, text, path, value, false, configPath)
   ensurePrivateDir(dirname(configPath))
   writePrivateFile(configPath, text)
   return value
@@ -516,7 +582,7 @@ export function writeSetting(path, input, opts = {}) {
  * @param {Object} [opts]
  * @param {string} [opts.configPath]
  * @returns {boolean} true when a key was removed
- * @throws {Error} when the setting is not editable or the file is not valid TOML
+ * @throws {Error} when the setting is not editable, the key is written in a form the page cannot edit, or the file is not valid TOML
  */
 export function removeSetting(path, opts = {}) {
   const { configPath = USER_CONFIG_PATH } = opts
@@ -525,8 +591,13 @@ export function removeSetting(path, opts = {}) {
   const before = readUserText(configPath)
   const { section, key } = splitSettingPath(path)
   const text = removeScalar(before, section, key)
-  if (text === before) return false
-  parseUserConfig(text, configPath)
+  if (text === before) {
+    // Set, but not as a `key = value` line under its own [section] (a dotted key, an inline table): not ours to rewrite.
+    if (valueAt(parseUserConfig(before, configPath), path) !== undefined) throw new Error(`${path}: is written in a form that cannot be reset from here. Edit lazyhub.toml.`)
+    return false
+  }
+  assertOnlyPathChanged(before, text, path, undefined, true, configPath)
+  ensurePrivateDir(dirname(configPath))
   writePrivateFile(configPath, text)
   return true
 }

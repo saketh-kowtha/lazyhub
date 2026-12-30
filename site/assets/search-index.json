@@ -290,7 +290,7 @@
    {
     "heading": "Defaults",
     "anchor": "defaults",
-    "text": "Built from src/config/defaultConfig.toml (panes: prs, issues, branches, actions, notifications). Any key you leave out keeps this value. [meta] Key Default Notes schema_version \"1.0\" bumped on breaking schema changes config_url \"\" optional "
+    "text": "Built from src/config/defaultConfig.toml (panes: prs, issues, branches, actions, notifications). Any key you leave out keeps this value. [meta] Key Default Notes schema_version \"1.0\" bumped on breaking schema changes. The settings screen re"
    },
    {
     "heading": "Full reference",

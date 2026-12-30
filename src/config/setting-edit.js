@@ -59,6 +59,8 @@ export function settingEdit(path) {
   if (top === 'state') return { kind: 'readonly', reason: 'Read-only: lazyhub runtime state.' }
   if (path === 'defaults.repo' || path === 'defaults.repo_host') return { kind: 'readonly', reason: 'Read-only: chosen at first run.' }
   if (top === 'ai' && segs[1] === 'login') return { kind: 'readonly', reason: 'Read-only: consent via `lazyhub ai login`.' }
+  if (path === 'editor.command' || path === 'editor.custom_command') return { kind: 'readonly', reason: 'Read-only: runs a command; edit lazyhub.toml.' }
+  if (path === 'ai.openai_base_url' || path === 'ai.openai_compatible.base_url') return { kind: 'readonly', reason: 'Read-only: where your key goes; edit lazyhub.toml.' }
   if (path === 'app.active_panes') return { kind: 'panes' }
 
   const key = segs[segs.length - 1]
@@ -85,6 +87,7 @@ export function validateSetting(path, input) {
     if (text === '') return { ok: false, error: 'enter a number' }
     if (!/^-?\d+(\.\d+)?$/.test(text)) return { ok: false, error: 'must be a number' }
     value = Number(text)
+    if (edit.spec.type === 'integer' && Number.isInteger(value) && !Number.isSafeInteger(value)) return { ok: false, error: 'number is too large' }
   } else if (typeof input === 'string' && edit.spec.type === 'string') {
     value = input.trim()
   }
