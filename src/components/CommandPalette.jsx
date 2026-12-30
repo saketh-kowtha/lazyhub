@@ -14,7 +14,7 @@
  */
 
 import React, { useState, useMemo, useCallback } from 'react'
-import { Box, Text } from 'ink'
+import { Box, Text, useStdout } from 'ink'
 import { useInput } from '../hooks/useSafeInput.js'
 import { useTheme }   from '../theme.js'
 import { useKeyScope } from '../keyscope.js'
@@ -37,6 +37,7 @@ import { ConfirmDialog } from './dialogs/ConfirmDialog.jsx'
 export function CommandPalette({ context, onClose, onNavigate, onTheme, onQuit, themes }) {
   useKeyScope('dialog')
   const { t } = useTheme()
+  const rows = useStdout().stdout?.rows || 24
   const [query, setQuery]   = useState('')
   const [cursor, setCursor] = useState(0)
   const [status, setStatus] = useState(null)
@@ -65,7 +66,7 @@ export function CommandPalette({ context, onClose, onNavigate, onTheme, onQuit, 
   }, [onNavigate, onClose])
 
   const filtered = useMemo(() => {
-    return filterActions(allActions, query, activeContext, 9, context)
+    return filterActions(allActions, query, activeContext, Infinity, context)
   }, [allActions, query, activeContext, context])
 
   // Keep cursor in bounds when filtered list changes length
@@ -153,9 +154,11 @@ export function CommandPalette({ context, onClose, onNavigate, onTheme, onQuit, 
     )
   }
 
-  const MAX_VISIBLE = 9
-  const displayedActions = filtered.slice(0, MAX_VISIBLE)
-
+  // Every match is reachable: the list is a window that follows the cursor, and its divider says where it is.
+  const MAX_VISIBLE = Math.max(4, Math.min(12, rows - 14))
+  const windowStart = Math.min(Math.max(0, clampedCursor - Math.floor(MAX_VISIBLE / 2)), Math.max(0, filtered.length - MAX_VISIBLE))
+  const displayedActions = filtered.slice(windowStart, windowStart + MAX_VISIBLE)
+  const rule = filtered.length > MAX_VISIBLE ? `── ${windowStart + 1}-${windowStart + displayedActions.length} of ${filtered.length} ` : ''
   return (
     <Box flexDirection="column" borderStyle="round" borderColor={t.ui.selected} paddingX={1} paddingY={0}>
       {/* ── Header + query input ── */}
@@ -172,18 +175,18 @@ export function CommandPalette({ context, onClose, onNavigate, onTheme, onQuit, 
       </Box>
 
       {/* ── Divider ── */}
-      <Box><Text color={t.ui.dim}>{'─'.repeat(46)}</Text></Box>
+      <Box><Text color={t.ui.dim}>{rule}{'─'.repeat(Math.max(4, 46 - rule.length))}</Text></Box>
 
       {/* ── Filtered action list ── */}
       {displayedActions.length === 0 ? (
         <Box paddingLeft={2}><Text color={t.ui.dim}>No matching actions</Text></Box>
       ) : (
         displayedActions.map((action, i) => {
-          const isCursor = i === clampedCursor
+          const isCursor = windowStart + i === clampedCursor
           return (
             <Box key={action.id} gap={1}>
               <Text color={isCursor ? t.ui.selected : t.ui.dim}>{isCursor ? '▶' : ' '}</Text>
-              <Box width={32}>
+              <Box width={40}>
                 <Text
                   color={isCursor ? t.ui.selected : t.ui.muted}
                   bold={isCursor}
