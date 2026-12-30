@@ -8,6 +8,8 @@
 
 import { AIError } from '../error.js'
 import { SYSTEM_PROMPT, DEFAULT_MODEL, MAX_TOKENS } from '../prompt.js'
+import { loadConfig } from '../../config/loader.js'
+import { clampTimeout } from './_base.js'
 
 // ── Provider metadata ─────────────────────────────────────────────────────────
 
@@ -29,15 +31,23 @@ export const capabilities = {
 // ── Detection ─────────────────────────────────────────────────────────────────
 
 /**
+ * The API key: the one saved in `[ai].anthropic_api_key` first (the same key chat uses), then the env.
+ * @returns {string}
+ */
+function resolveApiKey() {
+  const saved = loadConfig().ai?.anthropic_api_key
+  if (typeof saved === 'string' && saved.trim()) return saved.trim()
+  const env = process.env.ANTHROPIC_API_KEY
+  return env && env.trim() ? env.trim() : ''
+}
+
+/**
  * Detect whether the Anthropic API provider is available.
  * @returns {Promise<{available: boolean, reason?: string}>}
  */
 export async function detect() {
-  const key = process.env.ANTHROPIC_API_KEY
-  if (key && key.trim()) {
-    return { available: true }
-  }
-  return { available: false, reason: 'ANTHROPIC_API_KEY is not set' }
+  if (resolveApiKey()) return { available: true }
+  return { available: false, reason: 'no Anthropic API key: set [ai].anthropic_api_key or ANTHROPIC_API_KEY' }
 }
 
 // ── Transport ─────────────────────────────────────────────────────────────────
@@ -94,16 +104,20 @@ async function postMessages(apiKey, payload, signal) {
  * @param {number}      opts.maxTokens  - Maximum tokens to generate
  * @param {string}      [opts.model]    - Model override
  * @param {AbortSignal} [opts.signal]   - Optional abort signal
+ * @param {number}      [opts.timeoutMs] - Request timeout (clamped); a timeout throws AIError 'timeout'
  * @returns {Promise<{text: string, modelUsed: string, tokensIn: number, tokensOut: number}>}
  */
-export async function complete({ system, user, maxTokens, model, signal }) {
-  const apiKey = process.env.ANTHROPIC_API_KEY
+export async function complete({ system, user, maxTokens, model, signal, timeoutMs }) {
+  const apiKey = resolveApiKey()
   if (!apiKey) {
     throw new AIError('No Anthropic API key', { code: 'auth-required', provider: id })
   }
 
   const resolvedModel = model || DEFAULT_MODEL
   const resolvedMax   = maxTokens || MAX_TOKENS
+
+  const timeout = timeoutMs ? AbortSignal.timeout(clampTimeout(timeoutMs)) : null
+  const combined = timeout && signal ? AbortSignal.any([signal, timeout]) : (timeout || signal)
 
   const body = await postMessages(apiKey, {
     model:      resolvedModel,
@@ -116,7 +130,7 @@ export async function complete({ system, user, maxTokens, model, signal }) {
       },
     ],
     messages: [{ role: 'user', content: user }],
-  }, signal)
+  }, combined)
 
   const text = body?.content?.[0]?.text
   if (typeof text !== 'string') {

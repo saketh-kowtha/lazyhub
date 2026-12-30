@@ -13,13 +13,24 @@
 export { AIError } from './error.js'
 
 import { selectProvider, listProviderStatus } from './detect.js'
-import { SYSTEM_PROMPT, MAX_TOKENS, DEFAULT_MODEL, buildUserPrompt } from './prompt.js'
+import { loadConfig } from '../config/loader.js'
+import { clampTimeout } from './providers/_base.js'
+import { SYSTEM_PROMPT, MAX_TOKENS, DEFAULT_MODEL, buildReviewPrompt } from './prompt.js'
 import { parseReviewResponse } from './parse.js'
 import { CLAIMS_SYSTEM_PROMPT, CLAIMS_MAX_TOKENS, buildClaimsUserPrompt, parseClaimsResponse } from './claims.js'
 import { randomBytes } from 'node:crypto'
 import { logAiUsage } from './usage.js'
 import * as anthropicApi from './providers/anthropic-api.js'
 import * as openaiCompatible from './providers/openai-compatible.js'
+
+/**
+ * The timeout for a review or claims call: the caller's value, else `[ai.review].timeout_ms`.
+ * @param {number} [explicit]
+ * @returns {number}
+ */
+function reviewTimeout(explicit) {
+  return clampTimeout(explicit || loadConfig().ai?.review?.timeout_ms)
+}
 
 // ── getAICodeReview ───────────────────────────────────────────────────────────
 
@@ -35,15 +46,16 @@ import * as openaiCompatible from './providers/openai-compatible.js'
  * @param {string} opts.prBody     - PR description (most impactful context — +72% F1)
  * @param {string} [opts.apiKey]   - Ignored (kept for backward compat); provider reads ANTHROPIC_API_KEY
  * @param {string} [opts.model]    - Model override
- * @param {number} [opts.timeoutMs] - Timeout override for CLI providers
+ * @param {number} [opts.timeoutMs] - Timeout override; default is [ai.review].timeout_ms
  * @param {object|string} [opts.authorHint] - Optional PR author hint for cross-model review routing
- * @returns {Promise<{ summary: string, suggestions: Array, secondOpinion?: { authorFamily: string, selected: string, fallback: boolean, note?: string } }>}
+ * @returns {Promise<{ summary: string, suggestions: Array, coverage: { truncated: boolean, shownChars: number, totalChars: number }, secondOpinion?: { authorFamily: string, selected: string, fallback: boolean, note?: string } }>}
+ *   `coverage` says how much of the diff was sent to the reviewer (the prompt is capped).
  */
 export async function getAICodeReview({ diff, prTitle, prBody, apiKey: _apiKey, model, timeoutMs, authorHint }) {
   const { provider, secondOpinion } = await selectProvider({ authorHint })
 
   const system = SYSTEM_PROMPT
-  const user   = buildUserPrompt({ diff, prTitle, prBody })
+  const { text: user, coverage } = buildReviewPrompt({ diff, prTitle, prBody })
 
   const startMs = Date.now()
   let result, tokensIn = null, tokensOut = null, success = false
@@ -54,7 +66,7 @@ export async function getAICodeReview({ diff, prTitle, prBody, apiKey: _apiKey, 
       user,
       maxTokens:  MAX_TOKENS,
       model,
-      timeoutMs,
+      timeoutMs: reviewTimeout(timeoutMs),
     })
     tokensIn  = result.tokensIn
     tokensOut = result.tokensOut
@@ -71,7 +83,7 @@ export async function getAICodeReview({ diff, prTitle, prBody, apiKey: _apiKey, 
   }
 
   const parsed = parseReviewResponse(result.text)
-  return { ...parsed, secondOpinion: secondOpinion || undefined }
+  return { ...parsed, coverage, secondOpinion: secondOpinion || undefined }
 }
 
 // ── getAIClaims ───────────────────────────────────────────────────────────────
@@ -96,7 +108,7 @@ export async function getAIClaims({ text, model, timeoutMs, authorHint }) {
   const startMs = Date.now()
   let result, success = false
   try {
-    result = await provider.complete({ system: CLAIMS_SYSTEM_PROMPT, user, maxTokens: CLAIMS_MAX_TOKENS, model, timeoutMs })
+    result = await provider.complete({ system: CLAIMS_SYSTEM_PROMPT, user, maxTokens: CLAIMS_MAX_TOKENS, model, timeoutMs: reviewTimeout(timeoutMs) })
     success = true
   } finally {
     logAiUsage({

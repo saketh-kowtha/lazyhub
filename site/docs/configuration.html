@@ -190,7 +190,6 @@ work = ["acme/api", "acme/web"]   # up to 20 owner/name entries per set</code></
       <table>
         <thead><tr><th scope="col">Key</th><th scope="col">Default</th><th scope="col">Notes</th></tr></thead>
         <tbody>
-          <tr><th scope="row"><code>ai_provider</code></th><td><code>&quot;claude-code&quot;</code></td><td>claude-code | codex | gemini-cli | anthropic-api | openai-compatible</td></tr>
           <tr><th scope="row"><code>repo</code></th><td><code>&quot;&quot;</code></td><td>owner/name saved by first-run onboarding; used only when no repo is detected from the current directory</td></tr>
           <tr><th scope="row"><code>repo_host</code></th><td><code>&quot;&quot;</code></td><td>host that repo belongs to; the saved repo is ignored under a different GH_HOST</td></tr>
         </tbody>
@@ -416,6 +415,19 @@ work = ["acme/api", "acme/web"]   # up to 20 owner/name entries per set</code></
           <tr><th scope="row"><code>api_key</code></th><td><code>&quot;&quot;</code></td><td></td></tr>
           <tr><th scope="row"><code>model</code></th><td><code>&quot;qwen2.5-coder:32b&quot;</code></td><td></td></tr>
           <tr><th scope="row"><code>timeout_ms</code></th><td><code>60000</code></td><td></td></tr>
+        </tbody>
+      </table>
+      </div>
+    </section>
+    <section id="s-ai-review" aria-labelledby="h-s-ai-review">
+      <h3 id="h-s-ai-review"><code>[ai.review]</code></h3>
+      <div class="table-wrap" tabindex="0" role="group" aria-label="Table">
+      <table>
+        <thead><tr><th scope="col">Key</th><th scope="col">Default</th><th scope="col">Notes</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>provider</code></th><td><code>&quot;auto&quot;</code></td><td>auto | claude-code | codex | agy | gemini-cli | anthropic-api | openai-compatible</td></tr>
+          <tr><th scope="row"><code>timeout_ms</code></th><td><code>120000</code></td><td>10000..300000, one value for every provider</td></tr>
+          <tr><th scope="row"><code>fallback</code></th><td><code>false</code></td><td>true: if the chosen provider is not ready, try the auto order instead of failing</td></tr>
         </tbody>
       </table>
       </div>

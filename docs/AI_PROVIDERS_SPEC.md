@@ -110,7 +110,9 @@ getAICodeReview(args)
   ↓
 selectProvider()
   1. $LAZYHUB_AI_PROVIDER env override?       → use it (or throw if unavailable)
-  2. ~/.config/lazyhub/lazyhub.toml [defaults].ai_provider set?  → use it
+  2. [ai.review].provider (not "auto"), then the legacy [defaults].ai_provider when the
+     user file sets it (#900)?  → use it, or fail with {provider, reason, nextStep,
+     alternatives[]}; try the auto order instead only when [ai.review].fallback = true
   3. Iterate auto-detect priority:
        claude-code → codex → gemini → anthropic-api
      (openai-compatible skipped; only available via env/config above)

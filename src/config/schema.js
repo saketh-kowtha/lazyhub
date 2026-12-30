@@ -83,7 +83,6 @@ export const DEFAULT_CONFIG = {
     overrides: {},
   },
   defaults: {
-    ai_provider: 'claude-code',
     repo: '',
     repo_host: '',
   },
@@ -396,6 +395,7 @@ export const DEFAULT_CONFIG = {
         gemini: 'anthropic-api',
       },
     },
+    review: { provider: 'auto', timeout_ms: 120000, fallback: false },
     login: { codex: false, gemini_cli: false, agy: false },
     budget: {
       monthly_usd_cap: 0,
@@ -582,6 +582,14 @@ const BUDGET_SPEC = {
   anthropic_api_key: { type: 'string' },
   openai_api_key:    { type: 'string' },
   openai_base_url:   { type: 'string' },
+}
+
+// #900: which provider reviews a PR, how long it may take, and whether an unavailable choice may
+// fall back to the auto order. Chat keeps using [ai].provider.
+const AI_REVIEW_SPEC = {
+  provider:   { type: 'string', enum: ['auto', 'claude-code', 'codex', 'agy', 'gemini-cli', 'anthropic-api', 'openai-compatible'] },
+  timeout_ms: { type: 'integer', validate: (/** @type {any} */ v) => (v >= 10000 && v <= 300000 ? null : 'must be between 10000 and 300000') },
+  fallback:   { type: 'boolean' },
 }
 
 // #364: per-CLI consent to use the CLI's own subscription login in place (default off).
@@ -975,6 +983,9 @@ function validateAi(/** @type {any} */ val, /** @type {any} */ warnings) {
     } else if (k === 'openai_compatible') {
       const cfg = validateFlat(v, OPENAI_COMPATIBLE_SPEC, warnings, 'ai.openai_compatible')
       if (cfg !== undefined) out.openai_compatible = cfg
+    } else if (k === 'review') {
+      const cfg = validateFlat(v, AI_REVIEW_SPEC, warnings, 'ai.review')
+      if (cfg !== undefined) out.review = cfg
     } else if (k === 'login') {
       const cfg = validateFlat(v, AI_LOGIN_SPEC, warnings, 'ai.login')
       if (cfg !== undefined) out.login = cfg
@@ -1057,7 +1068,9 @@ export function validateConfig(raw) {
   if (out.agent?.default_scope !== undefined && out.agent.default_scope !== 'read-only') {
     warnings.push(`[agent].default_scope "${out.agent.default_scope}" does not grant agent write authority — agent mutations stay disabled (effective scope: read-only)`)
   }
-  const selectedAiProvider = out.defaults?.ai_provider || out.ai?.provider
+  const selectedAiProvider = out.ai?.review?.provider !== undefined && out.ai.review.provider !== 'auto'
+    ? out.ai.review.provider
+    : (out.defaults?.ai_provider || out.ai?.provider)
   if (selectedAiProvider === 'openai-compatible') {
     const openaiCompatible = out.ai?.openai_compatible
     if (!openaiCompatible?.base_url) {
