@@ -37,6 +37,27 @@ describe('<Shell>', () => {
     expect(frame).toContain('hello toast')
   })
 
+  it('draws a multi-line toast whole, over the body, without taking a row from it', () => {
+    const long = `${'word '.repeat(45)}END-MARK`
+    const mk = toasts => renderWithProviders(
+      <Shell {...base} rows={14} overflow="hidden" bodyProps={{ overflow: 'hidden' }}
+        status={{ repo: 'acme/app', pane: 'prs', mode: 'NORMAL' }}
+        footer={[{ key: 'Esc', label: 'back' }]} toasts={toasts}>
+        <Text>{'BODY-TOP\n'.repeat(12)}</Text>
+      </Shell>, { columns: 40 })
+    const plain = mk([]).lastFrame().split('\n')
+    const lines = mk([{ id: 1, message: long, variant: 'info' }]).lastFrame().split('\n')
+    expect(lines.length).toBe(plain.length)
+    expect(lines.find(l => l.includes('BODY-TOP'))).toBeDefined()
+    const top = lines.findIndex(l => l.includes('┐'))
+    const bottom = lines.findIndex(l => l.includes('┘'))
+    const text = lines.slice(top + 1, bottom).join(' ')
+    // every word of the message is inside the box, none on the bottom border
+    expect(text.replace(/[│\s]+/g, ' ')).toContain('END-MARK')
+    expect(lines[bottom]).toMatch(/^[─\s]*┘\s*$/)
+    expect(lines.findIndex(l => l.includes('acme/app'))).toBe(plain.findIndex(l => l.includes('acme/app')))
+  })
+
   it('draws no status bar or footer when a view supplies none, and no body box when bodyProps is null', () => {
     const view = renderWithProviders(<Shell {...base} bodyProps={null}><Text>ONLY</Text></Shell>)
     const frame = view.lastFrame()

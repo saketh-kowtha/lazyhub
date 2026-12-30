@@ -57,7 +57,13 @@ export function Shell({
         {!covered && leaderHint}
         {!covered && status && <StatusBar {...status} />}
         {!covered && footer && <FooterKeys hidden={compactFooter} keys={footer} />}
-        {!covered && toasts && toasts.length > 0 && <Toaster toasts={toasts} />}
+        {/* An overlay above the status bar and footer: a toast never takes a row from the screen. */}
+        {!covered && toasts && toasts.length > 0 && (
+          <Box position="absolute" width="100%" height={rows} flexDirection="column" justifyContent="flex-end" alignItems="flex-end" paddingRight={1}
+            paddingBottom={(status ? 1 : 0) + (footer && !compactFooter ? 2 : 0)}>
+            <Toaster toasts={toasts} />
+          </Box>
+        )}
       </Box>
     </AppContext.Provider>
   )

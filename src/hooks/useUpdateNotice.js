@@ -9,22 +9,21 @@
 import { useEffect } from 'react'
 import { logSwallowed } from '../contain.js'
 import { checkForUpdate, versionToAnnounce } from '../update/check.js'
-import { commandText, currentVersion, detectInstall } from '../update/install.js'
+import { currentVersion, detectInstall } from '../update/install.js'
 import { markNotified, updateCheckOff } from '../update/state.js'
 
 export const UPDATE_CHECK_DELAY_MS = 2000
 export const UPDATE_TOAST_MS = 12000
 
 /**
- * The one-line notice text for a new version.
+ * The one-line notice text for a new version. `lazyhub update` itself shows the command for this install.
  * @param {string} version
  * @param {import('../update/install.js').InstallInfo} install
  * @returns {string|null} null when there is nothing useful to say (npx)
  */
 export function updateNoticeText(version, install) {
   if (install.method === 'npx') return null
-  const how = install.method === 'unknown' ? 'brew upgrade lazyhub or npm install -g lazyhub@latest' : commandText(install.commands[0])
-  return `lazyhub ${version} is out · ${how} · lazyhub update shows the release notes link`
+  return `lazyhub ${version} is out · run \`lazyhub update\``
 }
 
 /**
