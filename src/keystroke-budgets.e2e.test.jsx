@@ -218,10 +218,11 @@ const TASKS = [
   },
   {
     name: 'see why a conflicting PR cannot merge (smart Enter)',
-    pr: { ...PR_GREEN, mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' },
+    // The conflict is stated once, in the header's merge-readiness line (the body no longer repeats it).
+    pr: { ...PR_GREEN, mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY', latestReviews: [] },
     budget: 1,
     steps: [ENTER],
-    done: (view) => expect(view.lastFrame()).toContain('Has conflicts'),
+    done: (view) => expect(view.lastFrame()).toContain('Merge conflicts'),
   },
   {
     name: 'copy the links of two PRs (v, v, y; #314 marks)',

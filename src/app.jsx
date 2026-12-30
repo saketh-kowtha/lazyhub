@@ -24,7 +24,7 @@ import { vitals } from './perf/vitals.js'
 import { KeyScopeProvider, useBadgeScope, useKeyScope, isModalScope, isViewScope, liveScope, textFieldFocused } from './keyscope.js'
 import { getArmedPrefix } from './config/keymap.js'
 import { useChords } from './shell/useChords.js'
-import { dispatchExplorerAction } from './shell/explorerChords.js'
+import { dispatchExplorerAction, liveContinuations } from './shell/explorerChords.js'
 import { prefixContinuations, registeredPrefixes } from './ui/actions.js'
 import { WhichKey } from './ui/WhichKey.jsx'
 import { loadConfig, CONFIG_PATH } from './config.js'
@@ -289,7 +289,7 @@ export function App({ repo, onSwitchRepo }) {
     if (armed) {
       clearPrefix()
       if (key.escape) return
-      const hit = prefixContinuations(armed.prefix, pane, view).find(c => c.global && c.key === input)
+      const hit = liveContinuations(prefixContinuations(armed.prefix, pane, view)).find(c => c.global && c.key === input)
       // A chord needs a plain continuation: Ctrl+W Ctrl+H is not Ctrl+W h.
       const plain = !key.ctrl && !key.meta
       if (!plain) return
@@ -301,7 +301,9 @@ export function App({ repo, onSwitchRepo }) {
     // A plain key (`g`) or a Ctrl+letter (`Ctrl+W`, #788) can start a chord.
     const prefixKey = !input || key.meta ? null : key.ctrl ? `Ctrl+${input.toUpperCase()}` : input
     if (prefixKey && !showHelp && registeredPrefixes(_config.toml).has(prefixKey)) {
-      armPrefixChord(prefixKey, prefixContinuations(prefixKey, pane, view))
+      // Ctrl+W only arms where an explorer answers it; with nothing to continue to, the key does nothing.
+      const items = liveContinuations(prefixContinuations(prefixKey, pane, view))
+      if (items.length > 0) armPrefixChord(prefixKey, items)
       return
     }
 

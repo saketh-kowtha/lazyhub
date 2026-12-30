@@ -7,7 +7,7 @@ import { format } from 'timeago.js'
 import { useTheme } from '../../../theme.js'
 import { DetailEstimate } from '../ReviewEstimate.jsx'
 import { sanitize } from '../../../utils.js'
-import { MergeReadinessLine } from './Readiness.jsx'
+import { MergeReadinessLines, useMergeReadinessLines } from './Readiness.jsx'
 
 /** @typedef {{number: number, title?: string, state?: string, isDraft?: boolean, mergeable?: string, author?: {login?: string}, updatedAt?: string | Date, baseRefName?: string, headRefName?: string, additions?: number, deletions?: number, changedFiles?: number, files?: object[]}} PRDetailHeaderData */
 
@@ -24,8 +24,12 @@ function prStateBadge(pr, t) {
   }
 }
 
-/** @param {{pr: PRDetailHeaderData, repo?: string, width?: number, blockersOpen?: boolean, protection?: object | null}} props */
-export function PRDetailHeader({ pr, repo = '', width = 78, blockersOpen = false, protection }) {
+/**
+ * The header with its merge-readiness lines already read. The detail owns the lines so it can size
+ * the body by their count; everything else uses PRDetailHeader.
+ * @param {{pr: PRDetailHeaderData, repo?: string, width?: number, lines: import('./Readiness.jsx').ReadinessPart[][]}} props
+ */
+export function PRDetailHeaderView({ pr, repo = '', width = 78, lines }) {
   const { t } = useTheme()
   const badge = prStateBadge(pr, t)
   return (
@@ -55,7 +59,13 @@ export function PRDetailHeader({ pr, repo = '', width = 78, blockersOpen = false
         </Text>
       </Box>
       {Array.isArray(pr.files) && <DetailEstimate pr={pr} repo={repo} width={width} />}
-      <MergeReadinessLine pr={pr} repo={repo} protection={protection} expanded={blockersOpen} />
+      <MergeReadinessLines lines={lines} />
     </Box>
   )
+}
+
+/** @param {{pr: PRDetailHeaderData, repo?: string, width?: number, blockersOpen?: boolean, protection?: object | null}} props */
+export function PRDetailHeader({ pr, repo = '', width = 78, blockersOpen = false, protection }) {
+  const lines = useMergeReadinessLines({ pr, repo, protection, expanded: blockersOpen })
+  return <PRDetailHeaderView pr={pr} repo={repo} width={width} lines={lines} />
 }

@@ -7,7 +7,7 @@ import { sortChecks, CheckRow } from './Checks.jsx'
 import { PRDetailHeader } from './Header.jsx'
 import { AssigneesRow } from './Metadata.jsx'
 import { ReviewerRow } from './Reviewers.jsx'
-import { MergeStatusRow, RequiredChecksRow } from './MergeStatus.jsx'
+import { AutoMergeRow, RequiredChecksRow } from './MergeStatus.jsx'
 import { PRComments } from '../comments.jsx'
 import githubDark from '../../../themes/github-dark.js'
 
@@ -49,7 +49,7 @@ describe('PR detail section contracts', () => {
 
     expect(rows.map(row => row.id)).toEqual([
       'assignees', 'labels', 'sep-meta', 'rev-hdr', 'rev-bob', 'rev-maintainers', 'sep-rev',
-      'checks-hdr', 'check-0', 'sep-checks', 'merge-hdr', 'prot-reviews', 'prot-checks',
+      'checks-hdr', 'check-0', 'sep-checks', 'prot-reviews', 'prot-checks',
       'sep-merge', 'body-hdr', 'body-md-0', 'body-md-1',
     ])
     const view = renderWithProviders(<Box flexDirection="column">{rows.map(row => row.el)}</Box>)
@@ -61,9 +61,17 @@ describe('PR detail section contracts', () => {
     expect(view.lastFrame()).toContain('Second paragraph')
   })
 
-  it('omits empty sections without losing the merge row', () => {
-    expect(buildContentRows({ state: 'OPEN' }, [], null, 80, githubDark).map(row => row.id))
-      .toEqual(['merge-hdr', 'sep-merge'])
+  it('never restates merge readiness in the body: the header line is the one source', () => {
+    for (const pr of [{ state: 'OPEN', mergeStateStatus: 'CLEAN' }, { state: 'OPEN', isDraft: true, mergeStateStatus: 'BLOCKED', mergeable: 'CONFLICTING' }]) {
+      const view = renderWithProviders(<Box flexDirection="column">{buildContentRows(pr, [], null, 80, githubDark).map(row => row.el)}</Box>)
+      expect(view.lastFrame()).not.toMatch(/Ready to merge|Blocked|Draft|conflicts|Behind/)
+    }
+    const auto = buildContentRows({ state: 'OPEN', autoMergeRequest: { mergeMethod: 'SQUASH' } }, [], null, 80, githubDark)
+    expect(auto.map(row => row.id)).toEqual(['merge-hdr', 'sep-merge'])
+  })
+
+  it('omits empty sections', () => {
+    expect(buildContentRows({ state: 'OPEN' }, [], null, 80, githubDark).map(row => row.id)).toEqual(['sep-merge'])
   })
 
   it('uses one non-mutating check order for rendering and keyboard navigation', () => {
@@ -102,7 +110,7 @@ describe('PR detail untrusted display fields', () => {
     ['check name', <CheckRow check={{ name: hostile }} index={0} checkCursor={0} />],
     ['check app', <CheckRow check={{ name: 'test', appName: hostile }} index={0} checkCursor={0} />],
     ['required check', <RequiredChecksRow protection={{ requiredChecks: [hostile] }} />],
-    ['merge method', <MergeStatusRow pr={{ ...pr, autoMergeRequest: { mergeMethod: hostile } }} />],
+    ['merge method', <AutoMergeRow pr={{ ...pr, autoMergeRequest: { mergeMethod: hostile } }} />],
   ])('sanitizes the %s before rendering', (_name, element) => {
     const view = renderWithProviders(element)
     expect(view.lastFrame()).toContain(safe)

@@ -34,3 +34,13 @@ export function dispatchExplorerAction(actionId) {
   handler(actionId)
   return true
 }
+
+/**
+ * Keep only the continuations that can do something right now: the explorer chords need a registered explorer.
+ * An empty result means the prefix should not arm at all (Ctrl+W elsewhere is a no-op).
+ * @param {Array<{actionId?: string}>} items continuations of a prefix
+ * @returns {Array<{actionId?: string}>}
+ */
+export function liveContinuations(items) {
+  return explorerAvailable() ? items : items.filter(c => !EXPLORER_ACTIONS.includes(c.actionId))
+}

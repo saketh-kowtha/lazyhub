@@ -165,8 +165,9 @@ export function Onboarding({ onDone, embedded = false, loadSessionFn = loadSessi
   if (tooSmall && !embedded) return <TooSmall cols={termCols} rows={termRows - 1} termRows={termRows} minCols={40} minRows={10} />
 
   return (
-    <Box flexDirection="column" width={Math.min(stdout?.columns || 80, 100)}>
-      <Box flexDirection="column" borderStyle="round" borderColor={t.ui.border} paddingX={1}>
+    <Box flexDirection="column" width={termCols}>
+      {/* The card stays at most 100 wide; the footer rule runs the full terminal width like everywhere else. */}
+      <Box flexDirection="column" borderStyle="round" borderColor={t.ui.border} paddingX={1} width={Math.min(termCols, 100)}>
         <Box justifyContent="space-between">
           <Box><Brand /><Text bold color={t.ui.selected} wrap="truncate-end">{` · ${embedded ? 'switch repository' : 'first run'}${session?.login ? ` · ${sanitize(session.login)}` : ''}`}</Text></Box>
           {!embedded && <Text color={t.ui.muted}>watch-only · read-only</Text>}

@@ -59,19 +59,19 @@ exports[`major screen golden snapshots > covers all 80-column major screens > 80
 
             ╭──────────────────────────────────────────────────────────────────────────╮
             │ ▶  ▍ pr-list                                                             │
-            │ ──────────────────────────────────────────────                           │
-            │ ▶ Cycle Theme                              Switch to next available the… │
-            │   Go to Actions                    g a       Switch to the Actions pane  │
-            │   Go to Branches                   g b       Switch to the Branches pane │
-            │   Go to Issue #…                         Jump to a specific issue by nu… │
-            │   Go to Issues                     g i       Switch to the Issues pane   │
-            │   Go to Notifications            g n      Switch to the Notifications p… │
-            │   Go to PR #…                        Jump to a specific pull request by… │
-            │   Go to Pull Requests            g p      Switch to the Pull Requests p… │
-            │   Quit                             q         Exit the application        │
+            │ ── 1-10 of 44 ────────────────────────────────                           │
+            │ ▶ Comment on the selected PR without open… c         comment             │
+            │   Mark or unmark the selected PR           v         mark                │
+            │   Cycle PR filter state                    f         filter              │
+            │   Toggle open PRs                          O         open                │
+            │   Toggle closed PRs                        C         closed              │
+            │   Toggle merged PRs                        M         merged              │
+            │   Filter PRs by author                     @         author              │
+            │   Show or hide the PR preview panel        p         preview             │
+            │   Create a new PR                          n         new PR              │
+            │   Cycle panes forward                      Tab       pane                │
             │ [↑ / Ctrl+P] up  [↓ / Ctrl+N] down  [Tab] fill  [Enter] run  [Esc] close │
             ╰──────────────────────────────────────────────────────────────────────────╯
-
 
 
 
@@ -110,25 +110,25 @@ exports[`major screen golden snapshots > covers all 80-column major screens > 80
 
 exports[`major screen golden snapshots > covers all 80-column major screens > 80x24 help overlay 1`] = `
 "
-                   ╭────────────────────────────────────────────────────────────╮
-                   │                                                            │
-                   │  ⌨  Keyboard Reference                        [Esc] close  │
-                   │                                                            │
-                   │  ⎇  Pull Requests list                                     │
-                   │  ────────────────────────────────────────                  │
-                   │                                                            │
-                   │  1-9                 jump to pane                          │
-                   │  Enter               Open PR detail                        │
-                   │  d                   Open PR diff                          │
-                   │  m                   Merge selected PR                     │
-                   │  a                   Approve selected PR                   │
-                   │  …                   +23 more                              │
-                   │                                                            │
-                   │  ────────────────────────────────────────────────────────  │
-                   │                                                            │
-                   │  Config: ~/.config/lazyhub/lazyhub.toml                    │
-                   │                                                            │
-                   ╰────────────────────────────────────────────────────────────╯
+           ╭────────────────────────────────────────────────────────────────────────────╮
+           │ ⌨  Keyboard Reference                                [Esc/Enter/?/q] close │
+           │ ⎇  Pull Requests list                                                      │
+           │ ────────────────────────────────────────────────────────────────────────── │
+           │ 1-9     jump to pane                                                       │
+           │ Enter   Open PR detail                                                     │
+           │ c       Comment on the selected PR without opening it                      │
+           │ b       Checkout PR branch locally                                         │
+           │ y       Copy PR URL to clipboard                                           │
+           │ v       Mark or unmark the selected PR; y then copies the links of every … │
+           │ f       Cycle PR filter state                                              │
+           │ O       Toggle open PRs                                                    │
+           │ C       Toggle closed PRs                                                  │
+           │ M       Toggle merged PRs                                                  │
+           │ s       Cycle PR list scope                                                │
+           │ j/k scroll   PgUp/PgDn page   gg/G top/bottom                   1-11 of 43 │
+           │ ────────────────────────────────────────────────────────────────────────── │
+           │ Config: ~/.config/lazyhub/lazyhub.toml                                     │
+           ╰────────────────────────────────────────────────────────────────────────────╯
 
  ⎇  Pull Requests  ·  owner/repo                                               [OVERLAY] ⟳ just now
 ────────────────────────────────────────────────────────────────────────────────────────────────────
