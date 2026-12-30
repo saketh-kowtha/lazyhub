@@ -2,6 +2,61 @@
 
 ## Unreleased
 
+## v27.0.5
+
+# lazyhub v27.0.5
+
+A polish release for 27.0.4. It fixes the layout and UX problems found in hands-on use, makes AI review follow the provider you choose, and brings a settings page that reflects your whole `lazyhub.toml`.
+
+### Fixed
+
+- **Screens stay inside the terminal.** Several problems are fixed:
+  - `w` (merge blockers) no longer overflows the PR detail screen.
+  - The diff header stays on one row.
+  - Messages such as a failed `g v` get their own line under the header.
+  - The diff uses the full height, so there are no more blank rows at the bottom, and jumps keep the last page full.
+
+  A new frame-integrity check runs on every PR to keep it that way (#906, #907, #910).
+- **Help and the command palette show every key.** Help scrolls, with the current view's keys first. The palette lists every action, including `g v`, `c`, `g c`, `g d` and `w` (#905).
+- **File tree:**
+  - It opens by default on terminals 100 columns or wider (`[diff] explorer = "auto" | "open" | "closed"`).
+  - The focused pane is marked `[Diff]` or `[Files]`, so focus is visible without colour.
+  - The footer shows tree keys while the tree has focus (#901, #910).
+- **Draft composer:** Enter adds a new line, long lines wrap with a visible cursor, and Esc asks before discarding typed text (#907, #910).
+- **Merge readiness:** it is shown once, in the PR header. "GitHub is still computing" is shown as neutral, not Blocked (#906, #912).
+- **Update notice:** a one-line toast that stays inside the frame: "lazyhub X is out · run lazyhub update" (#904, #912).
+- **Smaller fixes:**
+  - The first-run footer is no longer cut off.
+  - Ctrl+W only acts where a file tree is open.
+  - Resizing only the terminal width no longer leaves a blank screen (#871) (#904, #912).
+
+### AI review
+
+- **Your provider choice is respected.** `[ai.review] provider = "claude-code" | "codex" | "gemini-cli" | "anthropic-api" | …` picks the reviewer, and so does `LAZYHUB_AI_PROVIDER`.
+- **No silent fallback.** If the chosen provider isn't ready, review stops with the reason and the next step, and offers a one-key "use X once" (#902, #911).
+- **Saved settings are used:** an API key saved in your config, and `timeout_ms` (#902).
+- **While it runs:** review shows "Reviewing with <provider> · 12s · Esc cancel", and Esc stops it, including CLI processes. When a diff is too large to review in full, it says how much was reviewed (#911).
+
+### Settings
+
+- **The settings page lists every key in `lazyhub.toml`.** Each row shows its value, its default and where the value came from (default, file, env or remote). Search with `/`; jump between groups with `n` and `p` (#903).
+- **Inline editing:**
+  - Edit in place with validation, and reset a key with `r`.
+  - Your comments and key order are kept.
+  - A save that would change anything other than the edited key is refused (#908).
+- **What stays read-only:**
+  - API keys show only "set" or "not set" and are edited in your environment or the file.
+  - Governance settings (agent, daemon, IPC, scopes), the editor command and AI base URLs can't be changed from the page (#908).
+- **`e` opens `lazyhub.toml` in `$VISUAL` or `$EDITOR`** at the selected key. lazyhub reloads after you save and lists any problems with line numbers (#909).
+
+### CI
+
+- PRs now run a lean set of checks: one build, sharded tests, PTY and budgets, and a single CI gate. That takes about 3 minutes instead of about 13. The full suite runs on main and on release tags. Workflows are hardened with pinned actions, least-privilege permissions and timeouts (#896–#899).
+
+**Full Changelog:** [`v27.0.4...v27.0.5`](https://github.com/saketh-kowtha/lazyhub/compare/v27.0.4...v27.0.5)
+
+---
+
 ## v27.0.4
 
 # lazyhub v27.0.4
