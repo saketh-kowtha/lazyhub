@@ -49,7 +49,8 @@ import { autoMergeOption, canToggleAutoMergeFromList } from './list-row.jsx'
 import { allowedMergeOptions, ADMIN_MERGE_OPTIONS, mergeMethodLabel, preferredMergeIndex, mergeStatusLine, rememberMergeMethod } from './merge-methods.js'
 import { LabelDialog, AssigneeDialog, ReviewerDialog } from './list-dialogs.jsx'
 import { CollisionRadar } from './collisions/view.jsx'
-import { PRDetailHeader } from './detail/Header.jsx'
+import { PRDetailHeaderView } from './detail/Header.jsx'
+import { useMergeReadinessLines } from './detail/Readiness.jsx'
 import { buildContentRows } from './detail/content-rows.jsx'
 import { sortChecks } from './detail/Checks.jsx'
 import { ClaimsView } from './ClaimsView.jsx'
@@ -57,6 +58,27 @@ import { BaseBranchDialog, DetailSearchBar } from './detail/inputs.jsx'
 import { EvidenceView } from './EvidenceView.jsx'
 
 const _editorCfg = loadConfig().editor
+
+/**
+ * The rows that fit `height` terminal rows from `scrollY`, the last scroll position that still
+ * fills the window, and the position counter in terminal rows (first and last row drawn, total).
+ * A row taller than the window is still shown alone.
+ * @param {{h?: number}[]} rows
+ * @param {number} scrollY first row element shown
+ * @param {number} height terminal rows available
+ */
+function windowRows(rows, scrollY, height) {
+  const h = row => row.h ?? 1
+  let used = 0
+  let end = scrollY
+  while (end < rows.length && (used + h(rows[end]) <= height || end === scrollY)) { used += h(rows[end]); end += 1 }
+  let tail = 0
+  let from = rows.length
+  while (from > 0 && tail + h(rows[from - 1]) <= height) { tail += h(rows[from - 1]); from -= 1 }
+  const above = rows.slice(0, scrollY).reduce((sum, row) => sum + h(row), 0)
+  const totalRows = rows.reduce((sum, row) => sum + h(row), 0)
+  return { maxScroll: from, visibleRows: rows.slice(scrollY, end), firstRow: above + 1, lastRow: above + used, totalRows }
+}
 
 export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, onBack, onOpenDiff, onOpenStory, onOpenConflict, onOpenActions, onViewComments, onPaneState, returnTo, onReturn }) {
   useKeyScope('view')
@@ -138,9 +160,15 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
   }, [contentRows, searchText])
 
   // The file estimate adds a fixed header line once the detail replaces the list seed.
-  const visibleHeight = Math.max(3, termRows - 8 - (Array.isArray(pr?.files) ? 1 : 0))
-  const maxScroll     = Math.max(0, filteredRows.length - visibleHeight)
-  const visibleRows   = filteredRows.slice(scrollY, scrollY + visibleHeight)
+  // Every row above and below the body is counted, so an expanded blocker list or a search bar
+  // shrinks the body instead of pushing the frame past the terminal (the app's own rows are 4,
+  // the header's two lines and rule 3, the state line 1).
+  const readinessLines = useMergeReadinessLines({ pr, repo, protection: protectionLoading ? undefined : protection, expanded: blockersOpen })
+  const searchRows = searching || searchText ? 1 : 0
+  const visibleHeight = Math.max(3, termRows - 8 - (Array.isArray(pr?.files) ? 1 : 0) - readinessLines.length - searchRows)
+  // The window is measured in terminal rows (a label chip is 3, a spacer 0), so what the counter
+  // claims is what is drawn and nothing is clipped at the bottom of the body.
+  const { maxScroll, visibleRows, firstRow, lastRow, totalRows } = useMemo(() => windowRows(filteredRows, scrollY, visibleHeight), [filteredRows, scrollY, visibleHeight])
 
   // A failed opener is reported, never swallowed (#463).
   const openCheckInBrowser = async (check, note = '') => {
@@ -586,7 +614,7 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
     <Box flexDirection="column" flexGrow={1}>
 
       {/* ── Fixed title header ── */}
-      <PRDetailHeader key={estimateAttempt} pr={pr} repo={repo} width={cols - 4} blockersOpen={blockersOpen} protection={protectionLoading ? undefined : protection} />
+      <PRDetailHeaderView key={estimateAttempt} pr={pr} repo={repo} width={cols - 4} lines={readinessLines} />
 
       {/* ── Search bar ── */}
       {(searching || searchText) && (
@@ -612,7 +640,7 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
             // A failed revalidate keeps the PR on screen; the reserved state line carries the notice.
             ? <Box><FailureNotice failure={classifyGhFailure(error)} compact /><Text color={t.ui.dim}>  [{firstActionKey('list.refresh', 'r')}] retry</Text></Box>
             : maxScroll > 0
-            ? <Text wrap="truncate" color={t.ui.dim}>{scrollY + 1}–{Math.min(scrollY + visibleHeight, filteredRows.length)} / {filteredRows.length}</Text>
+            ? <Text wrap="truncate" color={t.ui.dim}>{firstRow}–{lastRow} / {totalRows}</Text>
             : pr?.mergeable === 'CONFLICTING'
               ? <Text wrap="truncate" color={t.pr.conflict || t.ci.pending}>{hintLine([['pr.conflicts', 'resolve conflicts']])}</Text>
               : null

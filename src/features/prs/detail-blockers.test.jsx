@@ -60,7 +60,7 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
-// The header is the part above its rule; the body has its own Merge row.
+// The header is the part above its rule; the body never restates merge readiness.
 const head = view => view.lastFrame().split('─')[0]
 const open = () => renderWithProviders(<PRDetail prNumber={7} repo="o/r" onBack={() => {}} />)
 
@@ -134,5 +134,40 @@ describe('merge readiness line in the PR header (#838)', () => {
     const lines = view.lastFrame().split('\n')
     expect(lines.filter(l => l.includes('Blocked by')).length).toBe(1)
     for (const l of lines) expect(l.length).toBeLessThanOrEqual(40)
+  })
+})
+
+describe('the expanded blocker list shrinks the body (QA PRD-1)', () => {
+  it('keeps the frame the same height and the counter honest while w is open and after it folds', async () => {
+    const longBody = Array.from({ length: 60 }, (_, i) => `description line ${i}`).join('\n\n')
+    getPR.mockResolvedValue({ ...blockedPR, body: longBody })
+    const view = open()
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Blocked by:'))
+    const rows = () => view.lastFrame().split('\n')
+    const counter = () => rows().find(r => /^\s*\d+–\d+ \/ \d+/.test(r))
+    // The body rows between the header rule and the counter are exactly the ones the counter claims.
+    const honest = () => {
+      const lines = rows()
+      const [, from, to] = /(\d+)–(\d+)/.exec(counter())
+      return lines.indexOf(counter()) - lines.findIndex(l => l.includes('───')) - 1 === Number(to) - Number(from) + 1
+    }
+    const collapsed = rows().length
+    expect(honest()).toBe(true)
+    await sendInput('w')
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('(w to fold)'))
+    expect(rows().length).toBe(collapsed)
+    expect(honest()).toBe(true)
+    await sendInput('w')
+    await waitForExpectation(() => expect(view.lastFrame()).not.toContain('(w to fold)'))
+    expect(rows().length).toBe(collapsed)
+    expect(honest()).toBe(true)
+  })
+
+  it('shows merge readiness once: the body never repeats the header line', async () => {
+    getPR.mockResolvedValue({ ...full, mergeStateStatus: 'BLOCKED', reviewDecision: 'REVIEW_REQUIRED' })
+    const view = open()
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Full title'))
+    await flush(50)
+    expect(view.lastFrame()).not.toMatch(/Merge\s+[✓✗●⊘]/)
   })
 })
