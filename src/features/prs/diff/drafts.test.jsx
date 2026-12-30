@@ -149,12 +149,14 @@ describe('c adds a local draft (#800)', () => {
     await moveTo('add')
     await sendInput('c'); await sendInput('text'); await CTRL_G()
     await waitForExpectation(() => expect(view.lastFrame()).toContain('Draft not saved'))
-    const [header, next] = view.lastFrame().split('\n')
+    const [header, notice, ...rest] = view.lastFrame().split('\n')
     expect(header).toContain('PR #42 Diff')
-    expect(header).toContain('…')
+    expect(header).not.toContain('Draft not saved')
     expect(header).toMatch(/4 \/ 7\s*$/)
     expect(header).toMatch(/file 1 o/)
-    expect(next).toContain('src/code.js')
+    // N2: the message has its own row under the header (at most two), and the diff follows it
+    expect(notice).toContain('Draft not saved')
+    expect(rest.slice(0, 3).join('\n')).toContain('src/code.js')
   })
 
   it('gives the diff every row while no composer is open, and takes the composer rows only while one is', async () => {

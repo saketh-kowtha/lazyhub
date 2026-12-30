@@ -34,7 +34,7 @@ async function loadDiffAnnotations(repo, head, signal) {
 import { openEditorSync } from './editor.js'
 import * as draftStore from '../drafts/store.js'
 import { draftHost as currentDraftHost } from './drafts-view.js'
-import { contentRows, overlayRows } from './rows-budget.js'
+import { contentRows, jumpScroll, noticeRows, overlayRows } from './rows-budget.js'
 
 const _cfg = loadConfig()
 const _diffCfg = _cfg.diff
@@ -184,11 +184,6 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   const [draftsOpen, setDraftsOpen] = useState(false)
   const [splitView, setSplitView] = useState(_diffCfg.defaultView === 'split')
   const resolveAction = useActionResolver(['global', 'diff'])
-  const footerKeys = useMemo(
-    () => contextFooterHints('prs', 'diff', { readOnly })
-      .map(h => (h.label === 'split' && splitView ? { ...h, label: 'unified' } : h)),
-    [splitView, readOnly],
-  )
   const resolveConfirm = useActionResolver(['dialog'])
 
   // Feature: file explorer (#790), a persistent split. `showTree` opens it and `explorerFocus` says which
@@ -198,6 +193,12 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   const [showTree, setShowTreeState] = useState(() => rememberedTreeOpen ?? explorerOpensByDefault(_diffCfg.explorer, columns))
   const setShowTree = (open) => { rememberedTreeOpen = open; setShowTreeState(open) }
   const [explorerFocus, setExplorerFocus] = useState('patch')
+  const treeFocus = showTree && explorerFocus === 'tree'
+  const footerKeys = useMemo(
+    () => contextFooterHints('prs', 'diff', { readOnly, treeFocus })
+      .map(h => (h.label === 'split' && splitView ? { ...h, label: 'unified' } : h)),
+    [splitView, readOnly, treeFocus],
+  )
   const [treeCursor, setTreeCursor] = useState(0)
   const [treeScroll, setTreeScroll] = useState(0)
   // Folded folders live here, not in the model, so a refresh that rebuilds the tree keeps them.
@@ -310,8 +311,9 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   const ciRow = Boolean(ciHead && ci.loading) || Boolean(ci.error || ci.data?.incomplete) || annotationTotal > 0
   const visibleHeight = contentRows({
     terminalRows, ciRow, annotationRow: annotationTotal > 0, evidenceRow: readOnly,
+    notice: noticeRows(commentStatus, columns),
     overlay: overlayRows({
-      compose, draftsOpen, findActive, findQuery, gotoActive,
+      columns, compose, draftsOpen, findActive, findQuery, gotoActive,
       otherOverlay: Boolean(fileJumpActive || aiReview || aiReviewLoading || aiReviewError),
     }),
   })
@@ -382,7 +384,7 @@ export function useDiffState({ prNumber, repo, onBack, onViewComments, readOnly 
   const jumpTo = (idx) => {
     const n = Math.max(0, Math.min(rows.length - 1, idx))
     setCursor(n)
-    setScrollOffset(Math.max(0, n - Math.floor(viewport / 2)))
+    setScrollOffset(jumpScroll(n, viewport, rows.length))
   }
 
   const jumpToMatch = (dir) => {

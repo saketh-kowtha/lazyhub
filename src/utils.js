@@ -456,9 +456,10 @@ function movedLine(value, cursor, dir) {
  * @param {Function} [props.onEnter] - Callback on Enter keypress.
  * @param {boolean} [props.multiline] - Enter inserts a newline (onEnter is not called); Up/Down move between lines.
  * @param {number} [props.maxLines] - With `multiline`, draw at most this many lines, the ones around the cursor.
+ * @param {number} [props.width] - With `multiline`, soft-wrap each line to this many columns (maxLines then counts wrapped rows).
  * @returns {import('react').ReactElement} The rendered Ink component.
  */
-export function TextInput({ value = '', onChange, placeholder, focus, mask, onEnter, multiline = false, maxLines = 6 }) {
+export function TextInput({ value = '', onChange, placeholder, focus, mask, onEnter, multiline = false, maxLines = 6, width }) {
   const { t } = useTheme()
   // A focused field owns the keyboard: global prefixes (`g`) and pane keys stand down (#484, #689).
   useTextFieldScope(!!focus)
@@ -547,7 +548,7 @@ export function TextInput({ value = '', onChange, placeholder, focus, mask, onEn
   })
 
   if (multiline) {
-    return <MultilineView value={safeValue} cursor={cursor} focus={focus} maxLines={maxLines} placeholder={placeholder} t={t} />
+    return <MultilineView value={safeValue} cursor={cursor} focus={focus} maxLines={maxLines} width={width} placeholder={placeholder} t={t} />
   }
 
   const renderedValue = mask ? mask.repeat(safeValue.length) : displayValue(safeValue)
@@ -573,27 +574,43 @@ export function TextInput({ value = '', onChange, placeholder, focus, mask, onEn
 }
 
 /**
- * The drawn form of a multi-line value: a single Text so the lines stack, the cursor cell highlighted, and at
- * most `maxLines` lines, the ones around the cursor.
- * @param {{ value: string, cursor: number, focus?: boolean, maxLines: number, placeholder?: string, t: object }} props
+ * The drawn form of a multi-line value: one element per row so Ink lays out and clips each by itself, the
+ * cursor cell highlighted, and at most `maxLines` rows, the ones around the cursor. With `width` a long line
+ * is cut into rows of that many columns (a line that fills a row exactly gets one more row for the cursor).
+ * @param {{ value: string, cursor: number, focus?: boolean, maxLines: number, width?: number, placeholder?: string, t: object }} props
  */
-function MultilineView({ value, cursor, focus, maxLines, placeholder, t }) {
+function MultilineView({ value, cursor, focus, maxLines, width, placeholder, t }) {
   if (value.length === 0 && !focus) return <Text color={t.ui.dim}>{sanitizeRaw(placeholder)}</Text>
   const lines = value.split('\n').map(displayValue)
   const before = value.slice(0, cursor).split('\n')
   const cursorLine = before.length - 1
   const col = before[cursorLine].length
-  const first = Math.max(0, Math.min(cursorLine - maxLines + 1, lines.length - maxLines))
-  // One element per line (the cursor line in three parts): Ink lays out and clips each by itself.
+  const w = width && width > 0 ? Math.floor(width) : 0
+  /** @type {{ text: string, cursorAt: number }[]} cursorAt is the cursor column in the row, or -1 */
+  const rows = []
+  let cursorRow = 0
+  lines.forEach((line, li) => {
+    const n = w ? Math.max(1, Math.ceil(line.length / w) + (li === cursorLine && col === line.length && line.length > 0 && line.length % w === 0 ? 1 : 0)) : 1
+    for (let k = 0; k < n; k += 1) {
+      const text = w ? line.slice(k * w, (k + 1) * w) : line
+      let cursorAt = -1
+      if (li === cursorLine && (w ? Math.min(Math.floor(col / w), n - 1) === k : true)) {
+        cursorAt = w ? col - k * w : col
+        cursorRow = rows.length
+      }
+      rows.push({ text, cursorAt })
+    }
+  })
+  const first = Math.max(0, Math.min(cursorRow - maxLines + 1, rows.length - maxLines))
   return (
     <Box flexDirection="column" flexGrow={1}>
-      {lines.slice(first, first + maxLines).map((line, i) => {
-        if (first + i !== cursorLine) return <Text key={first + i}>{line || ' '}</Text>
+      {rows.slice(first, first + maxLines).map((r, i) => {
+        if (r.cursorAt < 0) return <Text key={first + i}>{r.text || ' '}</Text>
         return (
           <Box key={first + i}>
-            <Text>{line.slice(0, col)}</Text>
-            <Text backgroundColor={focus ? t.ui.selected : undefined} color={focus ? 'black' : undefined}>{line[col] || ' '}</Text>
-            <Text>{line.slice(col + 1)}</Text>
+            <Text>{r.text.slice(0, r.cursorAt)}</Text>
+            <Text backgroundColor={focus ? t.ui.selected : undefined} color={focus ? 'black' : undefined}>{r.text[r.cursorAt] || ' '}</Text>
+            <Text>{r.text.slice(r.cursorAt + 1)}</Text>
           </Box>
         )
       })}
