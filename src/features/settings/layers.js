@@ -11,6 +11,7 @@ import { parse } from 'smol-toml'
 import { DEFAULT_CONFIG_TOML_PATH, USER_CONFIG_PATH, loadConfig } from '../../config/loader.js'
 import { DEFAULT_CONFIG, mergeConfig, validateConfig } from '../../config/schema.js'
 import { stripFrozenDefaults } from '../../config/migrate-frozen.js'
+import { logSwallowed } from '../../contain.js'
 
 /**
  * One-line help per setting, taken from the trailing comments in the bundled defaultConfig.toml.
@@ -50,7 +51,7 @@ export function readSettingsLayers(configPath = USER_CONFIG_PATH) {
     const text = readFileSync(DEFAULT_CONFIG_TOML_PATH, 'utf8')
     defaultsToml = parse(text)
     help = parseHelp(text)
-  } catch { /* the in-code defaults below still cover every key */ }
+  } catch (err) { logSwallowed('settings.layers.defaults', err) } // the in-code defaults still cover every key
   const defaults = mergeConfig(DEFAULT_CONFIG, defaultsToml)
 
   /** @type {Record<string, any>} */ let user = {}
@@ -61,7 +62,7 @@ export function readSettingsLayers(configPath = USER_CONFIG_PATH) {
       const validated = validateConfig(stripFrozenDefaults(raw, defaultsToml).config)
       user = validated.config
       warnings = validated.warnings
-    } catch { /* an unreadable file reads as empty; the loader logs the reason */ }
+    } catch (err) { logSwallowed('settings.layers.user', err) } // an unreadable file reads as empty
   }
   const local = mergeConfig(DEFAULT_CONFIG, loadConfig({ configPath }))
   return { defaults, user, local, help, warnings }

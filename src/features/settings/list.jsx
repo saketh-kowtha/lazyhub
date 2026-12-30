@@ -138,9 +138,11 @@ export function SettingsDetail({ entry, inner }) {
   const note = entry.secret
     ? 'Never shown. Set it in the environment or lazyhub.toml.'
     : entry.help
+  const extra = detailText(entry)
+  const where = show(fit(`[${entry.path}]${extra ? `  ${extra}` : ''}`, inner))
   return (
     <Box flexDirection="column">
-      <Text color={t.ui.muted} wrap="truncate">{show(fit(`[${entry.path}]${detailText(entry) ? `  ${detailText(entry)}` : ''}`, inner))}</Text>
+      <Text color={t.ui.muted} wrap="truncate">{where}</Text>
       <Text color={t.ui.dim} wrap="truncate">{show(fit(note, inner))}</Text>
     </Box>
   )

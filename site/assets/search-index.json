@@ -549,7 +549,7 @@
    {
     "heading": "Settings",
     "anchor": "h-settings",
-    "text": "Opened with a comma. Movement and Esc use the shared list and back keys. Settings keys s Configure the OpenAI-compatible endpoint no own key; uses Ctrl+G Save the form (Ctrl+G, the shared submit key, saves it; s no longer does)"
+    "text": "Opened with a comma. Movement and Esc use the shared list and back keys. Settings keys s Configure the OpenAI-compatible endpoint no own key; uses Ctrl+G Save the form (Ctrl+G, the shared submit key, saves it; s no longer does) / Filter the"
    },
    {
     "heading": "Resolve conflicts",
