@@ -1495,6 +1495,30 @@ description = "Save the form (Ctrl+G, the shared submit key, saves it; s no long
 scope = "settings"
 group = "action"
 
+[actions."settings.search"]
+keys = ["/"]
+hint = "/"
+label = "search"
+description = "Filter the settings list"
+scope = "settings"
+group = "filter"
+
+[actions."settings.next-group"]
+keys = ["n"]
+hint = "n"
+label = "next group"
+description = "Jump to the first setting of the next group"
+scope = "settings"
+group = "nav"
+
+[actions."settings.prev-group"]
+keys = ["p"]
+hint = "p"
+label = "previous group"
+description = "Jump to the first setting of the previous group"
+scope = "settings"
+group = "nav"
+
 [actions."conflict.setup"]
 keys = ["s"]
 hint = "s"

@@ -4,10 +4,17 @@
  * src/features/settings/index.jsx — In-app settings and theme picker
  */
 
-import React, { useState, useContext, useRef } from 'react'
-import { Box, Text } from 'ink'
-import { useKeymapInput } from '../../config/keymap.js'
-import { matchesAction } from '../../config/actions.js'
+import React, { useState, useContext, useRef, useMemo } from 'react'
+import { Box, Text, useStdout } from 'ink'
+import { useKeymapInput, useActionResolver } from '../../config/keymap.js'
+import { matchesAction, hintLine } from '../../config/actions.js'
+import { useConfig } from '../../config/index.js'
+import { DEFAULT_CONFIG, mergeConfig } from '../../config/schema.js'
+import { useInput } from '../../hooks/useSafeInput.js'
+import { readSettingsLayers } from './layers.js'
+import { buildRows, filterRows, layoutLines } from './model.js'
+import { SettingsLines, SettingsDetail, searchHints, columnHeader } from './list.jsx'
+import { windowStart } from '../onboarding/flow.js'
 import { THEME_NAMES, useTheme } from '../../theme.js'
 import { AppContext } from '../../context.js'
 import { useKeyScope } from '../../keyscope.js'
@@ -24,19 +31,91 @@ const PROVIDER_LABELS = {
   'openai-compatible': 'OpenAI-compatible HTTP',
 }
 
+// The settings people could change before the full list existed. Each schema row for one of these
+// opens the same editor; the rest of the list is read-only until inline editing lands (T4).
+const QUICK_EDITORS = {
+  'theme.name': 'theme',
+  'app.mouse': 'mouse',
+  'app.ai_review_enabled': 'aiReview',
+  'app.active_panes': 'panes',
+  'features.prs.page_size': 'pageSize',
+  'ai.provider': 'aiProvider',
+  'ai.model': 'aiProvider',
+  'ai.openai_base_url': 'aiProvider',
+  'ai.anthropic_api_key': 'aiProvider',
+  'ai.openai_api_key': 'aiProvider',
+}
+const editorFor = (entry) => entry.group === 'quick'
+  ? entry.id
+  : (QUICK_EDITORS[entry.path] || (entry.path.startsWith('ai.openai_compatible.') ? 'aiProvider' : null))
+
 function themeNameFromConfig(theme) {
   return typeof theme === 'string' ? theme : theme?.name
 }
 
-export function SettingsPane({ onBack }) {
+/**
+ * Where a movement key sends the cursor.
+ * @param {Object} p
+ * @param {string} p.input typed character
+ * @param {Object} p.key Ink key flags
+ * @param {string|null} p.chord resolved chord action (gg)
+ * @param {number} p.cur current entry
+ * @param {number} p.last last entry
+ * @param {number[]} p.groupStarts entry index each group starts at
+ * @returns {number|null} the entry to move to, or null when the key is not a movement
+ */
+function navTarget({ input, key, chord, cur, last, groupStarts }) {
+  if (matchesAction('cursor.down', input, key)) return cur >= last ? 0 : cur + 1
+  if (matchesAction('cursor.up', input, key)) return cur <= 0 ? last : cur - 1
+  if (chord === 'cursor.top') return 0
+  if (matchesAction('cursor.bottom', input, key)) return last
+  if (matchesAction('settings.next-group', input, key)) return groupStarts.find(g => g > cur) ?? groupStarts[0] ?? 0
+  if (matchesAction('settings.prev-group', input, key)) {
+    const before = groupStarts.filter(g => g < cur)
+    return before.length ? before[before.length - 1] : (groupStarts[groupStarts.length - 1] ?? 0)
+  }
+  return null
+}
+
+/**
+ * The settings screen: quick settings, then every key in the schema.
+ * @param {Object} props
+ * @param {() => void} props.onBack leave the screen
+ * @param {number} [props.width] pane width in columns
+ * @param {number} [props.listHeight] rows the list area has
+ * @returns {React.ReactElement} the pane
+ */
+export function SettingsPane({ onBack, width, listHeight }) {
   const { setMouseEnabled } = useContext(AppContext)
   const { t, themeName, setTheme } = useTheme()
+  const { stdout } = useStdout()
   const [config, setConfig] = useState(() => loadConfig())
   const [cursor, setCursor] = useState(0)
   const cursorRef = useRef(0)
   const [dialog, setDialog] = useState(null)
+  const [query, setQuery] = useState('')
+  const [searching, setSearching] = useState(false)
+  const [note, setNote] = useState('')
+  const resolve = useActionResolver(['settings', 'list'])
 
   useKeyScope('dialog', !!dialog)
+  // A full-screen view: without this claim the app's own Esc/q handler also runs and leaves the pane
+  // even when Esc only meant "clear the filter".
+  useKeyScope('view')
+
+  // Every setting in the schema, with its value and where the value comes from. Read once per open.
+  const toml = useConfig()
+  const [version, setVersion] = useState(0)
+  const rows = useMemo(() => {
+    const layers = readSettingsLayers()
+    const loaded = { ...toml }
+    delete loaded.write
+    // Without a remote config the file just read is the truth (an edit made here shows at once);
+    // with one, the app's merged config also carries the remote keys.
+    const effective = toml.meta?.config_url ? mergeConfig(DEFAULT_CONFIG, loaded) : layers.local
+    return buildRows({ ...layers, effective, env: process.env })
+  }, [toml, version]) // eslint-disable-line react-hooks/exhaustive-deps -- version forces a re-read after an edit
+  const matches = useMemo(() => filterRows(rows, query), [rows, query])
 
   const ai = config.ai || {}
 
@@ -76,11 +155,24 @@ export function SettingsPane({ onBack }) {
     { id: 'aiProvider', label: 'AI Provider',    value: aiProviderSummary(ai) },
   ]
 
+  const quickEntries = OPTIONS.map(o => ({ ...o, group: 'quick' }))
+  const entries = query ? matches : [...quickEntries, ...matches]
+  const selected = Math.min(cursor, Math.max(0, entries.length - 1))
+  const { lines, lineOf, groupStarts, groups } = layoutLines(entries)
+
+  const moveTo = (i) => {
+    const next = Math.max(0, Math.min(entries.length - 1, i))
+    cursorRef.current = next
+    setCursor(next)
+    setNote('')
+  }
+
   const updateConfig = (patch) => {
     // Persist only what the user edited; `config` also holds values resolved
     // from the environment and defaults, which must not be written back.
     setConfig({ ...config, ...patch })
     saveConfig(patch)
+    setVersion(v => v + 1)
     if (patch.theme) setTheme(patch.theme)
     logger.info(`Config updated`, { component: 'Settings' })
   }
@@ -88,22 +180,25 @@ export function SettingsPane({ onBack }) {
   const updateAI = (aiPatch) => {
     setConfig(c => ({ ...c, ai: { ...(c.ai || {}), ...aiPatch } }))
     saveConfig({ ai: aiPatch })
+    setVersion(v => v + 1)
   }
 
   useKeymapInput((input, key) => {
-    if (matchesAction('app.back', input, key)) { onBack(); return }
-    if (matchesAction('cursor.down', input, key)) {
-      cursorRef.current = (cursorRef.current + 1) % OPTIONS.length
-      setCursor(cursorRef.current)
+    const chord = resolve(input, key)
+    const cur = cursorRef.current
+    const last = entries.length - 1
+    if (matchesAction('app.back', input, key)) {
+      if (query) { setQuery(''); moveTo(0); return }
+      onBack()
       return
     }
-    if (matchesAction('cursor.up', input, key)) {
-      cursorRef.current = (cursorRef.current - 1 + OPTIONS.length) % OPTIONS.length
-      setCursor(cursorRef.current)
-      return
-    }
-    const activeCursor = cursorRef.current
-    if (matchesAction('settings.configure', input, key) && OPTIONS[activeCursor]?.id === 'aiProvider' && ai.provider === 'openai-compatible') {
+    const target = navTarget({ input, key, chord, cur, last, groupStarts })
+    if (target !== null) { moveTo(target); return }
+    if (matchesAction('settings.search', input, key)) { setSearching(true); return }
+    const entry = entries[cur]
+    if (!entry) return
+    const id = editorFor(entry)
+    if (matchesAction('settings.configure', input, key) && id === 'aiProvider' && ai.provider === 'openai-compatible') {
       const openaiCompatible = ai.openai_compatible || ai.openaiCompatible || {}
       updateAI({
         provider: 'openai-compatible',
@@ -117,7 +212,7 @@ export function SettingsPane({ onBack }) {
       return
     }
     if (matchesAction('dialog.confirm', input, key)) {
-      const id = OPTIONS[activeCursor].id
+      if (!id) { setNote("Not editable here yet. Edit it in lazyhub.toml."); return }
       // Toggles are applied directly from the key handler instead of via a
       // "dialog" re-entry; that avoided calling setState during render.
       if (id === 'mouse') {
@@ -182,27 +277,50 @@ export function SettingsPane({ onBack }) {
     )
   }
 
+  const inner = Math.max(30, (width ?? ((stdout?.columns || 80) - 2)) - 2)
+  const size = Math.max(3, (listHeight ?? ((stdout?.rows || 24) - 7)) - 2)
+  const start = windowStart(lines.length, lineOf[selected] ?? 0, size - 1) // one line is kept for the repeated group header
+  const settingCount = matches.length
+
   return (
     <Box flexDirection="column" flexGrow={1} paddingX={1}>
-      <Box marginBottom={1} borderStyle="single" borderTop={false} borderLeft={false} borderRight={false} borderColor={t.ui.border}>
+      <Box justifyContent="space-between">
         <Text color={t.ui.selected} bold>⚙ Settings</Text>
+        <Text color={t.ui.dim}>{query ? `${settingCount} of ${rows.length} settings match` : `row ${selected + 1} of ${entries.length}`}</Text>
+      </Box>
+      <Box>
+        {searching ? (
+          <SearchBox value={query} onChange={(v) => { setQuery(v); moveTo(0) }} onDone={() => setSearching(false)} onClear={() => { setQuery(''); setSearching(false); moveTo(0) }} />
+        ) : (
+          <Text color={t.ui.dim} wrap="truncate">{query ? `/${query}   (${hintLine([['app.back', 'clears the filter']])})` : columnHeader(inner)}</Text>
+        )}
       </Box>
 
       <Box flexDirection="column" flexGrow={1}>
-        {OPTIONS.map((opt, i) => {
-          const isSelected = i === cursor
-          return (
-            <Box key={opt.id} paddingX={1} backgroundColor={isSelected ? t.ui.headerBg : undefined}>
-              <Text color={isSelected ? t.ui.selected : t.ui.muted} width={20}>{opt.label}:</Text>
-              <Text color={isSelected ? t.ui.selected : undefined}>{String(opt.value)}</Text>
-            </Box>
-          )
-        })}
+        {entries.length === 0
+          ? <Text color={t.ui.muted}>  No settings match "{query}".</Text>
+          : <SettingsLines lines={lines} entries={entries} start={start} size={size} cursor={selected} inner={inner} groups={groups} />}
       </Box>
 
-      <Box borderStyle="single" borderTop={true} borderBottom={false} borderLeft={false} borderRight={false} borderColor={t.ui.border}>
-        <Text color={t.ui.dim}>[j/k] navigate  [Enter] change  [Esc] back</Text>
+      <Box flexDirection="column" borderStyle="single" borderTop={true} borderBottom={false} borderLeft={false} borderRight={false} borderColor={t.ui.border}>
+        {note
+          ? <Box flexDirection="column"><Text color={t.ui.selected} wrap="truncate">{note}</Text><Text> </Text></Box>
+          : <SettingsDetail entry={entries[selected]} inner={inner} />}
+        {searching && <Text color={t.ui.dim} wrap="truncate">{searchHints()}</Text>}
       </Box>
+    </Box>
+  )
+}
+
+// The search box: the shared TextInput takes the text (and claims the input scope); Enter keeps the
+// filter and Esc clears it, so the pane's own handler stays silent while it is open.
+function SearchBox({ value, onChange, onDone, onClear }) {
+  const { t } = useTheme()
+  useInput((input, key) => { if (matchesAction('dialog.cancel', input, key)) onClear() })
+  return (
+    <Box>
+      <Text color={t.ui.selected}>/ </Text>
+      <TextInput value={value} onChange={onChange} placeholder="search settings" focus={true} onEnter={onDone} />
     </Box>
   )
 }
