@@ -130,6 +130,8 @@ const FOOTER_EXTRA = { focus: { after: 'tab.open-browser', ids: ['go.queue'] } }
 // dropped from the end of the row after these (FooterKeys). On Focus: settings and refresh, then
 // `o browser`, then `g q queue` (T2).
 const FOOTER_SHED = { focus: ['go.queue', 'tab.open-browser', 'list.refresh', 'app.settings'] }
+// The diff footer keeps `q back` and the navigation keys longest; these go first, last-listed first.
+const DIFF_SHED = ['diff.tree', 'diff.split', 'diff.file-jump', 'diff.comment', 'diff.next-thread', 'list.search', 'diff.next-annotation']
 
 // Shared 'list' verbs a full-screen view does not implement (kept out of its help).
 const UNSUPPORTED = {
@@ -183,7 +185,7 @@ export function contextFooterHints(pane, view, ctx = {}, config = getActionConfi
   ]
   const extra = isList && scope === 'tab-list' ? FOOTER_EXTRA[pane] : null
   if (extra) ids.splice(ids.indexOf(extra.after) + 1, 0, ...extra.ids)
-  const shed = isList && scope === 'tab-list' ? FOOTER_SHED[pane] || [] : []
+  const shed = isList && scope === 'tab-list' ? FOOTER_SHED[pane] || [] : scope === 'diff' ? DIFF_SHED : []
   const seen = new Set()
   const hints = []
   for (const id of ids) {
