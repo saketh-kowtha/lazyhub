@@ -56,7 +56,7 @@ File notes list additional messages and annotations outside the patch. If GitHub
 
 Press `d` to open the diff. From the evidence view, the diff opens read-only with the evidence beside it. Move between files with `]` and `[`, and between comment threads with `}` and `{`. Press `w` to switch between split and unified views.
 
-Press `t` to find a file by name or `T` to browse the file tree. Today, `Enter` on a file jumps to it and closes the tree. A [review mode proposal](https://github.com/saketh-kowtha/lazyhub/issues/769) would keep the tree open and show which files you have viewed on GitHub.
+Press `t` to find a file by name or `T` to toggle the file tree. On terminals 100 columns wide or more the tree opens beside the diff by default, with focus on the patch so `j` and `k` still scroll it; set `[diff] explorer` to `"open"` or `"closed"` to change that. Today, `Enter` on a file jumps to it and closes the tree. A [review mode proposal](https://github.com/saketh-kowtha/lazyhub/issues/769) would keep the tree open and show which files you have viewed on GitHub.
 
 For a guided order through the same change, press `s` in the PR to open the [story](https://lazyhub.dev/docs/views.html#story). Press `K` to see the [collisions](https://lazyhub.dev/docs/views.html#collisions) with other open PRs that touch the same files.
 

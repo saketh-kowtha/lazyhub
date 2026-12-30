@@ -407,20 +407,23 @@ async function runBoundary() {
     await s.gone(/Evidence\s+acme\/platform#412/, 'd opens the read-only diff')
     // Inside that diff the write, comment and AI keys do nothing (#127). Esc then reaching the evidence view
     // proves no dialog or composer took the keyboard (it would have consumed the Esc).
-    // The diff cursor row starts with ▶ (its text, not its line: a status message can push the rows down).
-    const diffCursor = () => (s.text().split('\n').find(l => l.startsWith('▶')) || '').trim()
+    // The diff cursor row carries ▶ (its text, not its line: a status message can push the rows down). The file
+    // explorer is open by default on a wide terminal and sits to its left, so the marker follows the tree's │.
+    // The unfocused tree's cursor is the hollow ▷, so ▶ is only ever the patch cursor.
+    const diffCursor = () => { const l = s.text().split('\n').find(r => r.includes('▶')) || ''; return l.slice(l.indexOf('▶')).trim() }
     await s.waitFor(/q \/ Esc back/, 'the read-only diff footer')
     // The evidence it was opened from sits beside the patch: inspected head, freshness, unknowns (#127).
     await s.waitFor(/evidence\s+\S/, 'the evidence strip in the read-only diff')
-    await s.waitFor(/^▶/m, 'the diff rows with the cursor')
+    await s.waitFor(/▶/, 'the diff rows with the cursor')
     await s.waitFor(/CI 101/, 'both pages of check annotations')
     await s.keys(']e')
     await s.waitFor(/CI ! src\/retry[.]js:1 .*retry lint/, 'jump to the annotated head line')
-    assert.match(s.text(), /^!.*retry[(][)]/m)
+    // The annotation gutter `!` sits right after the explorer's │ when the tree is open.
+    assert.match(s.text(), /^(?:[^\n]*│)?!.*retry[(][)]/m)
     await s.keys('[e')
     await s.waitFor(/CI ! src\/retry[.]js:199/, 'previous wraps to a file note')
     await s.keys('gg')
-    await s.waitFor(/^▶/m, 'back at the first row')
+    await s.waitFor(/▶/, 'back at the first row')
     await s.keys('amxcAvYW')
     // j moving the diff cursor shows the app read the keys above before it, so the Esc arrives alone.
     await s.settle('j', diffCursor, 'the diff read the keys before j')

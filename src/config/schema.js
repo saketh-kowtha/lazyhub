@@ -115,6 +115,7 @@ export const DEFAULT_CONFIG = {
   diff: {
     default_view: 'unified',
     syntax_highlight: true,
+    explorer: 'auto',
   },
   editor: {
     command: 'auto',
@@ -338,6 +339,9 @@ export const DEFAULT_CONFIG = {
     'issue.show-new':        { keys: ['n'], hint: 'n', label: 'show new', description: 'Load comments that arrived while you were reading', scope: 'issue-detail', group: 'nav' },
     'settings.configure': { keys: ['s'], hint: 's', label: 'configure', description: 'Configure the OpenAI-compatible endpoint', scope: 'settings', group: 'action' },
     'settings.save': { keys: /** @type {string[]} */ ([]), hint: 'Ctrl+G', label: 'save', description: 'Save the form (Ctrl+G, the shared submit key, saves it; s no longer does)', scope: 'settings', group: 'action' },
+    'settings.search': { keys: ['/'], hint: '/', label: 'search', description: 'Filter the settings list', scope: 'settings', group: 'filter' },
+    'settings.next-group': { keys: ['n'], hint: 'n', label: 'next group', description: 'Jump to the first setting of the next group', scope: 'settings', group: 'nav' },
+    'settings.prev-group': { keys: ['p'], hint: 'p', label: 'previous group', description: 'Jump to the first setting of the previous group', scope: 'settings', group: 'nav' },
     'conflict.setup': { keys: ['s'], hint: 's', label: 'set up', description: 'Prepare the local merge so conflicts can be resolved', scope: 'conflict', group: 'action' },
     'conflict.edit': { keys: ['e'], hint: 'e', label: 'edit', description: 'Open the selected conflicted file in the editor', scope: 'conflict', group: 'action' },
     'conflict.stage': { keys: ['Space'], hint: 'Space', label: 'stage', description: 'Stage or unstage the selected file', scope: 'conflict', group: 'action' },
@@ -527,6 +531,7 @@ const ACTIONS_FEATURE_SPEC = {
 const DIFF_SPEC = {
   default_view:     { type: 'string', enum: ['unified', 'split'] },
   syntax_highlight: { type: 'boolean' },
+  explorer:         { type: 'string', enum: ['auto', 'open', 'closed'] },
   max_lines:        RETIRED, // diffs are never capped (D16: no silent truncation)
 }
 
