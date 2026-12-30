@@ -338,6 +338,7 @@ export const DEFAULT_CONFIG = {
     'issue.comment-delete':  { keys: ['Ctrl+X'], hint: 'Ctrl+X', label: 'delete', description: 'Delete your selected comment (confirms)', scope: 'issue-detail', group: 'action' },
     'issue.show-new':        { keys: ['n'], hint: 'n', label: 'show new', description: 'Load comments that arrived while you were reading', scope: 'issue-detail', group: 'nav' },
     'settings.reset': { keys: ['r'], hint: 'r', label: 'reset', description: 'Reset the selected setting to its default (removes it from lazyhub.toml)', scope: 'settings', group: 'action' },
+    'settings.edit-file': { keys: ['e'], hint: 'e', label: 'edit file', description: 'Open lazyhub.toml in your editor at the selected setting', scope: 'settings', group: 'action' },
     'settings.search': { keys: ['/'], hint: '/', label: 'search', description: 'Filter the settings list', scope: 'settings', group: 'filter' },
     'settings.next-group': { keys: ['n'], hint: 'n', label: 'next group', description: 'Jump to the first setting of the next group', scope: 'settings', group: 'nav' },
     'settings.prev-group': { keys: ['p'], hint: 'p', label: 'previous group', description: 'Jump to the first setting of the previous group', scope: 'settings', group: 'nav' },

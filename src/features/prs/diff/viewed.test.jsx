@@ -187,13 +187,18 @@ describe('viewed marks (#795)', () => {
 
   it('a failed write restores the mark and the count, flashes the classified failure, and never retries by itself', async () => {
     markFileAsViewed.mockResolvedValue({ ok: false, failure: { kind: 'offline', cause: 'GitHub is not reachable.' } })
-    await mount()
+    const view = await mount()
     currentState.jumpTo(currentState.fileStartIndices[2])
     await waitForExpectation(() => expect(currentState.focusFile).toBe(2))
     await gv()
     await waitForExpectation(() => expect(currentState.commentStatus).toMatch(/Could not mark docs\/guide\.md viewed · g v retry/))
     expect(currentState.commentStatus).toContain('GitHub is not reachable.')
     expect(states()['docs/guide.md']).toBe('UNVIEWED')
+    // N2: the header stays one row; the whole message, with the cause and the retry hint, is on the next row
+    const frame = view.lastFrame().split('\n')
+    expect(frame[0]).not.toContain('Could not')
+    expect(frame[1]).toContain('Could not mark docs/guide.md viewed · g v retry')
+    expect(frame.join('\n')).toContain('GitHub is not reachable.')
     expect(currentState.viewedCount).toBe(1)
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(markFileAsViewed).toHaveBeenCalledTimes(1)

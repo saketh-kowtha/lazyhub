@@ -1489,6 +1489,14 @@ description = "Reset the selected setting to its default (removes it from lazyhu
 scope = "settings"
 group = "action"
 
+[actions."settings.edit-file"]
+keys = ["e"]
+hint = "e"
+label = "edit file"
+description = "Open lazyhub.toml in your editor at the selected setting"
+scope = "settings"
+group = "action"
+
 [actions."settings.search"]
 keys = ["/"]
 hint = "/"

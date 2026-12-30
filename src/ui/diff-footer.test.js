@@ -22,4 +22,23 @@ describe('diff footer priority', () => {
       if (shown.includes('diff.split')) expect(shown, `width ${width}`).toContain('diff.tree')
     }
   })
+
+  it('keeps `c draft` longer than find, find file, split, tree and next thread', () => {
+    for (let width = 60; width <= 200; width++) {
+      const shown = at(width)
+      for (const id of ['list.search', 'diff.file-jump', 'diff.split', 'diff.tree', 'diff.next-thread']) {
+        if (shown.includes(id)) expect(shown, `width ${width} has ${id}`).toContain('diff.comment')
+      }
+    }
+    expect(at(80)).toContain('diff.comment')
+  })
+
+  it('lists the tree keys while the tree has focus, not the patch keys', () => {
+    const tree = contextFooterHints('prs', 'diff', { treeFocus: true })
+    const ids = tree.map(h => h.id)
+    expect(ids).toEqual(expect.arrayContaining(['diff.tree-open', 'diff.tree-close', 'diff.viewed', 'diff.explorer-focus']))
+    expect(ids).not.toContain('diff.comment')
+    expect(ids).not.toContain('diff.next-file')
+    expect(fitFooterKeys(tree, 78).regular.map(h => h.id)).toEqual(expect.arrayContaining(['diff.tree-open', 'diff.viewed', 'diff.explorer-focus']))
+  })
 })

@@ -27,7 +27,7 @@ import { useClock } from '../../../ui/clock.js'
 import { ExplorerTree, PatchHeader } from './explorer.jsx'
 import { DraftsSheet } from './drafts-view.jsx'
 import { draftHost } from './drafts-view.js'
-import { COMPOSER_MAX_LINES, draftNotesHeight, threadHeight, fitWindow } from './rows-budget.js'
+import { COMPOSER_MAX_LINES, composerWidth, draftNotesHeight, noticeRows, threadHeight, fitWindow } from './rows-budget.js'
 // Pure helper, imported from its module so a test that mocks the executor barrel keeps it real.
 import { evidenceStrip } from '../../../executor/evidence-detail.js'
 
@@ -259,6 +259,12 @@ export function DraftNotes({ drafts, t }) {
 }
 
 const MULTI = { multiline: true, maxLines: COMPOSER_MAX_LINES }
+/**
+ * The composer's text width for the terminal and mode, so a long line wraps inside the box.
+ * @param {number} columns terminal width
+ * @param {string} mode compose mode
+ */
+const multi = (columns, mode) => ({ ...MULTI, width: composerWidth(columns, mode) })
 
 /**
  * The composer's last line: its keys, or the discard question while one is asked.
@@ -366,6 +372,13 @@ export function DiffView({ prNumber, state, evidence }) {
     ? { start: scrollOffset, end: scrollOffset + effectiveHeight }
     : fitWindow(rows.length, scrollOffset, cursor, effectiveHeight, inlineRows)
   const visibleRows = rows.slice(win.start, win.end)
+  // The same count state used to size the body; a message longer than its rows ends in an ellipsis.
+  const noticeHeight = noticeRows(commentStatus, columns)
+  const noticeWidth = Math.max(10, columns - 2)
+  const noticeCap = noticeHeight * noticeWidth
+  const noticeFull = noticeHeight ? sanitizeRaw(commentStatus) : ''
+  const noticeText = noticeFull.length > noticeCap ? `${noticeFull.slice(0, noticeCap - 1)}…` : noticeFull
+  const noticeLines = Array.from({ length: noticeHeight }, (_, i) => noticeText.slice(i * noticeWidth, (i + 1) * noticeWidth))
 
   return (
     <Box flexDirection="column" flexGrow={1}>
@@ -374,7 +387,6 @@ export function DiffView({ prNumber, state, evidence }) {
         <Box flexShrink={0}><Text wrap="truncate" color={t.ui.selected} bold>PR #{prNumber} {diffTitle(readOnly)}{readOnly ? <Text color={t.ui.muted} bold={false}>  read-only</Text> : null}</Text></Box>
         {diffRefreshError && <Box flexShrink={1} marginLeft={1}><Text wrap="truncate" color={t.ci.pending}>⚠ showing cached diff, refresh failed [{firstActionKey('list.refresh', 'r')}] retry</Text></Box>}
         {commentsTruncated && <Box flexShrink={1} marginLeft={1}><Text wrap="truncate" color={t.ci.pending}>⚠ inline comments incomplete: open comments ({firstActionKey('pr.comments', 'v')}) for all</Text></Box>}
-        {commentStatus && <Box flexShrink={1} marginLeft={1}><Text wrap="truncate" color={t.ci.pass}>{sanitizeRaw(commentStatus)}</Text></Box>}
         {drafts.length > 0 && <Box flexShrink={0} marginLeft={1}><Text wrap="truncate" color={t.ci.pending}>{drafts.length} {drafts.length === 1 ? 'draft' : 'drafts'}</Text></Box>}
         {splitView && <Box flexShrink={0} marginLeft={1}><Text wrap="truncate" color={t.ui.muted}>[split]</Text></Box>}
         {viewedReady && totalFiles > 0 && (
@@ -393,6 +405,12 @@ export function DiffView({ prNumber, state, evidence }) {
         )}
         <Box flexShrink={0} marginLeft={1}><Text wrap="truncate" color={t.ui.dim}>{cursor + 1} / {rows.length}</Text></Box>
       </Box>
+      {/* A status or error message gets its own rows, so the header stays one row and the message is readable. */}
+      {noticeHeight > 0 && (
+        <Box paddingX={1} height={noticeHeight} overflow="hidden" flexDirection="column">
+          {noticeLines.map((line, i) => <Text key={i} wrap="truncate" color={t.ci.pass}>{line}</Text>)}
+        </Box>
+      )}
       {/* A read-only diff never opens a composer; state gives this strip its row. */}
       <EvidenceStrip snapshot={evidence} readOnly={readOnly} prMeta={prMeta} />
 
@@ -545,7 +563,7 @@ export function DiffView({ prNumber, state, evidence }) {
               </Box>
               <Box>
                 {!compose.body && <Text color={t.ui.dim} italic>Type your note. Saved on this machine, not sent.</Text>}
-                <TextInput value={compose.body} onChange={(v) => setCompose(c => ({ ...c, body: v }))} focus={!compose.confirmDiscard} {...MULTI} />
+                <TextInput value={compose.body} onChange={(v) => setCompose(c => ({ ...c, body: v }))} focus={!compose.confirmDiscard} {...multi(columns, compose.mode)} />
               </Box>
               <ComposerFooter compose={compose} t={t}>Enter new line  ·  Ctrl+G save locally  ·  Ctrl+E editor  ·  Esc cancel</ComposerFooter>
             </Box>
@@ -561,7 +579,7 @@ export function DiffView({ prNumber, state, evidence }) {
                   onChange={(v) => setCompose(c => ({ ...c, body: v }))}
                   focus={!compose.confirmDiscard}
                   placeholder="Type your reply…"
-                  {...MULTI}
+                  {...multi(columns, compose.mode)}
                 />
               </Box>
               <ComposerFooter compose={compose} t={t}>Enter new line  ·  Ctrl+G send  ·  Ctrl+E editor  ·  Esc cancel</ComposerFooter>
@@ -572,7 +590,7 @@ export function DiffView({ prNumber, state, evidence }) {
           return (
             <Box flexDirection="column" borderStyle="round" borderColor={t.diff.threadBorder} paddingX={1}>
               <Text color={t.ui.muted} bold>Edit comment</Text>
-              <TextInput value={compose.body} onChange={(v) => setCompose(c => ({ ...c, body: v }))} focus={true} {...MULTI} />
+              <TextInput value={compose.body} onChange={(v) => setCompose(c => ({ ...c, body: v }))} focus={true} {...multi(columns, compose.mode)} />
               <Text color={t.ui.dim} wrap="truncate">Enter new line  ·  Ctrl+G save  ·  Ctrl+E editor  ·  Esc cancel</Text>
             </Box>
           )
@@ -598,7 +616,7 @@ export function DiffView({ prNumber, state, evidence }) {
             </Box>
             <Box>
               {!compose.body && <Text color={t.ui.dim} italic>Type your comment. Ctrl+E for $EDITOR.</Text>}
-              <TextInput value={compose.body} onChange={(v) => setCompose(c => ({ ...c, body: v }))} focus={!compose.confirmDiscard} {...MULTI} />
+              <TextInput value={compose.body} onChange={(v) => setCompose(c => ({ ...c, body: v }))} focus={!compose.confirmDiscard} {...multi(columns, compose.mode)} />
             </Box>
             <ComposerFooter compose={compose} t={t}>Tab type  ·  Enter new line  ·  Ctrl+G submit  ·  Ctrl+E editor  ·  Esc cancel</ComposerFooter>
           </Box>
