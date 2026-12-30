@@ -67,9 +67,15 @@ export function detailText(row) {
  * @param {React.ReactElement|null} [props.editor] the inline editor that replaces that row
  * @returns {React.ReactElement} the visible lines
  */
-export function SettingsLines({ lines, entries, start, size, cursor, inner, groups, editingPath, editor }) {
+export function SettingsLines({ lines, entries, start: requestedStart, size, cursor, inner, groups, editingPath, editor }) {
   const { t } = useTheme()
   const w = columnWidths(inner)
+  // The window never starts so late that it ends before the rows do: a repeated group header costs one line, so
+  // the last window may start one line earlier than `lines.length - size` (N4: no blank rows above the separator).
+  const reachesEnd = s => lines.length - s <= size - (lines[s]?.type === 'row' ? 1 : 0)
+  let lastStart = Math.max(0, lines.length - size)
+  while (lastStart < lines.length && !reachesEnd(lastStart)) lastStart += 1
+  const start = Math.min(requestedStart, lastStart)
   // When the window starts inside a group, its header is repeated on top so a row is never nameless.
   const first = lines[start]
   const sticky = first?.type === 'row' ? entries[first.index].group : null

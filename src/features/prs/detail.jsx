@@ -6,7 +6,7 @@
  */
 
 import { logSwallowed } from '../../contain.js'
-import React, { useState, useContext, useMemo, useRef } from 'react'
+import React, { useState, useContext, useEffect, useMemo, useRef } from 'react'
 import { openUrl } from '../../services/platform.js'
 import { Box, Text, useStdout } from 'ink'
 import { useActionResolver, useKeymapInput } from '../../config/keymap.js'
@@ -64,17 +64,19 @@ const _editorCfg = loadConfig().editor
  * fills the window, and the position counter in terminal rows (first and last row drawn, total).
  * A row taller than the window is still shown alone.
  * @param {{h?: number}[]} rows
- * @param {number} scrollY first row element shown
+ * @param {number} requestedScroll first row element wanted; held at the last position that still fills the window
  * @param {number} height terminal rows available
  */
-function windowRows(rows, scrollY, height) {
+function windowRows(rows, requestedScroll, height) {
   const h = row => row.h ?? 1
-  let used = 0
-  let end = scrollY
-  while (end < rows.length && (used + h(rows[end]) <= height || end === scrollY)) { used += h(rows[end]); end += 1 }
   let tail = 0
   let from = rows.length
   while (from > 0 && tail + h(rows[from - 1]) <= height) { tail += h(rows[from - 1]); from -= 1 }
+  // Content that shrank (a folded blocker list grows the body) must not leave the window past the end (N4).
+  const scrollY = Math.min(requestedScroll, from)
+  let used = 0
+  let end = scrollY
+  while (end < rows.length && (used + h(rows[end]) <= height || end === scrollY)) { used += h(rows[end]); end += 1 }
   const above = rows.slice(0, scrollY).reduce((sum, row) => sum + h(row), 0)
   const totalRows = rows.reduce((sum, row) => sum + h(row), 0)
   return { maxScroll: from, visibleRows: rows.slice(scrollY, end), firstRow: above + 1, lastRow: above + used, totalRows }
@@ -169,6 +171,7 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
   // The window is measured in terminal rows (a label chip is 3, a spacer 0), so what the counter
   // claims is what is drawn and nothing is clipped at the bottom of the body.
   const { maxScroll, visibleRows, firstRow, lastRow, totalRows } = useMemo(() => windowRows(filteredRows, scrollY, visibleHeight), [filteredRows, scrollY, visibleHeight])
+  useEffect(() => { if (scrollY > maxScroll) setScrollY(maxScroll) }, [scrollY, maxScroll])
 
   // A failed opener is reported, never swallowed (#463).
   const openCheckInBrowser = async (check, note = '') => {
@@ -296,7 +299,8 @@ export function PRDetail({ prNumber, repo, baseRefName: rowBaseRefName, entry, o
     if (id === 'pr.collisions' && pr) { setDialog('collisions'); return }
     if (id === 'pr.story' && pr && onOpenStory) { onOpenStory(pr); return }
     if (id === 'pr.comments' && onViewComments) { onViewComments(); return }
-    if (id === 'pr.blockers') { setBlockersOpen(o => !o); return }
+    // `w` expands the readiness line, so it needs one on screen; folding is always allowed.
+    if (id === 'pr.blockers') { if (blockersOpen || readinessLines.length > 0) setBlockersOpen(o => !o); return }
     if (id === 'pr.claims' && pr) { setDialog('claims'); return }
     if (id === 'pr.evidence' && pr) { setDialog('evidence'); return }
     if (id === 'pr.open-browser' && pr?.url) {

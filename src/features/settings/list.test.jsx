@@ -164,3 +164,15 @@ describe('Settings list from the schema', () => {
     expect(view.lastFrame()).toContain('▶')
   })
 })
+
+describe('the last window of the list (N4)', () => {
+  it('never leaves blank rows at the end', async () => {
+    const { SettingsLines } = await import('./list.jsx')
+    const entries = Array.from({ length: 4 }, (_, i) => ({ path: `a.b${i}`, group: 'a', label: `Row ${i}`, value: 'x', source: 'default', type: 'string' }))
+    const lines = [{ type: 'header', group: 'a', count: 4 }, ...entries.map((_, index) => ({ type: 'row', index }))]
+    const view = renderWithProviders(<SettingsLines lines={lines} entries={entries} start={4} size={4} cursor={3} inner={60} groups={new Map([['a', { title: 'A', count: 4 }]])} />)
+    const rows = view.lastFrame().split('\n').filter(l => l.trim())
+    expect(rows.length).toBe(4)
+    expect(rows[rows.length - 1]).toContain('Row 3')
+  })
+})

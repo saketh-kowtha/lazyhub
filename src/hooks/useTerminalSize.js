@@ -16,6 +16,7 @@
 import { logSwallowed } from '../contain.js'
 import { useEffect, useRef, useState } from 'react'
 import { useStdout } from 'ink'
+import { startRepaint } from './useRepaintBlank.js'
 
 const RESIZE_DEBOUNCE_MS = 40
 const CLEAR_SCREEN = '\x1b[2J\x1b[3J\x1b[H'
@@ -52,6 +53,7 @@ export function useTerminalSize({ debounceMs = RESIZE_DEBOUNCE_MS } = {}) {
       if (last.current.columns !== next.columns || last.current.rows !== next.rows) {
         last.current = next
         emit(CLEAR_SCREEN)
+        if (tty) startRepaint()
         setSize(next)
       }
       clearTimeout(wrapTimer)

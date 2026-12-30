@@ -171,3 +171,54 @@ describe('the expanded blocker list shrinks the body (QA PRD-1)', () => {
     expect(view.lastFrame()).not.toMatch(/Merge\s+[✓✗●⊘]/)
   })
 })
+
+describe('computing state and the end of the body (QA PRD-3, N4)', () => {
+  it('still computing is a neutral line, never Blocked', async () => {
+    getPR.mockResolvedValue({ ...full, mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN' })
+    mergeReadiness.mockResolvedValue({ ready: false, blockers: [{ kind: 'unknown', summary: 'GitHub is still computing whether this can merge. Ask again shortly.' }] })
+    const view = open()
+    await waitForExpectation(() => expect(head(view)).toContain('◌ Merge status: GitHub is still computing'))
+    expect(head(view)).not.toContain('Blocked')
+    await sendInput('w')
+    await flush(40)
+    expect(view.lastFrame()).not.toContain('Blocked')
+  })
+
+  it('w does nothing while no readiness line is on screen', async () => {
+    getPR.mockResolvedValue({ ...full, latestReviews: undefined })
+    const view = open()
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Full title'))
+    await sendInput('w')
+    await flush(40)
+    expect(view.lastFrame()).not.toContain('Blocked')
+    expect(mergeReadiness).not.toHaveBeenCalled()
+  })
+
+  it('folding w at the end of the body shows as many rows as the same end of the collapsed body', async () => {
+    const longBody = Array.from({ length: 60 }, (_, i) => `description line ${i}`).join('\n\n')
+    getPR.mockResolvedValue({ ...blockedPR, body: longBody })
+    const view = open()
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('Blocked by:'))
+    const bodyRows = () => {
+      const rows = view.lastFrame().split('\n')
+      const counter = rows.findIndex(r => /^\s*\d+–\d+ \/ \d+/.test(r))
+      return { counter, shown: counter - rows.findIndex(l => l.includes('───')) - 1, last: rows[counter - 1].trim() }
+    }
+    await sendInput('G')
+    await flush(40)
+    const atEnd = bodyRows()
+    await sendInput('g')
+    await sendInput('g')
+    await flush(40)
+    await sendInput('w')
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('(w to fold)'))
+    await sendInput('G')
+    await flush(40)
+    await sendInput('w')
+    await waitForExpectation(() => expect(view.lastFrame()).not.toContain('(w to fold)'))
+    await flush(40)
+    const folded = bodyRows()
+    expect(folded.shown).toBe(atEnd.shown)
+    expect(folded.last).toBe('description line 59')
+  })
+})

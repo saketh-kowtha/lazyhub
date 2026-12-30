@@ -144,8 +144,14 @@ async function walk(cols, rows) {
 
     await press('\r', /Reviewers/, 'the PR detail')
     check('PR detail', { counter: true })
+    // The readiness line is derived from the detail and branch protection, which land after the first
+    // paint; `w` only expands a line that is on screen, so wait for it (docs/bugs/872.md).
+    await waitFor(/Ready to merge|Blocked by/, 'the readiness line')
+    await settle()
     const detail = screen.text()
     await press('w', /w to fold/, 'the merge blockers')
+    // The full read lands after the first expanded paint; the blockers must still be there once it has.
+    await waitFor(/w to fold/, 'the merge blockers after the full read')
     check('PR detail, w on', { counter: true })
     await closedLike('w', detail, 'w')
     check('PR detail, w off again', { counter: true })

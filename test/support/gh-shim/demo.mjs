@@ -87,6 +87,7 @@ const filesOf = p => FILES[p.number] || [file('README.md', 1, 0, null)]
 const prView = p => ({
   ...prNode(p), labels: p.labels, author: { login: p.author }, reviewRequests: [{ login: 'sam-okafor', name: 'Sam Okafor' }], assignees: [],
   statusCheckRollup: p.checks.map(c => ({ name: c.name, state: c.status, status: c.status, conclusion: c.conclusion })),
+  latestReviews: p.decision === 'APPROVED' ? [{ author: { login: 'sam-okafor' }, state: 'APPROVED' }] : [],
   reviews: p.decision === 'APPROVED' ? [{ author: { login: 'sam-okafor' }, state: 'APPROVED', body: 'Looks good.', submittedAt: ago(1) }] : [],
   files: filesOf(p).map(f => ({ path: f.path, additions: f.additions, deletions: f.deletions })),
   additions: filesOf(p).reduce((n, f) => n + f.additions, 0), deletions: filesOf(p).reduce((n, f) => n + f.deletions, 0), changedFiles: filesOf(p).length,
@@ -149,6 +150,13 @@ const evNode = p => ({
   reviewThreads: { totalCount: p.number === 145 ? 2 : 0, pageInfo: { hasNextPage: false }, nodes: p.number === 145 ? [{ isResolved: false, path: 'src/nav/sunsensor.rs', comments: { nodes: [{ bodyText: 'What happens when both sensors drop out?', author: { login: 'sam-okafor' } }] } }, { isResolved: true, path: 'src/nav/mod.rs', comments: { nodes: [{ bodyText: 'Nit: export order.', author: { login: 'sam-okafor' } }] } }] : [] },
   commits: { nodes: [{ commit: { oid: oid(p.number), statusCheckRollup: { state: rollupState(p), contexts: { totalCount: p.checks.length, nodes: p.checks } } } }] },
 })
+// The merge-readiness query (src/executor/merge-readiness.js) shares the isRequired branch below, so it
+// needs the PR's own merge facts too: without them every demo PR reads "GitHub is still computing".
+const readinessFacts = p => ({
+  state: 'OPEN', merged: false, isDraft: p.draft, mergeable: p.mergeable || 'MERGEABLE', mergeStateStatus: 'CLEAN', reviewDecision: p.decision, baseRefName: 'main', mergeQueueEntry: null,
+  latestReviews: { totalCount: p.decision === 'APPROVED' ? 1 : 0, nodes: p.decision === 'APPROVED' ? [{ state: 'APPROVED', author: { login: 'sam-okafor' } }] : [] },
+  reviewRequests: { totalCount: p.rr ? 1 : 0, nodes: p.rr ? [{ requestedReviewer: { __typename: 'User', login: 'demo-user' } }] : [] },
+})
 const requiredNodes = p => p.checks.map(c => ({ __typename: 'CheckRun', name: c.name, status: c.status, conclusion: c.conclusion, isRequired: c.name !== 'lint' }))
 const checkRuns = p => p.checks.map((c, i) => ({ id: p.number * 10 + i, name: c.name, status: c.status === 'COMPLETED' ? 'completed' : 'in_progress', conclusion: c.conclusion ? c.conclusion.toLowerCase() : null, appName: 'GitHub Actions', url: `https://github.com/${REPO}/actions/runs/${p.number}/job/${p.number * 10 + i}`, startedAt: c.startedAt, completedAt: c.completedAt }))
 const restFile = f => ({ filename: f.path, status: f.changeType === 'ADDED' ? 'added' : 'modified', additions: f.additions, deletions: f.deletions, patch: f.patch || undefined, blob_url: `https://github.com/${REPO}/blob/${'0'.repeat(40)}/${f.path}` })
@@ -198,7 +206,7 @@ export default function handle(args, out) {
     const number = Number(gql('number'))
     if (gql('reviewQuery')) out({ data: { viewer: { login: 'demo-user' }, rateLimit: { cost: 1, remaining: 4900, resetAt: ago(-0.5) }, reviewRequested: { issueCount: PRS.filter(p => p.rr).length, pageInfo: { hasNextPage: false }, nodes: PRS.filter(p => p.rr).map(evNode) }, authored: { issueCount: PRS.filter(p => p.mine).length, pageInfo: { hasNextPage: false }, nodes: PRS.filter(p => p.mine).map(evNode) } } })
     const target = PRS.find(p => p.number === number)
-    if (target && /isRequired/.test(query)) out({ data: { repository: { pullRequest: { headRefOid: oid(number), commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { totalCount: target.checks.length, pageInfo: { hasNextPage: false }, nodes: requiredNodes(target) } } } }] } } } } })
+    if (target && /isRequired/.test(query)) out({ data: { repository: { pullRequest: { ...readinessFacts(target), headRefOid: oid(number), commits: { nodes: [{ commit: { statusCheckRollup: { state: rollupState(target), contexts: { totalCount: target.checks.length, pageInfo: { hasNextPage: false }, nodes: requiredNodes(target) } } } }] } } } } })
     if (target && /latestOpinionatedReviews/.test(query)) out({ data: { viewer: { login: 'demo-user' }, rateLimit: { cost: 1, remaining: 4900, resetAt: ago(-0.5) }, repository: { pullRequest: { ...evNode(target), body: prNode(target).body } } } })
     if (target && /files\(first: \$limit/.test(query) && /headRefOid/.test(query)) out({ data: { repository: { pullRequest: { headRefOid: oid(number), files: { totalCount: filesOf(target).length, pageInfo: { hasNextPage: false, endCursor: null }, nodes: filesOf(target).map(({ patch, ...f }) => f) } } } } })
     if (/pullRequests\(states: OPEN/.test(query)) out({ data: { repository: { pullRequests: { totalCount: PRS.filter(p => !p.draft).length, pageInfo: { hasNextPage: false, endCursor: null }, nodes: PRS.filter(p => !p.draft).map(p => ({ ...evNode(p), headRefName: p.head, author: { login: p.author }, files: { totalCount: filesOf(p).length, pageInfo: { hasNextPage: false, endCursor: null }, nodes: filesOf(p).map(({ patch, ...f }) => f) } })) } } } })
