@@ -315,7 +315,7 @@ describe('what cannot be edited here', () => {
     await flush(40)
     await goTo('generated_files')
     await enter()
-    await waitForExpectation(() => expect(view.lastFrame()).toContain('edit lazyhub.toml for now'))
+    await waitForExpectation(() => expect(view.lastFrame()).toContain('press e to edit the file'))
   })
 })
 
